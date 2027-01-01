@@ -232,9 +232,19 @@ how accurate potential estimates are.
 | Strength coach | Strength, athleticism, stamina |
 | Athletic trainer | Injury risk and recovery |
 
-Suggested staff ratings, awaiting the owner's edits: a main 1–99 rating for the person's own job
-(offense, defense, scouting, development, strength training or medical), plus teaching,
-recruiting appeal, experience and salary.
+**Decided by the project owner:** each job has its own unique ratings. Suggested ones, on the
+same 1–99 scale, awaiting their edits:
+
+| Job | Ratings |
+|---|---|
+| Offensive coordinator | Play design, shooting instruction, in-game adjustments |
+| Defensive coordinator | Scheme, opponent prep, in-game adjustments |
+| Recruiting coordinator / head scout | Talent evaluation, potential evaluation, persuasion |
+| Player development coach | Skill teaching, work with young players, position training |
+| Strength coach | Strength, athleticism and speed, conditioning |
+| Athletic trainer | Injury prevention, diagnosis, rehab |
+
+Experience and salary are facts about everyone rather than ratings.
 
 ## Open questions
 
