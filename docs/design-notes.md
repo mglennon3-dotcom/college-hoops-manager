@@ -172,6 +172,25 @@ biggest, small ball, freshest legs, closing lineup.
 - "Fastest" needs a speed rating, which players do not have yet.
 - Each still has to respect positions, foul trouble and injuries.
 
+## Playing out of position (not built)
+
+**Decided by the project owner:** players can move between positions, based on size, speed and
+athleticism. Suggested additions, awaiting their edits:
+
+- Wingspan, and strength for holding up in the post
+- Ball handling and passing, for moving down to guard
+- Shooting range
+- Which positions the player can defend
+- Experience, so learning a new spot takes time and practice
+
+Suggested shape: each player has a natural position and a comfort level at the other four, with
+a ratings penalty when out of place.
+
+- Players only have height today. Speed, athleticism, strength and wingspan would be new
+  ratings; handling, passing and shooting already exist.
+- The engine treats a player's one position as fixed when it picks lineups and assigns
+  defenders, so that logic would have to use the position being played instead.
+
 ## Open questions
 
 - Whether "roster chaos" (transfer portal, NIL budgets, keeping a team together each spring)
