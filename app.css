@@ -234,3 +234,4 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .msg{border-top:1px solid var(--line);display:grid;gap:10px;padding-bottom:4px}.msg:first-of-type{border-top:0}
 .msg>button{border:0;background:none;text-align:left;display:flex;justify-content:space-between;gap:12px;padding:12px 0 8px;font-weight:400}.msg.new>button b::before{content:"● ";color:var(--accent)}
 .msg h3{margin:6px 0}
+.hurt{padding-bottom:10px}

@@ -19,7 +19,10 @@ players bring out the best in each other.
 Players grow at their own pace, mostly over the summer, and sometimes don't. Seniors graduate, and a new class arrives each year.
 Scouts only estimate potential, so some five-stars bust and some two-stars become stars.
 
-**Not in yet:** recruiting, transfers, NIL, player happiness and finances.
+Players care about different things and tell you when they're unhappy. Each spring some head for the draft or the transfer portal,
+and you can try to talk them out of it.
+
+**Not in yet:** recruiting, choosing which transfers to sign, and finances.
 Your staff signs each new class until recruiting exists. Decisions already made about all of these are in
 [docs/design-notes.md](docs/design-notes.md).
 
@@ -54,9 +57,11 @@ GitHub Pages serves the main branch as it is, so pushing to main publishes.
 | `js/form.js` | Season surprises, momentum and captains |
 | `js/skills.js` | Archetypes, physical and mental ratings, teammate chemistry |
 | `js/growth.js` | Growth, potential, stars, redshirts and new classes |
+| `js/people.js`, `js/portal.js` | Happiness, and the draft and transfers each spring |
 | `js/season.js` | Ratings, schedule, tournaments, and a season that plays a day at a time |
 | `js/link.js` | Links that replay an exhibition game |
 | `js/career.js` | Careers: choosing a program, orders, simming, lineups, stats, save versions |
+| `js/talks.js` | Talks with your players, promises and spring decisions |
 | `js/save.js` | Saving careers in the browser |
 | `js/ui.js` | Exhibition page, box scores, and drawing the page |
 | `js/pages.js` | The career screens |

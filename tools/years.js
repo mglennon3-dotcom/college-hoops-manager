@@ -8,7 +8,7 @@ const { writeFileSync } = require("fs"), { parseArgs } = require("util");
 const sim = require("./load.js");
 function play({ seed, years }) {
   const { generateLeague, Season, summerRosters, summerPackages, otherArenas, rosterStrength, powerRatings, Rng, GROWTH } = sim;
-  const league = generateLeague(`years-${seed}`), rows = [], classes = new Map(), ended = [], grown = [], gains = [];
+  const league = generateLeague(`years-${seed}`), rows = [], classes = new Map(), ended = [], grown = [], gains = [], springs = [];
   const at = (list, q) => list[Math.floor(q * (list.length - 1))], mean = (l) => l.reduce((a, b) => a + b, 0) / l.length, sd = (l) => { const m = mean(l); return Math.sqrt(mean(l.map((x) => (x - m) ** 2))); };
   const first = league.teams.map(sim.reputation);
   for (let y = 0; y < years; y++) {
@@ -22,14 +22,17 @@ function play({ seed, years }) {
     for (const p of players) if (p.year === 4 && classes.has(p.id)) ended.push([p.stars, classes.get(p.id), p.overall, p.hidden.pace]);
     gains.push(...players.filter((p) => p.year < 4).map((p) => p.gain ?? 0));
     const was = new Map(players.map((p) => [p.id, [p.year, p.hidden.pace]])), net = powerRatings(league.teams.map((t) => t.id), s.games).net;
-    const report = summerRosters(league, s, 2027 + y, undefined, net);
+    const spring = sim.springMoves(league, s);
+    springs.push({ all: players.length, portal: spring.portal.length, lost: spring.lost.length, early: spring.early.length, sits: league.teams.flatMap((t) => t.players).filter((p) => p.sits).length });
+    const report = summerRosters(league, s, 2027 + y, undefined, net, null, true);
+    springs.at(-1).freshmen = Object.values(report).reduce((n, r) => n + r.arrived.length, 0) - league.teams.flatMap((t) => t.players).filter((p) => p.movedUp && p.id.includes(`-${2027 + y}-`)).length;
     for (const r of Object.values(report)) for (const [id, a, b] of r.grew) { const [year, pace] = was.get(id); if (classes.has(id)) grown.push([pace, year, b - a]); }
     summerPackages(league, `years-${seed}|${y}`, null);
     otherArenas(league, s, null, new Rng(`arenas|${seed}|${y}`));
-    for (const t of league.teams) for (const p of t.players) if (p.year === 1) classes.set(p.id, p.overall);
+    for (const t of league.teams) for (const p of t.players) if (p.year === 1 && !p.movedUp) classes.set(p.id, p.overall);
   }
   const now = league.teams.map(sim.reputation), moved = now.map((x, i) => Math.abs(x - first[i]));
-  return { reputations: { first: sd(first), last: sd(now), moved: mean(moved), far: moved.filter((x) => x >= 10).length, top: first.map((x, i) => [x, i]).sort((a, b) => b[0] - a[0]).slice(0, 25).filter(([, i]) => now.filter((y) => y > now[i]).length < 25).length }, rows, ended, grown, gains, size: classes.size / years };
+  return { springs, reputations: { first: sd(first), last: sd(now), moved: mean(moved), far: moved.filter((x) => x >= 10).length, top: first.map((x, i) => [x, i]).sort((a, b) => b[0] - a[0]).slice(0, 25).filter(([, i]) => now.filter((y) => y > now[i]).length < 25).length }, rows, ended, grown, gains, size: classes.size / years };
 }
 if (!isMainThread) parentPort.postMessage(play(workerData));
 else (async () => {
@@ -44,6 +47,10 @@ else (async () => {
     ...Array.from({ length: +a.years }, (_, y) => `| ${y + 1} | ${["overall", "top", "best", "strength"].map((k) => f(avg(y, k))).join(" | ")} | ${f(avg(y, "strengthSd"), 2)} | ${f(avg(y, "bestTeam"))} | ${f(avg(y, "marginSd"), 2)} | ${f(avg(y, "pts"))} | ${[0, 1, 2, 3].map((i) => f(mean(runs.map((r) => r.rows[y].years[i])))).join(" | ")} |`), "",
     `Real teams’ season scoring margins have a spread of about 6.5 (see calibration.md, which checks a new league’s first season). In the last season here it’s ${f(avg(+a.years - 1, "marginSd"))}, so after several years ours are somewhat further apart than real teams.`, "",
     `A class has about ${f(mean(runs.map((r) => r.size)), 0)} players.`, "",
+    "## Who leaves each spring", "", (() => { const all = runs.flatMap((r) => r.springs), m = (k) => mean(all.map((x) => x[k])); return [
+      "| | Real | Simulated |", "|---|---:|---:|",
+      `| Players entering the transfer portal | 35–40% | ${f(100 * m("portal") / m("all"))}% |`, `| Of those, playing for no other school here | 29% | ${f(100 * m("lost") / m("portal"))}% |`,
+      `| Leaving early for the draft | about 30 | ${f(m("early"), 0)} |`, "", `The transfer figures are the project owner’s targets for 2025 and 2025-26. The draft one is from 2026: 71 early entries, less those who withdrew, including a few from abroad. ${f(m("sits"), 0)} players a year have to sit out after a second transfer, and ${f(m("freshmen"), 0)} freshmen arrive.`].join("\n"); })(), "",
     "## Do programs rise and fall?", "", (() => { const r = (k) => mean(runs.map((x) => x.reputations[k])); return `Over ${a.years} seasons a program’s reputation moves ${f(r("moved"))} points on average, and ${f(r("far"), 0)} of 360 move 10 or more. Of the 25 best-known programs at the start, ${f(r("top"), 0)} are still in the top 25. The spread goes from ${f(r("first"))} to ${f(r("last"))}.`; })(), "",
     "## How stars turn out", "", `For players followed from their first year to their last. "Very good" is ${good} or better as a senior, the top tenth.`, "", "| Stars | Players | Overall as a freshman | As a senior | Very good | Bust (below the average senior) |", "|---:|---:|---:|---:|---:|---:|",
     ...[5, 4, 3, 2, 1].map((s) => { const l = ended.filter((e) => e[0] === s); return `| ${s} | ${l.length} | ${f(mean(l.map((e) => e[1])))} | ${f(mean(l.map((e) => e[2])))} | ${f(100 * mean(l.map((e) => +(e[2] >= good))))}% | ${f(100 * mean(l.map((e) => +(e[2] < mean(senior)))))}% |`; }), "",

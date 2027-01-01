@@ -77,7 +77,7 @@ const ACTIONS = {
   sim: target => { simulate(target); return false; },
   nextseason: () => { nextSeason(C); UI.notice = `Welcome to ${seasonLabel(C.startYear)}.`; Object.assign(UI, { page: "home", stack: [], cup: null }); scrollTo(0, 0); keepSaved(); },
   group: v => { UI.group = v; }, rview: v => { UI.rosterView = v; }, region: v => { UI.region = v; }, more: k => { UI.more[k] = !UI.more[k]; },
-  callhurt: v => { const [id, play] = v.split(":"); C.decisions[id] = { since: C.season.cases[id].since, play: play === "1" }; keepSaved(); },
+  callhurt: v => { const [id, play] = v.split(":"); decideHurt(C, id, play === "1"); keepSaved(); },
   preset: id => { C.orders.starters = pickFive(availablePlayers(C), LINEUP_PRESETS.find(p => p[0] === id)[3], lineupContext(C)).map(p => p.id); keepSaved(); toast("Starters set"); },
   autolineup: () => { C.orders.starters = []; C.orders.time = {}; keepSaved(); toast("The staff will pick the lineup"); },
   style: v => { const [k, n] = v.split(":"); C.orders.style[k] = +n; keepSaved(); },
@@ -86,6 +86,9 @@ const ACTIONS = {
   message: id => { const m = C.inbox.find(x => x.id === +id); UI.message = UI.message === m.id ? null : m.id; if (!m.read) { m.read = true; keepSaved(); } },
   openmessage: id => { ACTIONS.go("inbox"); UI.message = null; ACTIONS.message(id); },
   redshirt: v => { const [id, on] = v.split(":"), no = setRedshirt(C, id, on === "1"); toast(no || (on === "1" ? "He’ll sit out this season and keep the year" : "He can play again")); keepSaved(); },
+  answer: v => { const [id, option] = v.split(":"); answerTalk(C, +id, option); keepSaved(); },
+  pitch: v => { const i = v.lastIndexOf(":"); pitch(C, v.slice(0, i), v.slice(i + 1)); keepSaved(); },
+  closespring: () => { closeSpring(C); C.inbox[0].read = true; G = null; scrollTo(0, 0); keepSaved(); },
   growth: () => { Object.assign(UI, { page: "roster", rosterView: "growth", stack: [], menu: false }); scrollTo(0, 0); },
   build: kind => { const no = startProject(C, kind); toast(no || "Approved. Work starts this summer."); keepSaved(); },
   unbuild: () => { cancelProject(C); keepSaved(); },
@@ -102,6 +105,7 @@ function visit(page, who) {
 }
 function openCareer(c) {
   C = c; G = null; LIVE = null; delete C.live; openSeason(C);
+  if (C.season.done && !C.spring) openSpring(C);
   Object.assign(UI, { screen: "career", page: "home", stack: [], menu: false, notice: "", standConf: null, cup: null, message: null }); clearLink(); scrollTo(0, 0);
 }
 /* Saves in the background, and says so only when it fails. */
@@ -143,6 +147,7 @@ const CHANGES = {
   stopinj: (_, el) => { C.stopForInjuries = el.checked; keepSaved(); },
   package: (kind, el) => { C.packages[kind] = el.value; keepSaved(); },
   training: (id, el) => { if (el.value === "balanced") delete C.training[id]; else C.training[id] = el.value; keepSaved(); },
+  plan: (_, el) => { C.plan = el.value; keepSaved(); },
   captain: (_, el) => { C.captain = el.value || null; keepSaved(); },
   time: (id, el) => { C.orders.time[id] = +el.value; keepSaved(); },
   starter: (id, el) => {

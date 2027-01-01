@@ -9,7 +9,8 @@
               rim mid three ft handle pass steal block perimeterD interiorD offReb defReb drawFoul discipline
               stamina durability leadership strength athleticism speed iq versatility usage threeTendency; an
               archetype (see js/skills.js); hidden {clutch, potential, pace},
-              never shown on a page; and stars and past overalls (see js/growth.js)
+              never shown on a page; stars and past overalls (see js/growth.js); cares
+              and oneAndDone (js/people.js); and transfers and sits (js/portal.js)
    - team:    id, school, nickname, abbr, color, conferenceId, style (pace threes crashBoards pressure, in
               deviations), packages {offense, defense}, staff (one person per job), players
    - league:  seed, teams, conferences [{id, name, teamIds, campusTournament}]

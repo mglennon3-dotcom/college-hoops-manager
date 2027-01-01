@@ -57,10 +57,10 @@ test("a career moves through summers, and old orders are cleaned up", () => {
   const c = newCareer({ id: "g", coach: "T", teamId: league.teams[120].id, league: copy(league) }); openSeason(c); c.stopForInjuries = false;
   const t = careerTeam(c), senior = t.players.find(p => p.year === 4), young = t.players.find(p => p.year === 1);
   c.captain = senior.id; c.orders.starters = [senior.id, young.id]; c.orders.time = { [senior.id]: 2, [young.id]: 1 }; c.training = { [young.id]: "shooting", [senior.id]: "body" };
-  const s = simulation(c, "end"); while (!s.step()); nextSeason(c);
+  const s = simulation(c, "end"); while (!s.step()); for (const x of c.spring.list) x.choice = "stay"; nextSeason(c);
   const now = careerTeam(c); expect(now.players.some(p => p.id === senior.id)).toBe(false); expect(c.captain).toBeNull(); expect(c.orders.starters).toEqual([young.id]); expect(c.orders.time).toEqual({ [young.id]: 1 }); expect(c.training).toEqual({ [young.id]: "shooting" });
   const m = c.inbox[0]; expect([m.kind, m.read, m.year]).toEqual(["summer", false, c.startYear]);
-  expect(m.left.some(x => x.name === senior.name)).toBe(true); expect(/hidden|potential|pace/.test(JSON.stringify(c.inbox))).toBe(false);
+  expect(c.inbox.find(x => x.kind === "spring").graduated.some(x => x.name === senior.name)).toBe(true); expect(/hidden|potential|pace/.test(JSON.stringify(c.inbox))).toBe(false);
   for (const g of m.grew) { const p = now.players.find(x => x.id === g.id); expect(p.overall).toBe(g.after); for (const [k, a, b] of g.changes) { expect(p.ratings[k]).toBe(b); expect(Math.abs(a - b)).toBeGreaterThanOrEqual(3); } }
   expect(c.inbox.filter(x => x.kind === "progress").length).toBe(2);
   expect(now.players.find(p => p.id === young.id).past).toHaveLength(1); expect(potentialOf(c, now.players.find(p => p.year === 1)).high).toBeGreaterThan(0);
@@ -96,7 +96,7 @@ test("a player can redshirt once, before he plays, and keeps his year", () => {
   expect(sim.setRedshirt(c, p.id, true)).toBe(""); expect(c.orders.starters).toEqual([]); expect(sim.availablePlayers(c).some(x => x.id === p.id)).toBe(false);
   go("month"); expect(c.season.stats[p.id]).toBeUndefined();
   const played = t.players.find(x => c.season.stats[x.id]?.gp); expect(sim.setRedshirt(c, played.id, true)).toBe("He has played this season.");
-  go("end"); expect(c.season.stats[p.id]).toBeUndefined(); nextSeason(c);
+  go("end"); expect(c.season.stats[p.id]).toBeUndefined(); for (const x of c.spring.list) x.choice = "stay"; nextSeason(c);
   const q = careerTeam(c).players.find(x => x.id === p.id); expect(q.year).toBe(year); expect(q.redshirted).toBe(true); expect(c.redshirts).toEqual([]);
   expect(sim.setRedshirt(c, p.id, true)).toBe("He has already used his redshirt."); expect(c.inbox[0].grew.find(g => g.id === p.id).redshirt).toBe(true);
 });

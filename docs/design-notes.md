@@ -40,9 +40,8 @@ and periods of time.
   call timeouts or change packages during a game yet.
 
 **Build order, set by the project owner:** the first list is done (packages, staff, injuries, season mode, live
-coaching, facilities, momentum, new ratings and archetypes, player growth). Next: player happiness and talks
-in the inbox (suggested, awaiting their go-ahead), then finances, because recruiting needs a budget, then recruiting,
-then transfers.
+coaching, facilities, momentum, new ratings and archetypes, player growth). Player happiness, the draft and transfers out are
+done as well. Next: finances, because recruiting needs a budget, then recruiting, including choosing transfers.
 
 ## Recruiting (not built)
 
@@ -88,7 +87,7 @@ Suggested, awaiting the owner's edits: a recruiting board that sorts and filters
 position and archetype, with a page per recruit showing the staff's estimated ratings and
 potential. Show estimates as estimates (a range that narrows with scouting), not as exact values.
 
-## What players want (not built)
+## What players want (partly built)
 
 **Decided by the project owner:** each player has his own motivations, which drive both the school he
 picks and whether he transfers. Some are motivated by money and go wherever it is, some want to stay
@@ -96,7 +95,24 @@ close to home, and some are very loyal and will not want to transfer. Some chase
 contenders, and some transfer for a bigger role in the offense. Academics (below) is another.
 Staying close to home needs a place on the map for schools and players.
 
-## Transfers (not built)
+## Spring: the draft and transfers (built, except choosing who to sign)
+
+**Decided by the project owner:** players can go to the draft or transfer. They decide at the end of the season, before the
+offseason, so the coach can plan for it. NIL money can persuade them to stay. Some recruits plan on one season and then the draft.
+
+Built in `js/portal.js` and `js/talks.js`. The spring comes right after the title game, like the real portal, which opens the day after the
+championship and lasts 15 days (2026: 7 to 21 April). Everyone with time left says what he's thinking, the coach gets one talk
+with each player who is leaning away (promise minutes or a role, sell the program, offer NIL money, or let him go), and the
+page shows the spots he'll have to fill. Then every school's moves happen at once. How many players move is checked in
+[growth.md](growth.md).
+
+- About half of five-stars, a fifth of four-stars and a few three-stars plan on one season. It shows on their page, and recruiting should show it before they sign.
+- Happy players leave only for a likely draft place, a one-season plan, or now and then money or a fresh start. In a new league's first spring about 1% of
+  very happy players want to transfer, 20% of happy ones, two thirds of the merely content and almost everyone unhappy.
+- Happiness doesn't hold a likely top-14 pick, but it does sway players projected later.
+- NIL money is a simple pot by reputation until finances exist: about $250K at reputation 50 and $1M at 70. A player's price follows his ability. My estimates.
+- The staff signs transfers and freshmen until recruiting exists; the coach can ask for transfers first or freshmen only.
+- About 3 in 10 open spots that transfers don't fill go to older players from smaller colleges.
 
 **Decided by the project owner:** a player gets one free transfer in his career and can play right
 away. After any other transfer he has to sit out (read as one full season).
@@ -150,23 +166,21 @@ Built in `js/growth.js`; results are in [growth.md](growth.md).
   reputations after about ten years and then loses them slowly, while a single surprise run fades.
   It works the other way too: a big name in a major conference that keeps losing slides slowly (70 to about 60 in ten bad
   years), cushioned a little by its conference, and can win it back. How many rise and fall is in [growth.md](growth.md).
-- Not built: leaving early for the pros. Reputation should also matter to recruits, transfers, donors and conference moves.
+- Reputation should also matter to recruits, transfers, donors and conference moves.
 
-## Player happiness (not built)
+## Player happiness (built)
 
-**Decided by the project owner:** players can come and talk to the coach during the season, through the inbox, about how
-happy they are. What happiness is based on is still open. Suggested, awaiting their edits:
+**Decided by the project owner:** players have happiness levels and talk to the coach about them through the inbox
+during the season. It's based on playing time against what a player expects, his role in the offense, winning, whether he's
+improving, promises kept or broken, and the coach's decisions (benching, an unwanted redshirt, playing him hurt).
 
-- Playing time against what he expects for his ability, year and stars.
-- His role: how much of the offense runs through him, for players who care about that.
-- Winning, most of all for those chasing a championship.
-- Whether he's developing, and whether promises the coach made him were kept.
-- The coach's decisions: benching, a redshirt he didn't want, playing him hurt.
-- Later: money (NIL), distance from home, and how he gets on with teammates and the captain.
+Built in `js/people.js` (what players care about) and `js/talks.js` (talks, promises and the spring, for the coach's own team).
 
-How much each one counts would differ by player, using the wishes under "What players want". Talks would offer a few
-answers, such as promising minutes, being honest or asking for patience, and unhappy players would play a little worse
-and be likelier to transfer once transfers exist.
+- Each player cares most about one thing: playing time, a big role, winning a title, getting better, loyalty or money. It weighs
+  about twice as much for him. Home isn't one of them until schools and players have a place on the map.
+- From December an unhappy player may come to see the coach. A promise lifts him at once and is checked four weeks later;
+  breaking it costs far more than keeping it earns. Ignoring him costs too.
+- Happiness is worth up to 1 point per 100 possessions to a team, and it drives who wants to transfer.
 
 ## Player archetypes (built)
 

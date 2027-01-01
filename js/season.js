@@ -408,12 +408,19 @@ class Season {
   prepare(f, today) {
     const s = this.state, home = this.teams.get(f.home), away = this.teams.get(f.away);
     const now = this.availability(f.day, today, home, away);
-    for (const t of [home, away]) for (const id of this.opts.redshirts?.(t) ?? []) now.out.add(id);
+    for (const t of [home, away]) {
+      for (const id of this.opts.redshirts?.(t) ?? []) now.out.add(id);
+      for (const p of t.players) if (p.sits) now.out.add(p.id);
+      // Nobody takes the floor with fewer than seven: the least hurt play after all, then anyone else who was sitting.
+      const going = () => t.players.filter((p) => !now.out.has(p.id)).length, hurt = [...now.out].filter((id) => t.players.some((p) => p.id === id && !p.sits));
+      while (going() < Math.min(7, t.players.length) && hurt.length) now.out.delete(hurt.pop());
+      for (const p of t.players) if (going() < Math.min(7, t.players.length)) now.out.delete(p.id);
+    }
     const plan = this.opts.plan?.(f) ?? {}, seed = `${s.seed}|g${f.id}`;
     return {
       id: f.id, seed, kind: f.kind, home: f.home, away: f.away, day: f.day, neutral: f.neutral,
       rooms: [home, away].map((t) => { const r = this.rooms(t); return [r.weight ?? 50, r.medical ?? 50]; }),
-      ...(!this.opts.without?.includes('form') && { form: [f.home, f.away].map((id) => Math.round(1000 * teamForm(s, id)) / 1000) }),
+      ...(!this.opts.without?.includes('form') && { form: [home, away].map((t) => Math.round(1000 * (teamForm(s, t.id) + (this.opts.spirit?.(t) ?? 0))) / 1000) }),
       ...(!this.opts.without?.includes('form') && { clutch: true }),
       ...(!this.opts.without?.includes('skills') && { skills: true }),
       out: [...now.out], conditions: [...now.conditions],
