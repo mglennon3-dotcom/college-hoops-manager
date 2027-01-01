@@ -232,8 +232,8 @@ how accurate potential estimates are.
 | Strength coach | Strength, athleticism, stamina |
 | Athletic trainer | Injury risk and recovery |
 
-**Decided by the project owner:** each job has its own unique ratings. Suggested ones, on the
-same 1–99 scale, awaiting their edits:
+**Decided by the project owner:** each job has its own unique ratings, on the same 1–99
+scale as players:
 
 | Job | Ratings |
 |---|---|
