@@ -51,6 +51,7 @@ const packagesFor = (team, side, opts) => ({ ...team.packages, ...opts.packages?
 function toSquad(team, side, neutral, opts) {
   const useStaff = !opts.without?.includes('staff');
   const staff = useStaff ? toCoaching(team) : AVERAGE_STAFF;
+  const orders = opts.orders?.[side] ?? {};
   const plain = opts.without?.includes('packages') ?? false;
   const run = packagesFor(team, side, opts);
   return {
@@ -69,6 +70,8 @@ function toSquad(team, side, neutral, opts) {
     defenseFit: 0,
     matchup: 0,
     staff,
+    style: { ...team.style, ...orders.style },
+    orders,
     venue: neutral ? 0 : side === 'home' ? 1 : -1,
   };
 }
@@ -181,7 +184,9 @@ class Game {
       }
       const fastBreak = start !== 'offReb' && this.rng.chance((start === 'steal' ? TUNING.transitionChance.steal
         : start === 'defReb' ? TUNING.transitionChance.defReb
-          : TUNING.transitionChance.other) * off.offense.fastBreaks * def.defense.fastBreaks);
+          : TUNING.transitionChance.other) * off.offense.fastBreaks * def.defense.fastBreaks
+        // Sending players to the offensive glass leaves nobody back when it fails.
+        * (start === 'defReb' ? Math.max(0.2, 1 + TUNING.crashExposure * def.style.crashBoards) : 1));
       const limit = Math.min(shotClock, this.rules.shotClock);
       const used = this.timeUsed(off, def, start, fastBreak, limit);
       let heave = false;
@@ -204,14 +209,14 @@ class Game {
         const pTurnover = logistic(TUNING.turnover
           + (start === 'offReb' ? TUNING.turnoverSecondChance : 0)
           + TUNING.turnoverSkill * (pressure - handling)
-          + TUNING.turnoverPressureStyle * def.team.style.pressure
+          + TUNING.turnoverPressureStyle * def.style.pressure
           + off.offense.turnovers + def.defense.turnovers
           - TUNING.homeEdge * 0.4 * off.venue);
         if (this.rng.chance(pTurnover))
           return this.turnover(off, def);
         // Foul away from the shot?
         const pFloor = TUNING.floorFoul * exp(-TUNING.foulSkill * this.mean(def, 'discipline')
-          + TUNING.turnoverPressureStyle * def.team.style.pressure
+          + TUNING.foulPressureStyle * def.style.pressure
           - TUNING.homeFoulEdge * def.venue) * def.defense.fouls;
         if (this.rng.chance(pFloor)) {
           const victim = this.pickShooter(off);
@@ -254,7 +259,7 @@ class Game {
       return clamp(Math.round(this.rng.normal(TUNING.transitionSeconds, 1.5)), 2, 9);
     let mean = start === 'offReb'
       ? TUNING.secondChanceSeconds
-      : TUNING.possessionSeconds - TUNING.paceSeconds * (off.team.style.pace * 1.3 + def.team.style.pace * 0.7)
+      : TUNING.possessionSeconds - TUNING.paceSeconds * (off.style.pace * 1.3 + def.style.pace * 0.7)
         + off.offense.seconds + def.defense.seconds;
     let spread = start === 'offReb' ? 4.5 : TUNING.possessionSpread;
     if (last && c < 240) {
@@ -278,7 +283,7 @@ class Game {
     const forTheWin = last && this.clock <= 6 && lead === 0;
     const chasing = last && this.clock < 150 && lead < -3;
     let type;
-    const pThree = logistic(TUNING.threeShare + 0.62 * shooter.threeTendency + TUNING.threeStyle * off.team.style.threes
+    const pThree = logistic(TUNING.threeShare + 0.62 * shooter.threeTendency + TUNING.threeStyle * off.style.threes
       + off.offense.threes + def.defense.threes
       + (chasing ? 0.7 : 0) + (needThree ? 2.6 : 0) + (ctx.heave ? 1 : 0)
       - (ctx.secondChance ? 0.45 : 0) - (ctx.fastBreak ? 0.45 : 0));
@@ -304,7 +309,9 @@ class Game {
       - (ctx.late ? TUNING.lateClockPenalty : 0)
       - (ctx.heave ? TUNING.heavePenalty : 0)
       - (forTheWin ? TUNING.lastShotPenalty : 0)
+      + (type === 'rim' ? TUNING.pressureOpenings * def.style.pressure : 0)
       + this.packageEdge(off, def, type)
+      - TUNING.orders.starCost * (off.orders.stars ?? 0)
       + this.coaching(off, def, type)
       + TUNING.homeEdge * off.venue
       - TUNING.leadDrag * clamp(lead, -TUNING.leadDragCap, TUNING.leadDragCap));
@@ -404,7 +411,7 @@ class Game {
       return 'dead';
     const pOff = logistic(TUNING.offReb + shift
       + TUNING.rebSkill * (this.mean(off, 'offReb') - this.mean(def, 'defReb')) * 1.6
-      + TUNING.crashStyle * off.team.style.crashBoards
+      + TUNING.crashStyle * off.style.crashBoards
       + off.offense.offReb + def.defense.offReb);
     const offensive = this.rng.chance(pOff);
     const side = offensive ? off : def;
@@ -466,7 +473,7 @@ class Game {
     const lead = off.box.score - def.box.score;
     const c = this.clock;
     if (lead <= 0)
-      return lead === -3 && c >= 2 && c <= 8 ? this.rng.chance(0.25) : false;
+      return lead === -3 && c >= 2 && c <= 8 ? this.rng.chance(def.orders.foulUpThree ?? 0.25) : false;
     if (c < 1 || lead > 14)
       return false;
     if (lead <= 3)
@@ -497,7 +504,7 @@ class Game {
     return list[0];
   }
   pickShooter(off) {
-    return this.weighted(off.floor, (l) => exp(TUNING.usageSkill * off.offense.stars * l.usage));
+    return this.weighted(off.floor, (l) => exp(TUNING.usageSkill * off.offense.stars * (1 + TUNING.orders.starFocus * (off.orders.stars ?? 0)) * l.usage));
   }
   /** The offense gets the ball to its best free-throw shooters when it expects a foul. */
   pickFouledHandler(off) {
@@ -536,7 +543,8 @@ class Game {
     this.clock -= seconds;
     this.elapsed += seconds;
     for (const s of [this.home, this.away]) {
-      const effort = seconds * s.offense.energy * s.defense.energy;
+      const effort = seconds * s.offense.energy * s.defense.energy
+        * Math.max(0.5, 1 + TUNING.paceEffort * s.style.pace + TUNING.pressureEffort * s.style.pressure);
       for (const l of s.roster) {
         if (l.onFloor) {
           l.line.seconds += seconds;
@@ -602,21 +610,25 @@ class Game {
     const last = this.period >= this.rules.periods;
     const c = this.clock;
     const clutch = last && c < 240 && Math.abs(lead) <= 10;
+    const o = s.orders;
     let score = l.value
+      + TUNING.orders.time[(o.time?.[l.p.id] ?? 0) + 2]
+      + (this.elapsed === 0 && o.starters?.includes(l.p.id) ? 100 : 0)
       + (l.onFloor ? TUNING.stayOnFloor : 0)
-      - TUNING.energyWeight * (clutch ? 0.35 : 1) * (1 - l.energy);
+      - TUNING.energyWeight * (1 + TUNING.orders.depth * (o.depth ?? 0)) * (clutch ? 0.35 : 1) * (1 - l.energy);
     // Foul trouble: sit a player who is ahead of a sensible foul pace.
     if (!clutch) {
+      const caution = 1 + TUNING.orders.caution * (o.foulCaution ?? 0);
       const left = this.rules.foulLimit - l.line.pf;
       const total = this.rules.periods * this.rules.periodSeconds;
       const gone = (this.period - 1) * this.rules.periodSeconds + (this.rules.periodSeconds - c);
       const share = clamp(gone / total, 0, 1);
       if (left === 1 && share < 0.85)
-        score -= 2.5;
+        score -= 2.5 * caution;
       else if (left === 2 && share < 0.6)
-        score -= 1.8;
+        score -= 1.8 * caution;
       else if (left === 3 && share < 0.5)
-        score -= 1.2;
+        score -= 1.2 * caution;
     }
     // Empty the bench when the game is decided.
     if (last) {
@@ -652,6 +664,13 @@ class Game {
       if (five.length === 5)
         break;
       const open = 5 - five.length;
+      // The coach's starters start, whatever shape they make.
+      if (this.elapsed === 0 && s.orders.starters?.includes(l.p.id)) {
+        five.push(l);
+        if (l.p.position <= 2) guards++;
+        if (l.p.position >= 4) bigs++;
+        continue;
+      }
       const guard = l.p.position <= 2, big = l.p.position >= 4;
       const needGuards = Math.max(0, 2 - guards - (guard ? 1 : 0));
       const needBigs = Math.max(0, 1 - bigs - (big ? 1 : 0));

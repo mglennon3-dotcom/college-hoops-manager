@@ -156,13 +156,15 @@ function buildSchedule(league, seed) {
   return [...nonconference, ...conference].sort((a, b) => a.day - b.day);
 }
 
+/* ---------- picking and seeding the tournaments ---------- */
 const TOURNAMENT = {
   fieldSize: 68,
   regions: 4,
   seedsPerRegion: 16,
-  rounds: ['First Round', 'Second Round', 'Regional Semifinal', 'Regional Final'],
   /** First-round order within a region, so winners meet in the right places. */
   bracketOrder: [1, 16, 8, 9, 5, 12, 4, 13, 6, 11, 3, 14, 7, 10, 2, 15],
+  /** Bracket order of the regions: 0 meets 3 and 1 meets 2 in the semifinals. */
+  regionOrder: [0, 3, 1, 2],
 };
 const SELECTION_TUNING = {
   /** Weight on results against a bubble team's expectation; the rest is the power rating. */
@@ -173,27 +175,22 @@ const SELECTION_TUNING = {
   /** Margin spread of one game in points per 100 possessions, for expected wins. */
   logisticScale: 9.3,
 };
-/** Single elimination with byes for the top of the standings. */
-function conferenceTournament(standings, play) {
-  let size = 1;
-  while (size < standings.length)
-    size *= 2;
-  let order = [0];
-  while (order.length < size) {
-    const n = order.length * 2;
-    order = order.flatMap((s) => [s, n - 1 - s]);
-  }
-  let alive = order.map((i) => standings[i]);
-  for (let round = 0; alive.length > 1; round++) {
-    const next = [];
-    for (let i = 0; i < alive.length; i += 2) {
-      const a = alive[i], b = alive[i + 1];
-      next.push(a && b ? play(a, b, round) : a ?? b);
-    }
-    alive = next;
-  }
-  return alive[0];
-}
+/** Days since the season opened. The two smaller tournaments fit around the national one. */
+const CALENDAR = {
+  /** First day; each round is a day later. */
+  conferenceTournament: 127,
+  playIn: 135,
+  national: [
+    { name: 'First Round', day: 137 }, { name: 'Second Round', day: 139 }, { name: 'Regional Semifinal', day: 144 },
+    { name: 'Regional Final', day: 146 }, { name: 'National Semifinal', day: 152 }, { name: 'National Championship', day: 154 },
+  ],
+  smaller: [
+    { name: 'First Round', day: 138 }, { name: 'Quarterfinal', day: 141 }, { name: 'Semifinal', day: 145 }, { name: 'Final', day: 149 },
+  ],
+};
+/** The teams that miss the national field fill these, 16 at a time, best first. */
+const SMALLER_TOURNAMENTS = [{ id: 'founders', name: 'Founders Tournament' }, { id: 'pioneer', name: 'Pioneer Tournament' }];
+
 /** Ranks every team the way a selection committee might: power rating plus results. */
 function selectionScores(teamIds, games, ratings, rng) {
   const net = ratings.net;
@@ -217,8 +214,64 @@ function selectionScores(teamIds, games, ratings, rng) {
       + rng.normal(0, SELECTION_TUNING.committeeNoise),
   ]));
 }
-/** Picks, seeds and plays the national tournament. */
-function nationalTournament(league, champions, scores, play) {
+
+/**
+ * A single-elimination tournament, as plain data. `slots` is the bracket from top to bottom: each
+ * slot holds the teams that could fill it (none for a bye, two before a play-in game). Entries are
+ * {teamId, seed, region, autoBid}. `hosted` is how many rounds the better seed plays at home.
+ */
+function makeCup(fields) {
+  return { playIn: null, hosted: 0, round: 0, games: [], champion: null, ...fields };
+}
+/** The games due next: [entry, entry, slot index]. */
+function cupPairs(cup) {
+  const playIns = cup.slots.flatMap((s, i) => (s.length === 2 ? [[s[0], s[1], i]] : []));
+  if (playIns.length) return playIns;
+  const pairs = [];
+  for (let i = 0; i < cup.slots.length; i += 2) {
+    const a = cup.slots[i][0], b = cup.slots[i + 1][0];
+    if (a && b) pairs.push([a, b, i / 2]);
+  }
+  return pairs;
+}
+const cupRound = (cup) => (cup.slots.some((s) => s.length === 2) ? cup.playIn : cup.rounds[cup.round]);
+/** Records a round's winners, in the order cupPairs gave the games, and moves the bracket on. */
+function cupAdvance(cup, winners, details = []) {
+  const pairs = cupPairs(cup), playIn = cup.slots.some((s) => s.length === 2), round = cupRound(cup).name;
+  const next = playIn ? cup.slots.map((s) => [...s])
+    : Array.from({ length: cup.slots.length / 2 }, (_, i) => [...cup.slots[2 * i], ...cup.slots[2 * i + 1]]);
+  pairs.forEach(([a, b, slot], i) => {
+    const winner = winners[i] === a.teamId ? a : b;
+    next[slot] = [winner];
+    cup.games.push({ round, region: a.region === b.region ? a.region : null, a, b, winner: winner.teamId, ...details[i] });
+  });
+  cup.slots = next;
+  if (!playIn) cup.round++;
+  if (next.length === 1) cup.champion = next[0][0].teamId;
+}
+
+/** Top of the standings get the byes. */
+function conferenceCup(conference, standings) {
+  let size = 1;
+  while (size < standings.length) size *= 2;
+  let order = [0];
+  while (order.length < size) {
+    const n = order.length * 2;
+    order = order.flatMap((s) => [s, n - 1 - s]);
+  }
+  const rounds = [];
+  for (let left = size, day = CALENDAR.conferenceTournament; left > 1; left /= 2, day++) {
+    rounds.push({ name: left === 2 ? 'Final' : left === 4 ? 'Semifinal' : left === 8 ? 'Quarterfinal' : 'First Round', day });
+  }
+  return makeCup({
+    id: conference.id, name: `${conference.name} Tournament`, kind: 'conferenceTournament', rounds,
+    hosted: conference.campusTournament ? rounds.length : 0,
+    slots: order.map((i) => (standings[i] ? [{ teamId: standings[i], seed: i + 1, region: 0, autoBid: false }] : [])),
+  });
+}
+
+/** Picks and seeds the national field. */
+function nationalCup(league, champions, scores) {
   const auto = new Set(champions);
   const ranked = league.teams.map((t) => t.id).sort((a, b) => scores.get(b) - scores.get(a));
   const atLarge = ranked.filter((id) => !auto.has(id)).slice(0, TOURNAMENT.fieldSize - auto.size);
@@ -235,22 +288,19 @@ function nationalTournament(league, champions, scores, play) {
     ...pairs.map((teams) => ({ teams, rank: (rank.get(teams[0]) + rank.get(teams[1])) / 2 })),
   ].sort((x, y) => x.rank - y.rank);
   const conf = new Map(league.teams.map((t) => [t.id, t.conferenceId]));
-  const R = TOURNAMENT.regions;
-  const S = TOURNAMENT.seedsPerRegion;
+  const R = TOURNAMENT.regions, N = TOURNAMENT.seedsPerRegion;
   // lines[seed - 1][region], dealt in a snake so the regions are balanced.
   const lines = [];
-  for (let s = 0; s < S; s++) {
+  for (let s = 0; s < N; s++) {
     const line = slots.slice(s * R, s * R + R);
     lines.push(s % 2 ? line.reverse() : line);
   }
   // Avoid first-round games inside a conference by swapping along the lower line.
   const clash = (x, y) => x.teams.some((t) => y.teams.some((u) => conf.get(t) === conf.get(u)));
-  for (let s = S / 2; s < S; s++) {
-    const low = lines[s];
-    const high = lines[S - 1 - s];
+  for (let s = N / 2; s < N; s++) {
+    const low = lines[s], high = lines[N - 1 - s];
     for (let r = 0; r < R; r++) {
-      if (!clash(low[r], high[r]))
-        continue;
+      if (!clash(low[r], high[r])) continue;
       for (let q = 0; q < R; q++) {
         if (q !== r && !clash(low[q], high[r]) && !clash(low[r], high[q])) {
           [low[r], low[q]] = [low[q], low[r]];
@@ -259,153 +309,230 @@ function nationalTournament(league, champions, scores, play) {
       }
     }
   }
-  const entries = [];
-  const games = [];
-  const meet = (round, region, a, b) => {
-    const winner = play(a.teamId, b.teamId, round);
-    games.push({ round, region, a, b, winner });
-    return winner === a.teamId ? a : b;
-  };
-  const regionWinners = [];
-  const openers = [];
-  for (let region = 0; region < R; region++) {
-    const bySeed = new Map();
-    for (let s = 0; s < S; s++) {
-      const made = lines[s][region].teams.map((teamId) => ({
-        teamId, seed: s + 1, region, autoBid: auto.has(teamId),
-      }));
-      entries.push(...made);
-      bySeed.set(s + 1, made.length === 2 ? meet('Play-In', region, made[0], made[1]) : made[0]);
-    }
-    openers.push(bySeed);
-  }
-  for (let region = 0; region < R; region++) {
-    let alive = TOURNAMENT.bracketOrder.map((s) => openers[region].get(s));
-    for (const round of TOURNAMENT.rounds) {
-      const next = [];
-      for (let i = 0; i < alive.length; i += 2)
-        next.push(meet(round, region, alive[i], alive[i + 1]));
-      alive = next;
-    }
-    regionWinners.push(alive[0]);
-  }
-  const x = meet('National Semifinal', null, regionWinners[0], regionWinners[3]);
-  const y = meet('National Semifinal', null, regionWinners[1], regionWinners[2]);
-  const champion = meet('National Championship', null, x, y).teamId;
-  return { field: entries, games, champion };
+  const bracket = TOURNAMENT.regionOrder.flatMap((region) => TOURNAMENT.bracketOrder.map((seed) =>
+    lines[seed - 1][region].teams.map((teamId) => ({ teamId, seed, region, autoBid: auto.has(teamId) }))));
+  return makeCup({
+    id: 'national', name: 'National Tournament', kind: 'nationalTournament',
+    playIn: { name: 'Play-In', day: CALENDAR.playIn }, rounds: CALENDAR.national, slots: bracket, field: bracket.flat(),
+  });
+}
+function smallerCups(league, field, scores) {
+  const taken = new Set(field.map((e) => e.teamId));
+  const left = league.teams.map((t) => t.id).filter((id) => !taken.has(id)).sort((a, b) => scores.get(b) - scores.get(a));
+  return SMALLER_TOURNAMENTS.map(({ id, name }, i) => {
+    const teams = left.slice(16 * i, 16 * i + 16).map((teamId, k) => ({ teamId, seed: k + 1, region: 0, autoBid: false }));
+    return makeCup({
+      id, name, kind: 'smallerTournament', rounds: CALENDAR.smaller, hosted: 2, field: teams,
+      slots: TOURNAMENT.bracketOrder.map((seed) => [teams[seed - 1]]),
+    });
+  });
 }
 
+/* ---------- playing a season ---------- */
 function addAvailability(into, from) {
-  for (const id of from.out)
-    into.out.add(id);
-  for (const [id, c] of from.conditions)
-    into.conditions.set(id, c);
+  for (const id of from.out) into.out.add(id);
+  for (const [id, c] of from.conditions) into.conditions.set(id, c);
 }
-/** Days since the season opened. */
-const CALENDAR = {
-  /** First day; each round is a day later. */
-  conferenceTournament: 127,
-  national: {
-    'Play-In': 135, 'First Round': 137, 'Second Round': 139, 'Regional Semifinal': 144,
-    'Regional Final': 146, 'National Semifinal': 152, 'National Championship': 154,
-  },
-};
-function simulateSeason(league, opts) {
-  const rules = opts.rules ?? MENS_RULES;
-  const teams = new Map(league.teams.map((t) => [t.id, t]));
-  const ids = league.teams.map((t) => t.id);
-  const games = [];
-  const records = new Map(ids.map((id) => [id, { wins: 0, losses: 0, confWins: 0, confLosses: 0 }]));
-  const useStaff = !opts.without?.includes('staff');
-  const health = opts.without?.includes('injuries') ? null : new HealthReport();
-  const playHurt = opts.playHurt ?? followTrainer;
-  const healthRng = new Rng(`practice|${opts.seed}`);
-  const injuries = [];
-  const lastDay = new Map();
-  /** Practice injuries since the last game, then who sits and who plays hurt today. */
-  const availability = (day, ...pair) => {
-    const today = { out: new Set(), conditions: new Map() };
-    if (!health)
-      return today;
-    for (const team of pair) {
-      const from = lastDay.get(team.id) ?? day - 7;
-      for (const i of health.practice(healthRng, team, from, day, useStaff))
-        injuries.push({ ...i, day, practice: true });
-      lastDay.set(team.id, day);
-      addAvailability(today, health.availability(team, day, playHurt));
-    }
+/** Order of the numbers kept for each player and team over a season. */
+const STAT_KEYS = ['pts', 'fgm', 'fga', 'tpm', 'tpa', 'ftm', 'fta', 'orb', 'drb', 'ast', 'stl', 'blk', 'tov', 'pf'];
+
+/** simulateGame's options for a game in the records, so any game can be shown again. */
+const replayOptions = (g) => ({
+  seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions), packages: g.packages, orders: g.orders,
+});
+
+/**
+ * A season that plays one day at a time. `state` is plain data, so it can be saved after any day and
+ * picked up again with new Season(league, state): nothing is carried between days except what is in it.
+ *   state.day       the next day to play
+ *   state.fixtures  games still to come, in order
+ *   state.games     games played; replayOptions(game) plays one again
+ *   state.records   team id -> wins, losses, confWins, confLosses
+ *   state.stats     player id -> {gp, gs, sec, pm, ...STAT_KEYS}
+ *   state.teamStats team id -> {us, them: STAT_KEYS, poss}
+ *   state.cases     who is hurt
+ *   state.cups      every tournament so far, by id
+ *   state.selection ratings when the national field was picked, or null
+ */
+class Season {
+  constructor(league, state, opts = {}) {
+    this.league = league;
+    this.state = state;
+    this.opts = opts;
+    this.rules = opts.rules ?? MENS_RULES;
+    this.teams = new Map(league.teams.map((t) => [t.id, t]));
+    this.useStaff = !opts.without?.includes('staff');
+    this.health = opts.without?.includes('injuries') ? null : new HealthReport(new Map(Object.entries(state.cases)));
+  }
+  static start(league, seed) {
+    return {
+      seed, day: 0, nextId: 0, done: false, fixtures: [], games: [], lastDay: {}, cases: {}, cups: {}, standings: null, selection: null,
+      records: Object.fromEntries(league.teams.map((t) => [t.id, { wins: 0, losses: 0, confWins: 0, confLosses: 0 }])),
+      stats: {}, teamStats: {}, ready: false,
+    };
+  }
+  /** Adds games to the calendar, which stays sorted by day. */
+  add(fixtures) {
+    const s = this.state;
+    for (const f of fixtures) s.fixtures.push({ id: s.nextId++, ...f });
+    s.fixtures.sort((a, b) => a.day - b.day || a.id - b.id);
+  }
+  /** Plays every game on the next day. Returns what happened: {day, games, injuries}. */
+  playDay() {
+    const s = this.state;
+    if (!s.ready) { this.add(buildSchedule(this.league, s.seed)); s.ready = true; }
+    const today = { day: s.day, games: [], injuries: [] };
+    while (s.fixtures.length && s.fixtures[0].day <= s.day) this.playFixture(s.fixtures.shift(), today);
+    this.advanceCups(today.games);
+    s.day++;
+    if (s.day === CALENDAR.conferenceTournament) this.startConferenceCups();
+    if (s.standings && !s.selection && this.league.conferences.every((c) => s.cups[c.id].champion)) this.selectFields();
+    if (s.selection && Object.values(s.cups).every((c) => c.champion)) s.done = true;
+    // Practice looks back to a team's last game, so healed injuries stay until no game could be that old.
+    if (this.health) s.cases = Object.fromEntries([...this.health.cases].filter(([, c]) => c.backOn + c.injury.lingerDays > s.day - 40));
     return today;
-  };
-  const play = (kind, home, away, neutral, day) => {
-    const seed = `${opts.seed}|g${games.length}`;
-    const today = availability(day, teams.get(home), teams.get(away));
-    const result = simulateGame(teams.get(home), teams.get(away), {
-      seed, neutral, rules, without: opts.without, ...today,
-    });
+  }
+  playFixture(f, today) {
+    const s = this.state, home = this.teams.get(f.home), away = this.teams.get(f.away);
+    const now = this.availability(f.day, today, home, away);
+    const plan = this.opts.plan?.(f) ?? {};
+    const game = {
+      id: f.id, seed: `${s.seed}|g${f.id}`, kind: f.kind, home: f.home, away: f.away, day: f.day, neutral: f.neutral,
+      out: [...now.out], conditions: [...now.conditions],
+      ...(f.cup && { cup: f.cup, round: f.round }), ...(plan.packages && { packages: plan.packages }), ...(plan.orders && { orders: plan.orders }),
+    };
+    const result = simulateGame(home, away, { ...replayOptions(game), rules: this.rules, without: this.opts.without });
     for (const { period: _period, clock: _clock, ...injury } of result.injuries) {
-      if (injury.severity === 'knock')
-        continue;
-      health?.add(injury, day);
-      injuries.push({ ...injury, day, practice: false });
+      if (injury.severity === 'knock') continue;
+      this.health?.add(injury, f.day);
+      today.injuries.push({ ...injury, day: f.day, practice: false });
     }
-    const record = {
-      seed, kind, home, away, day, neutral, out: [...today.out], conditions: [...today.conditions],
+    Object.assign(game, {
       homeScore: result.home.score, awayScore: result.away.score, overtimes: result.overtimes,
       possessions: (result.home.possessions + result.away.possessions) / 2,
-    };
-    games.push(record);
-    const homeWon = result.home.score > result.away.score;
-    const winner = homeWon ? home : away;
-    const w = records.get(winner);
-    const l = records.get(homeWon ? away : home);
+    });
+    s.games.push(game);
+    today.games.push(game);
+    const homeWon = game.homeScore > game.awayScore;
+    const w = s.records[homeWon ? f.home : f.away], l = s.records[homeWon ? f.away : f.home];
     w.wins++;
     l.losses++;
-    if (kind === 'conference') {
-      w.confWins++;
-      l.confLosses++;
+    if (f.kind === 'conference') { w.confWins++; l.confLosses++; }
+    this.keepStats(result);
+    this.opts.onGame?.(result, game);
+  }
+  /** Practice injuries since each team's last game, then who sits and who plays hurt today. */
+  availability(day, today, ...pair) {
+    const now = { out: new Set(), conditions: new Map() };
+    if (!this.health) return now;
+    for (const team of pair) {
+      const from = this.state.lastDay[team.id] ?? day - 7;
+      const rng = new Rng(`practice|${this.state.seed}|${team.id}|${day}`);
+      for (const i of this.health.practice(rng, team, from, day, this.useStaff)) today.injuries.push({ ...i, day, practice: true });
+      this.state.lastDay[team.id] = day;
+      addAvailability(now, this.health.availability(team, day, this.opts.playHurt ?? followTrainer));
     }
-    opts.onGame?.(result, record);
-    return winner;
-  };
-  for (const f of buildSchedule(league, opts.seed))
-    play(f.kind, f.home, f.away, f.neutral, f.day);
-  const rng = new Rng(`postseason|${opts.seed}`);
-  const standings = new Map();
-  const champions = new Map();
-  for (const c of league.conferences) {
-    const pct = (id) => {
-      const r = records.get(id);
-      return r.confWins / (r.confWins + r.confLosses);
-    };
-    const coin = new Map(c.teamIds.map((id) => [id, rng.next()]));
-    const order = [...c.teamIds].sort((a, b) => pct(b) - pct(a) || records.get(b).wins - records.get(a).wins || coin.get(a) - coin.get(b));
-    standings.set(c.id, order);
-    champions.set(c.id, conferenceTournament(order, (a, b, round) => {
-      const [host, guest] = order.indexOf(a) < order.indexOf(b) ? [a, b] : [b, a];
-      return play('conferenceTournament', host, guest, !c.campusTournament, CALENDAR.conferenceTournament + round);
+    return now;
+  }
+  keepStats(result) {
+    const s = this.state, zero = () => Object.fromEntries(STAT_KEYS.map((k) => [k, 0]));
+    for (const [us, them] of [[result.home, result.away], [result.away, result.home]]) {
+      const t = (s.teamStats[us.teamId] ??= { us: zero(), them: zero(), poss: 0 });
+      t.poss += us.possessions;
+      for (const k of STAT_KEYS) { t.us[k] += us.totals[k]; t.them[k] += them.totals[k]; }
+      for (const p of us.players) {
+        if (!p.seconds) continue;
+        const x = (s.stats[p.playerId] ??= { gp: 0, gs: 0, sec: 0, pm: 0, ...zero() });
+        x.gp++;
+        if (p.started) x.gs++;
+        x.sec += p.seconds;
+        x.pm += p.plusMinus;
+        for (const k of STAT_KEYS) x[k] += p[k];
+      }
+    }
+  }
+  /** Puts a tournament's next round on the calendar. */
+  scheduleCup(cup) {
+    const { name, day } = cupRound(cup), hosted = cup.round < cup.hosted;
+    this.add(cupPairs(cup).map(([a, b]) => {
+      const [home, away] = !hosted || a.seed < b.seed ? [a, b] : [b, a];
+      return { day, kind: cup.kind, home: home.teamId, away: away.teamId, neutral: !hosted, cup: cup.id, round: name };
     }));
   }
-  const ratings = powerRatings(ids, games);
-  const scores = selectionScores(ids, games, ratings, rng);
-  const healthAtSelection = new HealthReport(health?.cases);
-  const tournament = nationalTournament(league, [...champions.values()], scores, (a, b, round) => play('nationalTournament', a, b, true, CALENDAR.national[round]));
-  return { games, records, standings, champions, ratings, tournament, injuries, healthAtSelection };
+  advanceCups(games) {
+    const byCup = new Map();
+    for (const g of games) if (g.cup) byCup.set(g.cup, [...(byCup.get(g.cup) ?? []), g]);
+    for (const [id, played] of byCup) {
+      const cup = this.state.cups[id];
+      const found = cupPairs(cup).map(([a, b]) => played.find((g) => (g.home === a.teamId && g.away === b.teamId) || (g.home === b.teamId && g.away === a.teamId)));
+      cupAdvance(cup, found.map((g) => (g.homeScore > g.awayScore ? g.home : g.away)), found.map((g) => ({ game: g.id })));
+      if (!cup.champion) this.scheduleCup(cup);
+    }
+  }
+  startConferenceCups() {
+    const s = this.state;
+    s.standings = {};
+    for (const c of this.league.conferences) {
+      s.standings[c.id] = conferenceStandings(c, s);
+      s.cups[c.id] = conferenceCup(c, s.standings[c.id]);
+      this.scheduleCup(s.cups[c.id]);
+    }
+  }
+  selectFields() {
+    const s = this.state, ids = this.league.teams.map((t) => t.id);
+    const ratings = powerRatings(ids, s.games);
+    const scores = selectionScores(ids, s.games, ratings, new Rng(`selection|${s.seed}`));
+    s.selection = { net: Object.fromEntries(ratings.net), homeEdge: ratings.homeEdge, day: s.day };
+    const national = nationalCup(this.league, this.league.conferences.map((c) => s.cups[c.id].champion), scores);
+    for (const cup of [national, ...smallerCups(this.league, national.field, scores)]) {
+      s.cups[cup.id] = cup;
+      this.scheduleCup(cup);
+    }
+    this.opts.onSelection?.(ratings, this.health);
+  }
+}
+/** Team ids, best first: conference record, then overall wins, then a coin that stays put all season. */
+function conferenceStandings(conference, state) {
+  const rng = new Rng(`coin|${state.seed}|${conference.id}`);
+  const coin = new Map(conference.teamIds.map((id) => [id, rng.next()]));
+  const pct = (id) => { const r = state.records[id], n = r.confWins + r.confLosses; return n ? r.confWins / n : 0.5; };
+  return [...conference.teamIds].sort((a, b) => pct(b) - pct(a) || state.records[b].wins - state.records[a].wins || coin.get(a) - coin.get(b));
+}
+
+/** Plays a whole season at once. Used by the tools. */
+function simulateSeason(league, opts) {
+  const injuries = [];
+  let ratings, healthAtSelection;
+  const season = new Season(league, Season.start(league, opts.seed), {
+    ...opts, onSelection: (r, health) => { ratings = r; healthAtSelection = new HealthReport(health?.cases); },
+  });
+  const s = season.state;
+  while (!s.done) injuries.push(...season.playDay().injuries);
+  const national = s.cups.national;
+  return {
+    state: s, games: s.games, records: new Map(Object.entries(s.records)), standings: new Map(Object.entries(s.standings)),
+    champions: new Map(league.conferences.map((c) => [c.id, s.cups[c.id].champion])),
+    ratings, tournament: { field: national.field, games: national.games, champion: national.champion }, injuries, healthAtSelection,
+  };
 }
 /** Selects, seeds and plays the national tournament again after the same season. */
 function replayTournament(league, season, seed, rules = MENS_RULES) {
   const teams = new Map(league.teams.map((t) => [t.id, t]));
-  const before = season.games.filter((g) => g.kind !== 'nationalTournament');
+  const before = season.games.filter((g) => g.kind !== 'nationalTournament' && g.kind !== 'smallerTournament');
   const scores = selectionScores([...teams.keys()], before, season.ratings, new Rng(`selection|${seed}`));
   const health = new HealthReport(season.healthAtSelection.cases);
+  const cup = nationalCup(league, [...season.champions.values()], scores);
   let n = 0;
-  return nationalTournament(league, [...season.champions.values()], scores, (a, b, round) => {
-    const home = teams.get(a), away = teams.get(b);
-    const day = CALENDAR.national[round];
-    const today = health.availability(home, day, followTrainer);
-    addAvailability(today, health.availability(away, day, followTrainer));
-    const g = simulateGame(home, away, { seed: `${seed}|t${n++}`, neutral: true, rules, ...today });
-    for (const injury of g.injuries)
-      health.add(injury, day);
-    return g.home.score > g.away.score ? a : b;
-  });
+  while (!cup.champion) {
+    const { day } = cupRound(cup);
+    cupAdvance(cup, cupPairs(cup).map(([a, b]) => {
+      const home = teams.get(a.teamId), away = teams.get(b.teamId);
+      const now = health.availability(home, day, followTrainer);
+      addAvailability(now, health.availability(away, day, followTrainer));
+      const g = simulateGame(home, away, { seed: `${seed}|t${n++}`, neutral: true, rules, ...now });
+      for (const injury of g.injuries) health.add(injury, day);
+      return g.home.score > g.away.score ? a.teamId : b.teamId;
+    }));
+  }
+  return { field: cup.field, games: cup.games, champion: cup.champion };
 }

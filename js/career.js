@@ -1,0 +1,240 @@
+"use strict";
+/* A coach's career: choosing a program, orders for the team, moving through the season, and saves.
+   No page access here, so tools/test can play whole careers.
+
+   A career is plain data: {v, id, engine, coach, teamId, startYear, league, season (see Season), orders, packages,
+   decisions (player id -> {since, play}), stopForInjuries, news, history}. The league is stored rather than
+   rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
+const SAVE_VERSION = 1;
+/** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
+const MIGRATIONS = {};
+const NEWS_KEPT = 60;
+
+/* ---------- starting out ---------- */
+/** Everything about the programs in a league, strongest first: {team, conference, strength, rank, confRank}. */
+function programList(league) {
+  const conf = new Map(league.conferences.map(c => [c.id, c]));
+  const list = league.teams.map(team => ({ team, conference: conf.get(team.conferenceId), strength: rosterStrength(team) })).sort((a, b) => b.strength - a.strength);
+  const seen = {};
+  list.forEach((p, i) => { p.rank = i + 1; p.confRank = seen[p.conference.id] = (seen[p.conference.id] ?? 0) + 1; });
+  return list;
+}
+function newCareer({ id, coach, teamId, league, startYear = 2026 }) {
+  const team = league.teams.find(t => t.id === teamId), step = v => clamp(Math.round(v), -2, 2);
+  return {
+    v: SAVE_VERSION, id, engine: ENGINE_VERSION, coach, teamId, startYear, league, season: Season.start(league, `${id}|${startYear}`),
+    orders: { starters: [], time: {}, style: { pace: step(team.style.pace), threes: step(team.style.threes), crashBoards: step(team.style.crashBoards), pressure: step(team.style.pressure) },
+      stars: 0, depth: 0, foulCaution: 0, foulUpThree: null },
+    packages: { ...team.packages }, decisions: {}, stopForInjuries: true, news: [], history: [],
+  };
+}
+/** Checks a save from disk or a file and brings it up to date. Throws with a reason a player can read. */
+function loadCareer(data) {
+  if (!data || typeof data !== "object" || !data.league?.teams || !data.season?.records || !data.teamId) throw new Error("That file isn’t a College Hoops Manager save.");
+  if (!(data.v <= SAVE_VERSION)) throw new Error("That save is from a newer version of the game. Refresh the page and try again.");
+  while (data.v < SAVE_VERSION) data = MIGRATIONS[data.v](data);
+  return data;
+}
+const careerTeam = c => c.league.teams.find(t => t.id === c.teamId);
+
+/* ---------- playing ---------- */
+/** The Season that plays this career, wired to the coach's orders and decisions. */
+function careerSeason(c) {
+  const side = f => (f.home === c.teamId ? "home" : f.away === c.teamId ? "away" : null);
+  return new Season(c.league, c.season, {
+    plan: f => {
+      const s = side(f); if (!s) return null;
+      const { foulUpThree, ...orders } = structuredClone(c.orders);
+      return { packages: { [s]: { ...c.packages } }, orders: { [s]: foulUpThree === null ? orders : { ...orders, foulUpThree } } };
+    },
+    playHurt: (team, p, status, day) => (team.id === c.teamId ? playsHurt(c, p, status, day) : followTrainer(team, p, status, day)),
+  });
+}
+/** The coach's call on a hurt player, or the trainer's if he hasn't made one for this injury. */
+function playsHurt(c, p, status, day) {
+  const d = c.decisions[p.id], since = c.season.cases[p.id]?.since;
+  return d && d.since === since ? d.play : trainerAdvice(careerTeam(c), p, status, day).play;
+}
+/** Your hurt players: {player, status, advice, plays, choice (true when you decided)}. */
+function hurtList(c) {
+  const team = careerTeam(c), day = nextGame(c)?.day ?? c.season.day, health = new HealthReport(new Map(Object.entries(c.season.cases)));
+  return team.players.flatMap(player => {
+    const status = health.status(player.id, day); if (!status) return [];
+    const d = c.decisions[player.id];
+    return [{ player, status, advice: status.canPlay ? trainerAdvice(team, player, status, day) : null,
+      plays: status.canPlay && playsHurt(c, player, status, day), choice: !!d && d.since === c.season.cases[player.id].since }];
+  });
+}
+const mine = (c, g) => g.home === c.teamId || g.away === c.teamId;
+const nextGame = c => c.season.fixtures.find(f => mine(c, f)) ?? null;
+const myGames = c => c.season.games.filter(g => mine(c, g));
+/** Before the first day is played the calendar is empty; this fills it so you can see your schedule. */
+function openSeason(c) {
+  if (!c.season.ready) { careerSeason(c).add(buildSchedule(c.league, c.season.seed)); c.season.ready = true; }
+}
+
+const phaseOf = c => {
+  const s = c.season, left = s.fixtures.filter(f => mine(c, f));
+  return s.done ? "over" : s.selection ? "national" : s.standings ? "conferenceTournament" : left.some(f => f.kind === "nonconference") ? "nonconference" : "conference";
+};
+/** Where you can sim to right now: [id, label, what it does]. */
+function simOptions(c) {
+  const s = c.season, phase = phaseOf(c), list = [];
+  if (phase === "over") return list;
+  if (nextGame(c)) list.push(["game", "Play next game", "Up to and including your next game"]);
+  // With nothing of yours to play, the next milestone is the useful button.
+  else list.push(s.selection ? ["end", "Sim to the end of the season", "Plays out every tournament"] : ["national", "Sim to the national tournament", "Stops when the brackets are out"], ["day", "Next day with games", "One day of everyone else’s games"]);
+  list.push(["week", "Sim a week", "Seven days"], ["month", "Sim a month", "Thirty days"]);
+  if (phase === "nonconference") list.push(["nonconference", "Sim non-conference", "Until your first conference game"]);
+  if (phase === "conference" && nextGame(c)) list.push(["conference", "Sim conference play", "Until your regular season is over"]);
+  if (!s.standings) list.push(["conferenceTournament", "Sim to conference tournament", "Stops before it starts"]);
+  if (!nextGame(c)) return list;
+  if (!s.selection) list.push(["national", "Sim to the national tournament", "Stops when the brackets are out"]);
+  else list.push(["end", "Sim to the end of the season", "Plays out every tournament"]);
+  return list;
+}
+/** Plays one day for a career and notes the news. Returns {games, hurt}: your results and new injuries. */
+function playCareerDay(c, season) {
+  const before = { standings: !!c.season.standings, selection: !!c.season.selection, done: c.season.done };
+  const today = season.playDay(), games = today.games.filter(g => mine(c, g));
+  const note = (text, more = {}) => { c.news.unshift({ day: today.day, text, ...more }); c.news.length = Math.min(c.news.length, NEWS_KEPT); };
+  const name = id => c.league.teams.find(t => t.id === id).school;
+  for (const g of games) {
+    const home = g.home === c.teamId, us = home ? g.homeScore : g.awayScore, them = home ? g.awayScore : g.homeScore, opp = name(home ? g.away : g.home);
+    note(`${us > them ? "Beat" : "Lost to"} ${opp} ${us}–${them}${g.overtimes ? " in overtime" : ""}${g.round ? ` (${cupName(c, g.cup)}, ${g.round})` : ""}`, { game: g.id, good: us > them });
+  }
+  const hurt = today.injuries.filter(i => i.teamId === c.teamId);
+  for (const i of hurt) note(`${i.name} is hurt: ${i.kind}, ${i.severity === "season" ? "out for the season" : `about ${i.days} ${i.days === 1 ? "day" : "days"}`}${i.practice ? " (in practice)" : ""}`, { good: false });
+  for (const cup of Object.values(c.season.cups)) {
+    if (!cup.champion || cup.noted) continue;
+    cup.noted = true;
+    if (cup.champion === c.teamId) note(`You won the ${cup.name}!`, { good: true });
+    else if (cup.kind !== "conferenceTournament" || cup.id === careerTeam(c).conferenceId) note(`${name(cup.champion)} won the ${cup.name}`);
+  }
+  if (!before.standings && c.season.standings) note(`You finished ${ordinal(c.season.standings[careerTeam(c).conferenceId].indexOf(c.teamId) + 1)} in the conference. The conference tournament is next`);
+  if (!before.selection && c.season.selection) {
+    const cup = myCup(c);
+    note(cup ? `You’re in the ${cup.name} as a No. ${cup.field.find(e => e.teamId === c.teamId).seed} seed` : "No postseason tournament picked you", { good: !!cup });
+  }
+  return { games, hurt };
+}
+const cupName = (c, id) => c.season.cups[id]?.name ?? "Tournament";
+/** The postseason tournament you're in, if any. */
+const myCup = c => Object.values(c.season.cups).find(k => k.field?.some(e => e.teamId === c.teamId)) ?? null;
+const ordinal = n => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+
+/**
+ * A step-by-step sim towards a target from simOptions. step() plays a day and returns null to carry on,
+ * or why it stopped: {reason: "arrived" | "injury" | "over", player}.
+ */
+function simulation(c, target) {
+  openSeason(c);
+  const season = careerSeason(c), s = c.season, from = s.day, left = kind => s.fixtures.some(f => f.kind === kind && mine(c, f));
+  const arrived = result => ({
+    game: () => result.games.length > 0, day: () => s.fixtures[0]?.day !== undefined && s.day > from && s.games.at(-1)?.day === s.day - 1,
+    week: () => s.day >= from + 7, month: () => s.day >= from + 30,
+    nonconference: () => !left("nonconference"), conference: () => !left("nonconference") && !left("conference"),
+    conferenceTournament: () => !!s.standings, national: () => !!s.selection, end: () => false,
+  }[target]());
+  return {
+    step() {
+      if (s.done) return { reason: "over" };
+      const result = playCareerDay(c, season);
+      if (s.done) return { reason: "over" };
+      // Only injuries that cost real time to someone you lean on are worth stopping for.
+      const key = c.stopForInjuries && target !== "game" ? result.hurt.find(i => i.days >= 8 && isRegular(c, i.playerId)) : null;
+      if (key) return { reason: "injury", player: key };
+      if (arrived(result)) return { reason: "arrived" };
+      // Nothing of yours is left to wait for.
+      if (target === "game" && !nextGame(c) && s.selection) return { reason: "arrived" };
+      return null;
+    },
+  };
+}
+const isRegular = (c, id) => [...careerTeam(c).players].sort((a, b) => b.overall - a.overall).slice(0, 8).some(p => p.id === id);
+
+/** Files the finished season in the career's history and opens the next one. Rosters stay as they are for now. */
+function nextSeason(c) {
+  const r = c.season.records[c.teamId], conf = careerTeam(c).conferenceId, cup = myCup(c);
+  c.history.unshift({
+    year: c.startYear, teamId: c.teamId, wins: r.wins, losses: r.losses, confWins: r.confWins, confLosses: r.confLosses,
+    place: c.season.standings[conf].indexOf(c.teamId) + 1, confChampion: c.season.cups[conf].champion === c.teamId,
+    tournament: cup ? { name: cup.name, seed: cup.field.find(e => e.teamId === c.teamId).seed, result: cupResult(cup, c.teamId) } : null,
+    champion: c.season.cups.national.champion,
+  });
+  c.startYear++;
+  Object.assign(c, { season: Season.start(c.league, `${c.id}|${c.startYear}`), decisions: {}, news: [], engine: ENGINE_VERSION });
+  openSeason(c);
+}
+/** How far a team got: "Champions", "Lost in the Second Round", or "Still in it". */
+function cupResult(cup, teamId) {
+  if (cup.champion === teamId) return "Champions";
+  const out = cup.games.find(g => g.winner !== teamId && (g.a.teamId === teamId || g.b.teamId === teamId));
+  return out ? `Lost in the ${out.round}` : "Still in it";
+}
+
+/* ---------- lineups ---------- */
+const avgOf = (five, f) => five.reduce((t, p) => t + f(p), 0) / five.length;
+const fiveSkills = five => [...five].sort((a, b) => a.position - b.position || a.heightInches - b.heightInches).map(toSkills);
+const schemeFit = (five, packages) => { const t = lineupTraits(fiveSkills(five)); return offenseFit(t, OFFENSES[packages.offense]) + defenseFit(t, DEFENSES[packages.defense]); };
+/** One-tap lineups: [id, name, what it looks for, score of a five]. Higher is better. */
+const LINEUP_PRESETS = [
+  ["overall", "Best overall", "Highest overall ratings", five => avgOf(five, p => p.overall)],
+  ["three", "Best three-point shooters", "Three-point shooting", five => avgOf(five, p => p.ratings.three)],
+  ["defense", "Best defense", "Perimeter and interior defense", five => avgOf(five, p => (p.ratings.perimeterD + p.ratings.interiorD) / 2)],
+  ["chemistry", "Best chemistry", "How well the five suit your offense and defense", (five, k) => 50 + 10 * schemeFit(five, k) + 0.15 * avgOf(five, p => p.overall)],
+  ["rebounding", "Best rebounding", "Both boards", five => avgOf(five, p => (p.ratings.offReb + p.ratings.defReb) / 2)],
+  ["security", "Ball security", "Handling and passing", five => avgOf(five, p => 0.6 * p.ratings.handle + 0.4 * p.ratings.pass)],
+  ["freeThrows", "Best free throw shooters", "For protecting a late lead", five => avgOf(five, p => p.ratings.ft)],
+  ["biggest", "Biggest", "Height", five => avgOf(five, p => p.heightInches)],
+  ["small", "Small ball", "Quick and skilled, one big", five => avgOf(five, p => p.overall - 4 * (p.heightInches - 76))],
+];
+/** The best five by a preset among players who can go: two or three guards and one to three bigs. */
+function pickFive(players, score, packages) {
+  let best = null, top = -Infinity;
+  const go = (from, five) => {
+    if (five.length === 5) {
+      const guards = five.filter(p => p.position <= 2).length, bigs = five.filter(p => p.position >= 4).length;
+      if (guards < 2 || guards > 3 || bigs < 1 || bigs > 3) return;
+      const s = score(five, packages); if (s > top) { top = s; best = [...five]; }
+      return;
+    }
+    for (let i = from; i <= players.length - (5 - five.length); i++) { five.push(players[i]); go(i + 1, five); five.pop(); }
+  };
+  go(0, []);
+  return best?.sort((a, b) => a.position - b.position || a.heightInches - b.heightInches) ?? null;
+}
+/** Who can play the next game, allowing for injuries and your calls on them. */
+const availablePlayers = c => { const out = new Set(hurtList(c).filter(h => !h.plays).map(h => h.player.id)); return careerTeam(c).players.filter(p => !out.has(p.id)); };
+
+/* ---------- ratings and stats ---------- */
+/** Current strength of every team, best first: {id, net}. Starts from the rosters and leans on results as they come in. */
+function rankings(c) {
+  const list = programList(c.league), mean = list.reduce((t, p) => t + p.strength, 0) / list.length;
+  const net = c.season.games.length ? powerRatings(c.league.teams.map(t => t.id), c.season.games).net : new Map();
+  return list.map(({ team, strength }) => {
+    const r = c.season.records[team.id], n = r.wins + r.losses, preseason = (strength - mean) * LEAGUE_TUNING.pointsPerDeviation / 10;
+    return { id: team.id, net: (8 * preseason + n * (net.get(team.id) ?? 0)) / (8 + n) };
+  }).sort((a, b) => b.net - a.net);
+}
+/** Regular and advanced numbers for a player, or null if he hasn't played. Rates use team totals, as box scores allow. */
+function playerStats(season, player, teamId) {
+  const x = season.stats[player.id], t = season.teamStats[teamId]; if (!x) return null;
+  const min = x.sec / 60, per = k => x[k] / x.gp, games = season.records[teamId].wins + season.records[teamId].losses;
+  const share = min / (40 * games), used = s => s.fga + 0.44 * s.fta + s.tov, div = (a, b) => (b ? a / b : null);
+  const floor = (min * 5) / (200 * games);  // about how much of the team's play he was on the floor for
+  return {
+    gp: x.gp, gs: x.gs, min: min / x.gp, pts: per("pts"), reb: (x.orb + x.drb) / x.gp, orb: per("orb"), ast: per("ast"), stl: per("stl"), blk: per("blk"), tov: per("tov"), pf: per("pf"),
+    fg: div(x.fgm, x.fga), tp: div(x.tpm, x.tpa), ft: div(x.ftm, x.fta), pm: x.pm / x.gp, total: x,
+    ts: div(x.pts, 2 * (x.fga + 0.44 * x.fta)), efg: div(x.fgm + 0.5 * x.tpm, x.fga), usg: div(used(x), used(t.us) * floor),
+    orbp: div(x.orb, (t.us.orb + t.them.drb) * floor), drbp: div(x.drb, (t.us.drb + t.them.orb) * floor), astp: div(x.ast, t.us.fgm * floor - x.fgm),
+    stlp: div(x.stl, t.poss * floor), blkp: div(x.blk, (t.them.fga - t.them.tpa) * floor), tovp: div(x.tov, used(x)), share,
+  };
+}
+/** A team's season in the numbers that decide games. */
+function teamSeason(season, teamId) {
+  const t = season.teamStats[teamId], r = season.records[teamId], n = r.wins + r.losses; if (!t) return null;
+  const u = t.us, o = t.them;
+  return { games: n, pts: u.pts / n, opp: o.pts / n, pace: t.poss / n, ortg: 100 * u.pts / t.poss, drtg: 100 * o.pts / t.poss, efg: (u.fgm + 0.5 * u.tpm) / u.fga, oppEfg: (o.fgm + 0.5 * o.tpm) / o.fga,
+    tov: u.tov / t.poss, oppTov: o.tov / t.poss, orb: u.orb / (u.orb + o.drb), drb: u.drb / (u.drb + o.orb), ftr: u.fta / u.fga, threes: u.tpa / u.fga, tp: u.tpm / u.tpa, ft: u.ftm / u.fta };
+}

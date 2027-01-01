@@ -34,6 +34,10 @@ const TUNING = {
   turnoverSecondChance: -0.75,
   turnoverSkill: 0.24,
   turnoverPressureStyle: 0.06,
+  /** What pressure costs in fouls away from the shot. */
+  foulPressureStyle: 0.1,
+  /** Shot logit at the rim given up by gambling for steals. */
+  pressureOpenings: 0.065,
   stealShare: 0.575,
   offensiveFoulShare: 0.15,
   // Non-shooting fouls by the defense, per chance
@@ -74,6 +78,8 @@ const TUNING = {
   offReb: -0.79,
   rebSkill: 0.3,
   crashStyle: 0.08,
+  /** Extra fast breaks allowed after a missed shot, per deviation of crashing the boards. */
+  crashExposure: 0.75,
   offRebOnFreeThrow: -0.95,
   rebounderSkill: 0.5,
   // Assists on made shots
@@ -86,6 +92,9 @@ const TUNING = {
   restPerSecond: 0.0016,
   mediaTimeoutRest: 0.05,
   halftimeRest: 0.3,
+  /** Extra drain from playing fast and from pressuring the ball, per deviation. */
+  paceEffort: 0.05,
+  pressureEffort: 0.07,
   fatigueCost: 1.3,
   packages: {
     /** Shot logit for a good matchup, and against a bad one. */
@@ -105,6 +114,17 @@ const TUNING = {
     /** Share of energy drain saved. */
     conditioning: 0.06,
   },
+  // A coach's orders, in steps from -2 to 2 with 0 as normal (see simulateGame)
+  orders: {
+    /** Added to how much the coach wants a player on the floor, for -2 (never) to 2 (as much as possible). */
+    time: [-6, -0.6, 0, 0.4, 0.9],
+    /** Running the offense through the best scorers makes it easier to guard. */
+    starFocus: 0.25,
+    starCost: 0.01,
+    depth: 0.2,
+    caution: 0.3,
+  },
+
   // Substitutions
   energyWeight: 5.5,
   stayOnFloor: 0.3,

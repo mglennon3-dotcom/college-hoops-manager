@@ -76,7 +76,18 @@ Suggested, awaiting the owner's edits: a recruiting board that sorts and filters
 position and archetype, with a page per recruit showing the staff's estimated ratings and
 potential. Show estimates as estimates (a range that narrows with scouting), not as exact values.
 
+## What players want (not built)
+
+**Decided by the project owner:** each player has his own motivations, which drive both the school he
+picks and whether he transfers. Some are motivated by money and go wherever it is, some want to stay
+close to home, and some are very loyal and will not want to transfer. Some chase a championship and lean toward
+contenders, and some transfer for a bigger role in the offense. Academics (below) is another.
+Staying close to home needs a place on the map for schools and players.
+
 ## Transfers (not built)
+
+**Decided by the project owner:** a player gets one free transfer in his career and can play right
+away. After any other transfer he has to sit out (read as one full season).
 
 Real-world targets, supplied by the project owner:
 
@@ -119,6 +130,13 @@ a suggestion; Point Forward at PF is their change (it stays at SF too).
 An archetype should shift the ratings and tendencies the engine already uses, around the
 position shapes in `js/league.js`, and be neutral in overall quality. The engine itself
 needs no change. Re-run the calibration afterwards, since the league's shot mix will move.
+
+## Stamina (built)
+
+**Decided by the project owner:** styles drain stamina at different rates. Every package has an energy
+cost (Run-and-Gun and the presses are the most tiring, zones and patient offenses the least), and
+faster pace and more defensive aggression also cost energy. Players have a stamina rating, and the
+strength coach's conditioning slows the drain. Tired players get worse at everything.
 
 ## Offensive and defensive packages (built)
 
@@ -283,6 +301,9 @@ Archetype, package fit and chemistry can be worked out from ratings instead.
 
 Agreed by the project owner: basketball IQ, for running packages well, and durability. Durability
 only matters with injuries, so injuries are part of the plan unless they say otherwise.
+
+**Decided by the project owner:** there is also a leadership rating. Captain types help a team keep
+good momentum going and pull out of a slump faster, so it is built together with momentum.
 
 These overlap with existing ratings (a high block rating already implies athleticism), so
 decide whether each one feeds the existing skills or acts in the engine directly, and avoid

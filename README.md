@@ -2,16 +2,22 @@
 
 A men's college basketball game in the browser. Every school, conference and player is invented.
 
-**So far:** a possession-by-possession game simulation with offensive and defensive packages, coaching
-staffs and injuries; a league of 360 teams in 32 conferences; full seasons ending in a 68-team
-tournament; and a page that plays any two teams and shows the box score. Coaching a school through a
-career comes next. Decisions already made are in [docs/design-notes.md](docs/design-notes.md).
+You're the head coach. Choose any of 360 programs, take over before the first game, and set the
+lineup, playing time, offense, defense and style. Play one game at a time or sim a week, a month or to
+the next milestone, through conference tournaments and three postseason tournaments.
+
+**Not in yet:** coaching a game live, recruiting, transfers, NIL, player growth, facilities and finances.
+Rosters stay the same from season to season for now. Decisions already made about all of these are in
+[docs/design-notes.md](docs/design-notes.md).
 
 ## Play it
 
 Open the GitHub Pages address for this repository: <https://mglennon3-dotcom.github.io/college-hoops-manager/>.
-The address bar holds the teams, packages, injuries, floor and seed, so a link replays the same game on
-any device.
+**Careers** are saved in the browser's IndexedDB on that device after every sim and change. Export a save
+from the Saves page to back it up or move it to another device, and import it on the careers screen.
+
+**Exhibition games** between any two teams have their own links: the address bar holds the teams, packages,
+injuries, floor and seed, so a link replays the same game on any device.
 
 Running locally: any static server works, for example `python3 -m http.server 8000` in this folder, then
 open <http://localhost:8000>.
@@ -31,13 +37,18 @@ GitHub Pages serves the main branch as it is, so pushing to main publishes.
 | `js/injuries.js` | Injuries, recovery, playing hurt, the trainer's advice |
 | `js/league.js` | Builds the league |
 | `js/engine.js` | Plays a game |
-| `js/season.js` | Ratings, schedule, tournaments, seasons |
-| `js/link.js` | Links that replay a game |
-| `js/ui.js`, `js/main.js` | What the page shows, and what its buttons do |
+| `js/season.js` | Ratings, schedule, tournaments, and a season that plays a day at a time |
+| `js/link.js` | Links that replay an exhibition game |
+| `js/career.js` | Careers: choosing a program, orders, simming, lineups, stats, save versions |
+| `js/save.js` | Saving careers in the browser |
+| `js/ui.js` | Exhibition page, box scores, and drawing the page |
+| `js/pages.js` | The career screens |
+| `js/main.js` | What the buttons do |
 
 Everything up to `season.js` never touches the page or unseeded random numbers, so the same seed gives
 the same result everywhere. If a change alters how an old seed plays out, bump `ENGINE_VERSION` in
-`js/util.js`; links made before then say the result may differ.
+`js/util.js`; links made before then say the result may differ. If the shape of a career changes, raise
+`SAVE_VERSION` in `js/career.js` and add a step to `MIGRATIONS`, so old saves still open.
 
 ## Tools
 

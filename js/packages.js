@@ -7,46 +7,46 @@ const OFFENSE_BASE = { seconds: 0, threes: 0, rim: 0, turnovers: 0, offReb: 0, a
 const DEFENSE_BASE = { seconds: 0, turnovers: 0, threes: 0, rimMakes: 0, threeMakes: 0, offReb: 0, fouls: 1, fastBreaks: 1, energy: 1, balance: 0 };
 const OFFENSES = {
   motion: {
-    ...OFFENSE_BASE, name: 'Motion', idea: 'Passing and cutting, shots spread around',
+    ...OFFENSE_BASE, energy: 1.03, name: 'Motion', idea: 'Passing and cutting, shots spread around',
     seconds: 0.4, turnovers: 0.02, assists: 1.08, stars: 0.7,
     fit: { passing: 0.5, finishing: 0.25, spacing: 0.25 },
-    goodAgainst: ['man', 'zone23'], badAgainst: ['switch'], popularity: 0.18, balance: 0.008,
+    goodAgainst: ['man', 'zone23'], badAgainst: ['switch'], popularity: 0.18, balance: 0.016,
   },
   pickAndRoll: {
     ...OFFENSE_BASE, name: 'Pick-and-Roll', idea: 'Guard and big make the play',
     rim: 0.1, turnovers: 0.03, stars: 1.2,
     fit: { playmaking: 0.5, post: 0.3, drive: 0.2 },
-    goodAgainst: ['man', 'zone131'], badAgainst: ['switch'], popularity: 0.2, balance: 0.008,
+    goodAgainst: ['man', 'zone131'], badAgainst: ['switch'], popularity: 0.2, balance: 0.007,
   },
   fiveOut: {
     ...OFFENSE_BASE, name: 'Five-Out', idea: 'Everyone spaces the floor',
     seconds: -0.3, threes: 0.36, rim: 0.15, offReb: -0.12,
     fit: { spacing: 0.5, bigSpacing: 0.5 },
-    goodAgainst: ['packLine', 'zone23'], badAgainst: ['switch'], popularity: 0.05, balance: 0.018,
+    goodAgainst: ['packLine', 'zone23'], badAgainst: ['switch'], popularity: 0.05, balance: 0.014,
   },
   postUp: {
-    ...OFFENSE_BASE, name: 'Post-Up', idea: 'Play through the block',
+    ...OFFENSE_BASE, energy: 0.96, name: 'Post-Up', idea: 'Play through the block',
     seconds: 0.6, threes: -0.28, rim: 0.3, turnovers: 0.05, offReb: 0.08, foulsDrawn: 1.12,
     fit: { post: 0.8, passing: 0.2 },
-    goodAgainst: ['switch', 'zone131'], badAgainst: ['packLine', 'zone23'], popularity: 0, balance: -0.033,
+    goodAgainst: ['switch', 'zone131'], badAgainst: ['packLine', 'zone23'], popularity: 0, balance: -0.039,
   },
   dribbleDrive: {
     ...OFFENSE_BASE, name: 'Dribble Drive', idea: 'Attack gaps, kick out',
     seconds: -0.4, threes: 0.1, rim: 0.35, turnovers: 0.06, assists: 0.92, foulsDrawn: 1.08, stars: 1.1,
     fit: { drive: 0.7, spacing: 0.3 },
-    goodAgainst: ['man', 'switch'], badAgainst: ['packLine', 'zone23'], popularity: 0.08, balance: -0.029,
+    goodAgainst: ['man', 'switch'], badAgainst: ['packLine', 'zone23'], popularity: 0.08, balance: -0.028,
   },
   backdoor: {
-    ...OFFENSE_BASE, name: 'Backdoor Offense', idea: 'Slow and patient, cuts through a passing big',
+    ...OFFENSE_BASE, energy: 0.94, name: 'Backdoor Offense', idea: 'Slow and patient, cuts through a passing big',
     seconds: 1.3, threes: 0.1, rim: 0.1, turnovers: -0.1, offReb: -0.1, assists: 1.12, stars: 0.75,
     fit: { passing: 0.5, bigSpacing: 0.3, spacing: 0.2 },
-    goodAgainst: ['man', 'press122'], badAgainst: ['packLine', 'zone23'], popularity: -0.05, balance: -0.001,
+    goodAgainst: ['man', 'press122'], badAgainst: ['packLine', 'zone23'], popularity: -0.05, balance: -0.007,
   },
   runAndGun: {
     ...OFFENSE_BASE, name: 'Run-and-Gun', idea: 'Early shots, high pace',
-    seconds: -1.4, threes: 0.08, turnovers: 0.08, fastBreaks: 1.5, energy: 1.06,
+    seconds: -1.4, threes: 0.08, turnovers: 0.08, fastBreaks: 1.5, energy: 1.15,
     fit: { finishing: 0.4, drive: 0.4, spacing: 0.2 },
-    goodAgainst: ['press221', 'zone131'], badAgainst: ['press122'], popularity: 0.02, balance: 0.018,
+    goodAgainst: ['press221', 'zone131'], badAgainst: ['press122'], popularity: 0.02, balance: 0.024,
   },
 };
 const DEFENSES = {
@@ -55,34 +55,34 @@ const DEFENSES = {
     fit: { perimeter: 0.6, interior: 0.4 }, popularity: 0.38, balance: 0.014,
   },
   packLine: {
-    ...DEFENSE_BASE, name: 'Pack Line', idea: 'Protect the paint, allow threes',
+    ...DEFENSE_BASE, energy: 0.97, name: 'Pack Line', idea: 'Protect the paint, allow threes',
     turnovers: -0.1, threes: 0.25, rimMakes: -0.1, threeMakes: 0.04, offReb: -0.08, fouls: 0.95,
-    fit: { interior: 0.5, rimProtection: 0.3, defRebounding: 0.2 }, popularity: 0.25, balance: -0.005,
+    fit: { interior: 0.5, rimProtection: 0.3, defRebounding: 0.2 }, popularity: 0.25, balance: -0.006,
   },
   zone23: {
     ...DEFENSE_BASE, name: '2-3 Zone', idea: 'Hide weak defenders, weaker on the glass',
-    seconds: 0.5, threes: 0.3, rimMakes: -0.08, threeMakes: 0.05, offReb: 0.12, fouls: 0.85, energy: 0.95,
-    fit: { rimProtection: 0.5, interior: 0.3, steals: 0.2 }, popularity: 0.1, balance: 0.006,
+    seconds: 0.5, threes: 0.3, rimMakes: -0.08, threeMakes: 0.05, offReb: 0.12, fouls: 0.85, energy: 0.9,
+    fit: { rimProtection: 0.5, interior: 0.3, steals: 0.2 }, popularity: 0.1, balance: 0.004,
   },
   zone131: {
-    ...DEFENSE_BASE, name: '1-3-1 Zone', idea: 'Trap for turnovers, give up corner threes and the glass',
+    ...DEFENSE_BASE, energy: 1.05, name: '1-3-1 Zone', idea: 'Trap for turnovers, give up corner threes and the glass',
     turnovers: 0.15, threes: 0.25, threeMakes: 0.05, offReb: 0.15, fouls: 0.95,
-    fit: { steals: 0.6, perimeter: 0.2, rimProtection: 0.2 }, popularity: -0.1, balance: -0.004,
+    fit: { steals: 0.6, perimeter: 0.2, rimProtection: 0.2 }, popularity: -0.1, balance: -0,
   },
   switch: {
     ...DEFENSE_BASE, name: 'Switch Everything', idea: 'Needs versatile size',
     threes: -0.15, rimMakes: 0.05, threeMakes: -0.05, offReb: 0.05,
-    fit: { bigsOnPerimeter: 0.5, guardsInside: 0.5 }, popularity: 0.08, balance: -0.028,
+    fit: { bigsOnPerimeter: 0.5, guardsInside: 0.5 }, popularity: 0.08, balance: -0.027,
   },
   press122: {
     ...DEFENSE_BASE, name: '1-2-2 Press', idea: 'The safer press: burns shot clock',
-    seconds: 0.9, turnovers: 0.05, rimMakes: 0.02, energy: 1.04,
-    fit: { perimeter: 0.6, steals: 0.4 }, popularity: -0.1, balance: -0.052,
+    seconds: 0.9, turnovers: 0.05, rimMakes: 0.02, energy: 1.1,
+    fit: { perimeter: 0.6, steals: 0.4 }, popularity: -0.1, balance: -0.046,
   },
   press221: {
     ...DEFENSE_BASE, name: '2-2-1 Press', idea: 'Traps for more turnovers, easy baskets when broken',
-    seconds: -0.8, turnovers: 0.2, rimMakes: 0.1, fouls: 1.08, fastBreaks: 1.3, energy: 1.08,
-    fit: { steals: 0.6, rimProtection: 0.4 }, popularity: -0.08, balance: -0.043,
+    seconds: -0.8, turnovers: 0.2, rimMakes: 0.1, fouls: 1.08, fastBreaks: 1.3, energy: 1.18,
+    fit: { steals: 0.6, rimProtection: 0.4 }, popularity: -0.08, balance: -0.042,
   },
 };
 const OFFENSE_IDS = Object.keys(OFFENSES);

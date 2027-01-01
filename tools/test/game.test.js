@@ -90,7 +90,7 @@ describe('determinism', () => {
      * have shared. If the change is intended, bump ENGINE_VERSION and update the values.
      */
   test('known seeds keep their results', () => {
-    expect([0, 1, 2, 3].map((i) => `${games[i].away.score}-${games[i].home.score}`)).toEqual(['81-62', '57-85', '42-78', '92-94']);
+    expect([0, 1, 2, 3].map((i) => `${games[i].away.score}-${games[i].home.score}`)).toEqual(['73-89', '69-80', '55-76', '93-98']);
   });
 });
 describe('rules come from config', () => {

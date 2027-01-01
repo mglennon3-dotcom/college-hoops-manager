@@ -14,7 +14,7 @@ function availabilityFor(m) {
   return today;
 }
 function runGame(m) {
-  G = { m, r: simulateGame(TEAMS.get(m.home), TEAMS.get(m.away), {
+  G = { career: false, m, r: simulateGame(TEAMS.get(m.home), TEAMS.get(m.away), {
     seed: m.seed, neutral: m.neutral, log: true, packages: { home: m.homePackages, away: m.awayPackages }, ...availabilityFor(m),
   }) };
 }
@@ -32,7 +32,8 @@ function openLink() {
   const m = fromQuery(location.search, TEAM_IDS);
   UI.notice = !m && new URLSearchParams(location.search).has("home") ? "That link doesn’t name a game we can play. Pick two teams above."
     : m && m.version !== ENGINE_VERSION ? "This link was made with a different version of the game, so the result may not match what was shared." : "";
-  if (!m) { G = null; return; }
+  if (!m) { G = null; if (UI.notice) UI.screen = "exhibition"; return; }
+  UI.screen = "exhibition";
   Object.assign(UI, { home: m.home, away: m.away, seed: m.seed, neutral: m.neutral, report: m.report, decisions: { ...m.decisions },
     offense: { home: m.homePackages.offense || "", away: m.awayPackages.offense || "" }, defense: { home: m.homePackages.defense || "", away: m.awayPackages.defense || "" } });
   if (m.report) UI.open.injuries = true;
@@ -54,30 +55,132 @@ const ACTIONS = {
   healthy: () => { UI.report = ""; UI.decisions = {}; },
   hurt: v => { const [id, play] = v.split(":"); UI.decisions[id] = play === "1"; },
   copy: () => { navigator.clipboard.writeText(location.href).then(() => toast("Link copied"), () => toast("Couldn’t copy. Use the address bar instead.")); return false; },
+
+  /* ---------- careers ---------- */
+  careers: () => { C = null; G = null; UI.screen = "careers"; UI.confirm = null; UI.notice = ""; clearLink(); },
+  choose: () => { UI.screen = "choose"; UI.notice = ""; scrollTo(0, 0); },
+  exhibition: () => { C = null; G = null; UI.screen = "exhibition"; UI.notice = ""; if (!UI.home) [UI.home, UI.away] = LEAGUE.conferences[0].teamIds; scrollTo(0, 0); },
+  askdelete: id => { UI.confirm = id; },
+  keep: () => { UI.confirm = null; },
+  delete: async id => { UI.confirm = null; await deleteCareer(id); render(); },
+  continue: async id => {
+    try { openCareer(loadCareer(await DB.get(`c:${id}`))); } catch (e) { UI.notice = e.message; }
+    render();
+  },
+  pick: id => { UI.pick = id; setTimeout(() => document.getElementById("program")?.scrollIntoView({ block: "nearest" }), 0); },
+  surprise: () => { UI.pick = randomTeam(); },
+  go: page => { Object.assign(UI, { page, stack: [], menu: false, notice: "" }); scrollTo(0, 0); },
+  player: id => visit("player", id), team: id => visit("team", id), box: id => visit("box", +id),
+  back: () => { Object.assign(UI, UI.stack.pop() ?? { page: "home" }); setTimeout(() => scrollTo(0, UI.y ?? 0), 0); },
+  menu: () => { UI.menu = !UI.menu; },
+  sim: target => { simulate(target); return false; },
+  nextseason: () => { nextSeason(C); UI.notice = `Welcome to ${seasonLabel(C.startYear)}.`; Object.assign(UI, { page: "home", stack: [], cup: null }); scrollTo(0, 0); keepSaved(); },
+  group: v => { UI.group = v; }, rview: v => { UI.rosterView = v; }, region: v => { UI.region = v; }, more: k => { UI.more[k] = !UI.more[k]; },
+  callhurt: v => { const [id, play] = v.split(":"); C.decisions[id] = { since: C.season.cases[id].since, play: play === "1" }; keepSaved(); },
+  preset: id => { C.orders.starters = pickFive(availablePlayers(C), LINEUP_PRESETS.find(p => p[0] === id)[3], C.packages).map(p => p.id); keepSaved(); toast("Starters set"); },
+  autolineup: () => { C.orders.starters = []; C.orders.time = {}; keepSaved(); toast("The staff will pick the lineup"); },
+  style: v => { const [k, n] = v.split(":"); C.orders.style[k] = +n; keepSaved(); },
+  order: v => { const [k, n] = v.split(":"); C.orders[k] = +n; keepSaved(); },
+  foul3: v => { C.orders.foulUpThree = v === "" ? null : +v; keepSaved(); },
+  export: () => {
+    const a = document.createElement("a"), t = careerTeam(C);
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(C)], { type: "application/json" }));
+    a.download = `college-hoops-${t.id}-${C.startYear}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); return false;
+  },
 };
+const clearLink = () => { if (location.search) history.pushState(null, "", location.pathname); };
+function visit(page, who) {
+  UI.stack.push({ page: UI.page, who: UI.who, y: scrollY });
+  Object.assign(UI, { page, who, menu: false }); scrollTo(0, 0);
+}
+function openCareer(c) {
+  C = c; G = null; openSeason(C);
+  Object.assign(UI, { screen: "career", page: "home", stack: [], menu: false, notice: "", standConf: null, cup: null }); clearLink(); scrollTo(0, 0);
+}
+/* Saves in the background, and says so only when it fails. */
+async function keepSaved() { if (!await saveCareer(C) && !keepSaved.warned) { keepSaved.warned = true; toast("Couldn’t save on this device. Export your save to keep it."); } }
+function startCareer() {
+  const coach = UI.coach.trim() || "Smith", p = PROGRAMS.find(x => x.team.id === UI.pick); if (!p) return;
+  openCareer(newCareer({ id: newId(), coach, teamId: p.team.id, league: structuredClone(LEAGUE) }));
+  navigator.storage?.persist?.(); keepSaved();
+}
+/* Plays days until the sim says stop, letting the page breathe and show the date. */
+let simming = false;
+async function simulate(target) {
+  if (simming) return;
+  simming = true; UI.menu = false; UI.notice = "";
+  const busy = document.getElementById("busy"), sim = simulation(C, target), from = C.season.games.length; let stop = null, t0 = performance.now();
+  try {
+    while (!(stop = sim.step())) {
+      if (performance.now() - t0 < 60) continue;
+      busy.hidden = false; busy.firstElementChild.textContent = `Playing ${dateOf(C, C.season.day)}…`;
+      await new Promise(res => setTimeout(res, 0)); t0 = performance.now();
+    }
+  } finally { simming = false; busy.hidden = true; }
+  const played = C.season.games.slice(from).filter(g => mine(C, g)), won = played.filter(g => (g.home === C.teamId) === (g.homeScore > g.awayScore)).length;
+  Object.assign(UI, { page: "home", stack: [] });
+  if (target === "game" && played.length) visit("box", played[played.length - 1].id);
+  else UI.notice = `${stop.reason === "injury" ? `Stopped: ${stop.player.name} is hurt (${stop.player.kind}, ${stop.player.severity === "season" ? "out for the season" : `about ${stop.player.days} days`}). ` : ""}${played.length ? `You went ${won}–${played.length - won}.` : "You had no games."}`;
+  render(); scrollTo(0, 0); keepSaved();
+}
+
 const CHANGES = {
   team: (side, el) => { UI[side] = el.value; UI.offense[side] = UI.defense[side] = ""; },
   offense: (side, el) => { UI.offense[side] = el.value; },
   defense: (side, el) => { UI.defense[side] = el.value; },
   neutral: (_, el) => { UI.neutral = el.checked; },
+  conf: (_, el) => { UI.conf = el.value; },
+  standconf: (_, el) => { UI.standConf = el.value; },
+  cup: (_, el) => { UI.cup = el.value; },
+  stopinj: (_, el) => { C.stopForInjuries = el.checked; keepSaved(); },
+  package: (kind, el) => { C.packages[kind] = el.value; keepSaved(); },
+  time: (id, el) => { C.orders.time[id] = +el.value; keepSaved(); },
+  starter: (id, el) => {
+    const s = C.orders.starters;
+    if (!el.checked) C.orders.starters = s.filter(x => x !== id);
+    else if (s.length < 5) s.push(id);
+    else toast("You already have five starters. Untick one first.");
+    keepSaved();
+  },
+  import: async (_, el) => {
+    try {
+      const c = loadCareer(JSON.parse(await el.files[0].text())); c.id = newId(); openCareer(c); await keepSaved();
+    } catch (e) { UI.notice = e instanceof SyntaxError ? "That file isn’t a College Hoops Manager save." : e.message; }
+  },
 };
 document.addEventListener("click", e => {
-  const el = e.target.closest("[data-a]"); if (!el) return;
+  const el = e.target.closest("[data-a]");
+  if (!el) { if (UI.menu && !e.target.closest(".playmenu")) { UI.menu = false; render(); } return; }
   if (ACTIONS[el.dataset.a](el.dataset.v) !== false) render();
 });
-document.addEventListener("change", e => {
+document.addEventListener("change", async e => {
   const el = e.target.closest("[data-c]"); if (!el) return;
-  CHANGES[el.dataset.c](el.dataset.v, el); render();
+  await CHANGES[el.dataset.c](el.dataset.v, el); render();
 });
-document.addEventListener("input", e => { if (e.target.dataset.i === "seed") UI.seed = e.target.value; });
-document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.dataset.i === "seed") { ACTIONS.replay(); render(); } });
+document.addEventListener("input", e => {
+  const k = e.target.dataset.i; if (!k) return;
+  UI[k] = e.target.value;
+  if (k === "find") {  // only the list changes, so typing isn't interrupted
+    const q = UI.find.trim().toLowerCase();
+    document.getElementById("program-list").innerHTML = programRows(PROGRAMS.filter(p => (UI.conf === "all" || p.conference.id === UI.conf) && (!q || `${p.team.school} ${p.team.nickname}`.toLowerCase().includes(q))));
+  }
+});
+document.addEventListener("submit", e => { if (e.target.dataset.f === "start") { e.preventDefault(); startCareer(); render(); } });
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.dataset.i === "seed") { ACTIONS.replay(); render(); }
+  if (e.key === "Escape" && UI.menu) { UI.menu = false; render(); }
+});
 document.addEventListener("toggle", e => {
   const k = e.target.dataset?.fold; if (!k || UI.open[k] === e.target.open) return;
   UI.open[k] = e.target.open;
   if (k === "plays" && e.target.open) render();  // the list is only built once it is wanted
 }, true);
-addEventListener("popstate", () => { openLink(); render(); });
+addEventListener("popstate", () => { if (C) return; openLink(); if (!location.search) UI.screen = "careers"; render(); });
 
-[UI.home, UI.away] = LEAGUE.conferences[0].teamIds;
-openLink();
-render();
+(async () => {
+  [UI.home, UI.away] = LEAGUE.conferences[0].teamIds;
+  await DB.open(); await loadSaves();
+  UI.screen = SAVES.length ? "careers" : "choose";
+  openLink();
+  render();
+})();

@@ -2,7 +2,9 @@
 /* Rendering. Every page is a function returning HTML; actions are wired by data-a attributes in main.js. */
 const UI = {
   away: "", home: "", neutral: false, seed: "", offense: { away: "", home: "" }, defense: { away: "", home: "" },
-  report: "", decisions: {}, open: {}, notice: "", box: "away",
+  report: "", decisions: {}, open: {}, notice: "",
+  screen: "careers", page: "home", who: null, stack: [], menu: false, confirm: null, conf: "all", find: "", pick: null, coach: "",
+  group: "offense", rosterView: "stats", standConf: null, cup: null, region: "0", more: {},
 };
 const LEAGUE = generateLeague("1");  // one fixed league for now, so links only need team names and a game seed
 const TEAMS = new Map(LEAGUE.teams.map(t => [t.id, t]));
@@ -57,7 +59,7 @@ function injuryList(side) {
 }
 function setupHtml() {
   const same = UI.home === UI.away;
-  return `<section class="card">
+  return `<section class="card setup">
     <div class="grid2">${teamPicker("away")}${teamPicker("home")}</div>
     <div class="row between">
       <div class="row"><label class="chk"><input type="checkbox" data-c="neutral" id="neutral" ${UI.neutral ? "checked" : ""}> Neutral floor</label>
@@ -74,18 +76,19 @@ function setupHtml() {
 }
 
 /* ---------- the game on show ---------- */
+const gameTeam = id => (G.career ? team(id) : TEAMS.get(id));
 function scoreHtml() {
   const { r, m } = G;
-  const row = side => { const t = TEAMS.get(m[side]), b = r[side], won = b.score > r[other(side)].score;
+  const row = side => { const t = gameTeam(m[side]), b = r[side], won = b.score > r[other(side)].score;
     return `<tr class="${won ? "won" : ""}"><th scope="row">${swatch(t)}${esc(t.school)} <span class="hide-sm">${esc(t.nickname)}</span></th>${b.byPeriod.map(p => `<td class="num">${p}</td>`).join("")}<td class="num tot">${b.score}</td></tr>`; };
   return `<section class="board" aria-label="Final score"><table><thead><tr><th scope="col">Final${r.overtimes ? ` (${r.overtimes > 1 ? r.overtimes : ""}OT)` : ""}</th>${
     r.home.byPeriod.map((_, i) => `<th scope="col">${periodName(i)}</th>`).join("")}<th scope="col">Total</th></tr></thead><tbody>${row("away")}${row("home")}</tbody></table>
-    <button class="btn" data-a="copy">Copy link to this game</button></section>`;
+    ${G.career ? "" : '<button class="btn" data-a="copy">Copy link to this game</button>'}</section>`;
 }
 const BOX_COLS = [["MIN", "Minutes"], ["PTS", "Points"], ["FG", "Field goals"], ["3PT", "Three-pointers"], ["FT", "Free throws"], ["OR", "Offensive rebounds"], ["REB", "Rebounds"],
   ["AST", "Assists"], ["STL", "Steals"], ["BLK", "Blocks"], ["TO", "Turnovers"], ["PF", "Personal fouls"], ["+/−", "Team scoring margin while on the floor"]];
 function boxHtml(side) {
-  const t = TEAMS.get(G.m[side]), b = G.r[side], s = b.totals;
+  const t = gameTeam(G.m[side]), b = G.r[side], s = b.totals;
   const rows = b.players.filter(p => p.seconds > 0).sort((x, y) => y.started - x.started || (x.started ? x.position - y.position : y.seconds - x.seconds));
   const signed = n => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0"), share = (x, y) => (y ? `<br><small class="muted">${Math.round(100 * x / y)}%</small>` : "");
   const line = p => [p.seconds < 30 ? "&lt;1" : Math.round(p.seconds / 60), `<b>${p.pts}</b>`, `${p.fgm}-${p.fga}`, `${p.tpm}-${p.tpa}`, `${p.ftm}-${p.fta}`, p.orb, p.orb + p.drb, p.ast, p.stl, p.blk, p.tov, p.pf, signed(p.plusMinus)];
@@ -101,7 +104,7 @@ function gameInjuriesHtml() {
   if (!G.r.injuries.length) return "";
   const out = i => (i.severity === "knock" ? "only a knock" : i.severity === "season" ? "out for the season" : i.days > 10 ? `out about ${Math.round(i.days / 7)} weeks` : `out ${plural(i.days, "day")}`);
   return `<section class="card"><div class="card-h"><h2>Injuries in this game</h2></div>${G.r.injuries.map(i =>
-    `<p><b>${esc(i.name)}</b>, ${esc(TEAMS.get(i.teamId).school)}: ${esc(i.kind)}, ${out(i)} <span class="muted small">(${periodName(i.period - 1)}, ${clockStr(i.clock)})</span></p>`).join("")}</section>`;
+    `<p><b>${esc(i.name)}</b>, ${esc(gameTeam(i.teamId).school)}: ${esc(i.kind)}, ${out(i)} <span class="muted small">(${periodName(i.period - 1)}, ${clockStr(i.clock)})</span></p>`).join("")}</section>`;
 }
 const COMPARE = [
   ["Possessions", u => u.possessions], ["Points per possession", u => (u.score / u.possessions).toFixed(2)],
@@ -109,15 +112,12 @@ const COMPARE = [
   ["Offensive rebound rate", (u, o) => pct1(u.totals.orb / (u.totals.orb + o.totals.drb))], ["Free throws per shot", u => (u.totals.fta / u.totals.fga).toFixed(2)],
 ];
 function compareHtml() {
-  const { r, m } = G, name = side => esc(TEAMS.get(m[side]).school);
+  const { r, m } = G, name = side => esc(gameTeam(m[side]).school);
   return `<section class="card"><div class="card-h"><h2>Team comparison</h2></div><table><thead><tr><td></td><th scope="col">${name("away")}</th><th scope="col">${name("home")}</th></tr></thead><tbody>${
     COMPARE.map(([label, f]) => `<tr><th scope="row">${label}</th><td class="num">${f(r.away, r.home)}</td><td class="num">${f(r.home, r.away)}</td></tr>`).join("")}</tbody></table></section>`;
 }
 function staffHtml() {
-  const words = k => { const s = k.replace(/([A-Z])/g, " $1").toLowerCase(); return s[0].toUpperCase() + s.slice(1); };
-  const col = side => { const t = TEAMS.get(G.m[side]); return `<div><h3>${esc(t.school)}</h3>${STAFF_JOBS.map(job => { const c = t.staff[job];
-    return `<div class="coach"><p class="eyebrow">${STAFF_LABELS[job]}</p><p><b>${esc(c.name)}</b> <span class="small muted">${plural(c.experience, "year")}, $${Math.round(c.salary / 1000)}k</span></p><dl>${
-      STAFF_RATINGS[job].map(k => `<div><dt>${words(k)}${ACTIVE_STAFF_RATINGS.has(`${job}.${k}`) ? "" : "*"}</dt><dd class="num">${c.ratings[k]}</dd></div>`).join("")}</dl></div>`; }).join("")}</div>`; };
+  const col = side => `<div><h3>${esc(gameTeam(G.m[side]).school)}</h3>${STAFF_JOBS.map(j => coachHtml(gameTeam(G.m[side]), j)).join("")}</div>`;
   return fold("staff", "Coaching staffs", `<p class="small muted">Ratings run from 1 to 99, and 50 is average. Ratings marked * don’t affect games yet.</p><div class="grid2 keep">${col("away")}${col("home")}</div>`, "card");
 }
 function playText(e, names) {
@@ -138,7 +138,7 @@ function playText(e, names) {
   }
 }
 function playsHtml() {
-  const { r, m } = G, t = { home: TEAMS.get(m.home), away: TEAMS.get(m.away) };
+  const { r, m } = G, t = { home: gameTeam(m.home), away: gameTeam(m.away) };
   const names = new Map([...t.home.players, ...t.away.players].map(p => [p.id, p.name]));
   return fold("plays", "Play-by-play", UI.open.plays ? r.home.byPeriod.map((_, i) => `<h3>${periodName(i)}</h3><ol class="feed">${r.events.filter(e => e.period === i + 1).map(e => {
     const made = e.kind.startsWith("made");
@@ -147,11 +147,15 @@ function playsHtml() {
 }
 
 /* ---------- the page ---------- */
+const gameHtml = () => scoreHtml() + gameInjuriesHtml() + boxHtml("away") + boxHtml("home") + `<div class="grid2">${compareHtml()}<div>${staffHtml()}${playsHtml()}</div></div>`;
+const viewExhibition = () => `${shellHead("Exhibition game", `<button class="btn dark" data-a="careers">Careers</button>`)}<main class="wrap gut page">${setupHtml()}${
+  UI.notice ? `<p class="notice" role="status">${esc(UI.notice)}</p>` : ""}${G && !G.career ? gameHtml() : ""}</main>`;
 function render() {
-  const keep = document.activeElement?.id, app = document.getElementById("app");
-  const game = G ? scoreHtml() + gameInjuriesHtml() + boxHtml("away") + boxHtml("home") + `<div class="grid2">${compareHtml()}<div>${staffHtml()}${playsHtml()}</div></div>` : "";
-  app.innerHTML = `<header class="mast"><div class="wrap gut mast-in"><div class="ident"><img src="icon.svg" alt="" width="40" height="40"><div><h1>College Hoops Manager</h1>
-      <p class="eyebrow">Exhibition game</p></div></div><p class="small">Every school and player is invented.</p></div></header>
-    <main class="wrap gut page">${setupHtml()}${UI.notice ? `<p class="notice" role="status">${esc(UI.notice)}</p>` : ""}${game}</main>`;
-  if (keep) document.getElementById(keep)?.focus();
+  const at = document.activeElement, keep = at?.id, sel = at?.dataset?.a ? `[data-a="${CSS.escape(at.dataset.a)}"][data-v="${CSS.escape(at.dataset.v ?? "")}"]` : null;
+  const old = document.querySelector("nav.tabs")?.scrollLeft, list = document.querySelector(".pick-list")?.scrollTop;
+  document.getElementById("app").innerHTML = { careers: viewCareers, choose: viewChoose, exhibition: viewExhibition, career: viewCareer }[UI.screen]();
+  (keep ? document.getElementById(keep) : sel && document.querySelector(sel))?.focus({ preventScroll: true });
+  const nav = document.querySelector("nav.tabs");
+  if (nav) { nav.scrollLeft = old ?? 0; const cur = nav.querySelector("[aria-current]"); if (cur && (cur.offsetLeft < nav.scrollLeft || cur.offsetLeft + cur.offsetWidth > nav.scrollLeft + nav.clientWidth)) nav.scrollLeft = cur.offsetLeft - 16; }
+  if (list) document.querySelector(".pick-list").scrollTop = list;
 }
