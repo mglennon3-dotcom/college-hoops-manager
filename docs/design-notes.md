@@ -218,6 +218,20 @@ These overlap with existing ratings (a high block rating already implies athleti
 decide whether each one feeds the existing skills or acts in the engine directly, and avoid
 counting it twice. Re-run the calibration and bump `ENGINE_VERSION` afterwards.
 
+## Coaching staff (not built)
+
+The only thing decided so far is that staff scouting ability sets how accurate potential
+estimates are. Suggested jobs, awaiting the owner's edits:
+
+| Job | What it improves |
+|---|---|
+| Offensive coordinator | How well offensive packages run |
+| Defensive coordinator | How well defensive packages run |
+| Recruiting coordinator / head scout | Accuracy of recruit estimates |
+| Player development coach | How fast players improve |
+| Strength coach | Strength, athleticism, stamina |
+| Athletic trainer | Injury risk and recovery |
+
 ## Open questions
 
 - Whether "roster chaos" (transfer portal, NIL budgets, keeping a team together each spring)
