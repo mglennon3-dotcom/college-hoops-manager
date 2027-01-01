@@ -3,8 +3,8 @@
 Decisions and constraints for features, most of them not built yet.
 
 **Build order, set by the project owner:** packages, staff and injuries (done), then facilities
-starting with the arena, then the new player ratings and archetypes. Academics and finances are on
-the list too. Recruiting waits for now.
+starting with the arena, then momentum and surprise seasons, then the new player ratings and
+archetypes. Academics and finances are on the list too. Recruiting waits for now.
 
 ## Recruiting (not built)
 
@@ -344,6 +344,18 @@ Built in `src/sim/injuries.ts`; rates and effects are in [features.md](features.
 every team follows its trainer. The page lets you bring in a midseason injury report and make each
 call yourself. Still to do: carrying these choices through a season you manage, and choosing to
 send someone back in during a game.
+
+## Momentum and surprise seasons (not built)
+
+**Decided by the project owner:** there is a momentum factor, and in some years some teams
+underperform or overperform. Two separate pieces:
+
+- A hidden swing for the whole season that lifts or lowers a team against its talent.
+- Momentum that builds or fades with recent results.
+
+Agreed: keep both modest so talent still wins out most years. They widen the gap between teams and add
+upsets, so re-run the calibration: the spread in season scoring margin and the No. 1 seed checks are
+the ones most likely to move. Today a team's strength is fixed for the season apart from injuries.
 
 ## Conference moves (not built)
 
