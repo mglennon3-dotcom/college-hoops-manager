@@ -48,7 +48,7 @@ test("a career carries momentum through saves and starts each year fresh", () =>
 });
 test("a save from before momentum opens and plays on", () => {
   const c = newCareer({ id: "o", coach: "T", teamId: league.teams[9].id, league: copy(league) }); openSeason(c);
-  const old = copy(c); old.v = 3; delete old.captain; delete old.season.swing; delete old.season.momentum; for (const t of old.league.teams) for (const p of t.players) { delete p.ratings.leadership; delete p.hidden; }
+  const old = copy(c); old.v = 3; delete old.captain; delete old.season.swing; delete old.season.momentum; for (const t of old.league.teams) for (const p of t.players) { delete p.ratings.leadership; delete p.hidden; delete p.archetype; for (const k of sim.BODY_KEYS) delete p.ratings[k]; }
   const d = loadCareer(old); expect(careerTeam(d).players.map(p => p.ratings.leadership)).toEqual(careerTeam(c).players.map(p => p.ratings.leadership));
   const s = simulation(d, "week"); while (!s.step()); expect(teamForm(d.season, d.teamId) < 20).toBe(true);
 });

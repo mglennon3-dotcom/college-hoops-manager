@@ -119,7 +119,7 @@ shape of transfers, not the volume:
 
 Add both to the calibration report when transfers are built.
 
-## Player archetypes (not built)
+## Player archetypes (built)
 
 **Decided by the project owner:** players have archetypes. The list below started as
 a suggestion; Point Forward at PF is their change (it stays at SF too).
@@ -132,9 +132,14 @@ a suggestion; Point Forward at PF is their change (it stays at SF too).
 | PF | Stretch Four, Bruiser, Point Forward |
 | C | Rim Protector, Post Scorer, Stretch Big, Glass Cleaner |
 
-An archetype should shift the ratings and tendencies the engine already uses, around the
-position shapes in `js/league.js`, and be neutral in overall quality. The engine itself
-needs no change. Re-run the calibration afterwards, since the league's shot mix will move.
+Built in `js/skills.js`. An archetype bends a player's ratings around his position's shape without changing his
+overall, and adds a lean in the newer ratings. Each package names the archetypes it's made for, and every archetype the
+project owner listed comes out best in those packages. Teammates matter too: shooters open the floor for inside
+scorers, passers find shooters, two post players crowd each other, and a five with no ball handler, rebounder or rim
+protector pays for it. The page gives the reasons. Against an identical team, the best offense for a roster beat the
+worst by 0.8 points a game, the best defense by 0.6, and good teammate fit beat bad by 1.4 (9,000 games each).
+
+Careers started before archetypes keep their players' ratings; each player gets the archetype his ratings look most like.
 
 ## Stamina (built)
 
@@ -147,8 +152,7 @@ strength coach's conditioning slows the drain. Tired players get worse at everyt
 
 Built in `js/packages.js`; measured in [packages.md](packages.md) and
 [features.md](features.md). Every team has a usual offense and defense, and the page lets you
-change them for a game. Still to do: archetypes do not exist, so fit is judged from the ratings of
-the five on the floor, and there is no separate chemistry or spacing effect yet.
+change them for a game. Fit counts the ratings and archetypes of the five on the floor, and how they go together.
 
 Original plan:
 
@@ -266,7 +270,7 @@ biggest, small ball, freshest legs, closing lineup.
 
 - "Best potential" ranks on the staff's scouting estimate, never the hidden true value.
 - "Best chemistry" uses the lineup fit described under packages.
-- "Fastest" needs a speed rating, which players do not have yet.
+- Built: all of them except "best potential", which waits for player growth and scouting.
 - Each still has to respect positions, foul trouble and injuries.
 
 ## Playing out of position (not built)
@@ -288,9 +292,14 @@ a ratings penalty when out of place.
 - The engine treats a player's one position as fixed when it picks lineups and assigns
   defenders, so that logic would have to use the position being played instead.
 
-## New player ratings (not built, planned for the next build)
+## New player ratings (built, except those marked later)
 
-Today there are 17 ratings; see the list at the top of `js/util.js`. The project owner asked about
+**Built:** strength (shots at the rim and rebounds), speed (fast breaks and beating a man to the rim), athleticism
+(finishing on the break and after offensive rebounds), basketball IQ (running packages at both ends, fewer turnovers)
+and versatility (switching on defense). Each acts only where no older rating does, as a difference between the two
+sides. They aren't part of a player's overall. **Later:** hidden potential, development speed, wingspan and comfort at other positions.
+
+Original plan. There were 17 ratings; see the list at the top of `js/util.js`. The project owner asked about
 adding strength, athleticism and versatility. Plan:
 
 | Rating | What it would affect |

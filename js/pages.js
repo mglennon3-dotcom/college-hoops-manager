@@ -18,9 +18,9 @@ const teamBtn = (t, extra = "") => `<button class="lnk" data-a="team" data-v="${
 const playerBtn = p => `<button class="lnk" data-a="player" data-v="${p.id}">${esc(p.name)}</button>`;
 const words = k => { const s = k.replace(/([A-Z])/g, " $1").toLowerCase(); return s[0].toUpperCase() + s.slice(1); };
 const RATING_NAMES = { rim: "Finishing", mid: "Mid-range", three: "Three-point", ft: "Free throws", handle: "Ball handling", pass: "Passing", drawFoul: "Drawing fouls", usage: "Share of the offense", threeTendency: "Takes threes",
-  perimeterD: "Perimeter defense", interiorD: "Interior defense", steal: "Steals", block: "Blocks", discipline: "Avoids fouls", offReb: "Offensive rebounds", defReb: "Defensive rebounds", stamina: "Stamina", durability: "Durability", leadership: "Leadership" };
-const SHORT = { rim: "FIN", mid: "MID", three: "3PT", ft: "FT", handle: "HND", pass: "PAS", drawFoul: "DRW", perimeterD: "PER", interiorD: "INT", steal: "STL", block: "BLK", discipline: "DIS", offReb: "ORB", defReb: "DRB", stamina: "STA", durability: "DUR", leadership: "LED", usage: "USE", threeTendency: "3TN" };
-const RATING_GROUPS = { offense: ["rim", "mid", "three", "ft", "handle", "pass", "drawFoul"], defense: ["perimeterD", "interiorD", "steal", "block", "offReb", "defReb", "discipline"], other: ["stamina", "durability", "leadership", "usage", "threeTendency"] };
+  perimeterD: "Perimeter defense", interiorD: "Interior defense", steal: "Steals", block: "Blocks", discipline: "Avoids fouls", offReb: "Offensive rebounds", defReb: "Defensive rebounds", stamina: "Stamina", durability: "Durability", leadership: "Leadership", strength: "Strength", athleticism: "Athleticism", speed: "Speed", iq: "Basketball IQ", versatility: "Versatility" };
+const SHORT = { rim: "FIN", mid: "MID", three: "3PT", ft: "FT", handle: "HND", pass: "PAS", drawFoul: "DRW", perimeterD: "PER", interiorD: "INT", steal: "STL", block: "BLK", discipline: "DIS", offReb: "ORB", defReb: "DRB", stamina: "STA", durability: "DUR", leadership: "LED", strength: "STR", athleticism: "ATH", speed: "SPD", iq: "IQ", versatility: "VER", usage: "USE", threeTendency: "3TN" };
+const RATING_GROUPS = { offense: ["rim", "mid", "three", "ft", "handle", "pass", "drawFoul"], defense: ["perimeterD", "interiorD", "steal", "block", "offReb", "defReb", "discipline"], physical: ["strength", "athleticism", "speed", "versatility", "stamina", "durability"], other: ["iq", "leadership", "usage", "threeTendency"] };
 /* Tables: cols are [heading, title, class], rows are arrays of cells. Rows can carry a class through row.cls. */
 const tbl = (cols, rows, cls = "") => `<div class="tbl-wrap tall ${cls}" tabindex="0"><table><thead><tr>${cols.map(([h, title, k]) => `<th scope="col" class="${/\bl\b/.test(k ?? "") ? "l" : ""}">${title ? `<abbr title="${esc(title)}">${h}</abbr>` : h}</th>`).join("")}</tr></thead>
   <tbody>${rows.map(r => `<tr class="${r.cls || ""}">${r.map((x, i) => (i ? `<td class="${cols[i][2] ?? "num"}">${x}</td>` : `<th scope="row">${x}</th>`)).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -80,9 +80,9 @@ const coachHtml = (t, job) => { const c = t.staff[job]; return `<div class="coac
   STAFF_RATINGS[job].map(k => `<div><dt>${words(k)}${ACTIVE_STAFF_RATINGS.has(`${job}.${k}`) ? "" : "*"}</dt><dd>${rate(c.ratings[k])}</dd></div>`).join("")}</dl></div>`; };
 function ratingsTable(t, group) {
   const keys = RATING_GROUPS[group], list = [...t.players].sort((a, b) => b.overall - a.overall);
-  return `${seg("group", [["offense", "Offense"], ["defense", "Defense"], ["other", "Other"]], group, "Ratings to show")}
-    ${tbl([["Player"], ["POS", "", ""], ["YR", "Year", ""], ["HT", "Height", "num"], ["OVR", "Overall"], ...keys.map(k => [SHORT[k], RATING_NAMES[k]])],
-      list.map(p => [C ? playerBtn(p) : esc(p.name), POSITION_NAMES[p.position], YEARS[p.year], height(p.heightInches), rate(p.overall), ...keys.map(k => rate(p.ratings[k]))]))}`;
+  return `${seg("group", [["offense", "Offense"], ["defense", "Defense"], ["physical", "Physical"], ["other", "Other"]], group, "Ratings to show")}
+    ${tbl([["Player"], ["POS", "", ""], ["Archetype", "", "l nw"], ["YR", "Year", ""], ["HT", "Height", "num"], ["OVR", "Overall"], ...keys.map(k => [SHORT[k], RATING_NAMES[k]])],
+      list.map(p => [C ? playerBtn(p) : esc(p.name), POSITION_NAMES[p.position], ARCHETYPES[p.archetype].name, YEARS[p.year], height(p.heightInches), rate(p.overall), ...keys.map(k => rate(p.ratings[k]))]))}`;
 }
 
 /* ---------- inside a career ---------- */
@@ -140,24 +140,25 @@ const VIEWS = {
     if (five.length === 5) { const mineRow = row("Your starters", "The five you picked", five, ""); mineRow.cls = "me"; rows.unshift(mineRow); }
     const times = [[-2, "Don’t play"], [-1, "Less"], [0, "Normal"], [1, "More"], [2, "Max"]];
     return `${card("Starters and playing time", `<p class="small muted">${five.length === 5 ? "Your starters start every game they can play. After tip-off the staff subs by fatigue, fouls and the playing time you set." : `${five.length ? `Pick ${5 - five.length} more.` : "The staff is picking the starters by overall rating. Tick five players to choose your own."} ${auto ? `Staff’s five: ${auto.map(p => esc(p.name)).join(", ")}.` : ""}`}</p>
-      ${tbl([["Player"], ["Start", "", ""], ["Playing time", "", ""], ["POS", "", ""], ["OVR", "Overall"], ["MIN", "Minutes a game"], ["PTS", "Points a game"]], [...t.players].sort((a, b) => a.position - b.position || b.overall - a.overall).map(p => { const x = playerStats(C.season, p, t.id);
+      ${tbl([["Player"], ["Start", "", ""], ["Playing time", "", ""], ["POS", "", ""], ["OVR", "Overall"], ["Archetype", "", "l nw"], ["MIN", "Minutes a game"], ["PTS", "Points a game"]], [...t.players].sort((a, b) => a.position - b.position || b.overall - a.overall).map(p => { const x = playerStats(C.season, p, t.id);
         return [`${playerBtn(p)}${ids.has(p.id) ? "" : ' <span class="chip out">Out</span>'}`, `<input type="checkbox" data-c="starter" data-v="${p.id}" id="st-${p.id}" aria-label="Start ${esc(p.name)}" ${starters.includes(p.id) ? "checked" : ""}>`,
-          `<select class="slim" data-c="time" data-v="${p.id}" id="tm-${p.id}" aria-label="Playing time for ${esc(p.name)}">${opts(times, C.orders.time[p.id] ?? 0)}</select>`, POSITION_NAMES[p.position], rate(p.overall), x ? fx(x.min) : "–", x ? fx(x.pts) : "–"]; }))}
+          `<select class="slim" data-c="time" data-v="${p.id}" id="tm-${p.id}" aria-label="Playing time for ${esc(p.name)}">${opts(times, C.orders.time[p.id] ?? 0)}</select>`, POSITION_NAMES[p.position], rate(p.overall), ARCHETYPES[p.archetype].name, x ? fx(x.min) : "–", x ? fx(x.pts) : "–"]; }))}
       <div class="row"><button class="btn" data-a="autolineup">Let the staff decide</button></div>`)}
-      ${card("Compare lineups", `<p class="small muted">The best five for each job among players who can go, by average rating. Fit is how well a five suits your offense and defense; above 0 is better than your average group.</p>${tbl([["Lineup"], ["Players", "", "l small"], ["OVR", "Overall"], ["3PT", "Three-point"], ["DEF", "Defense"], ["REB", "Rebounding"], ["HND", "Ball security"], ["HT", "Average height"], ["FIT", "Scheme fit"], ["", "", ""]], rows)}`)}`;
+      ${(five.length === 5 ? five : auto) ? card("How they go together", `<p class="small muted">${five.length === 5 ? "Your starters" : "The staff’s five"}, in ${OFFENSES[C.packages.offense].name} and ${DEFENSES[C.packages.defense].name}. Fit: <b>${fx(10 * schemeFit(five.length === 5 ? five : auto, C.packages), 1).replace("-", "−")}</b></p>${chemistryHtml(fiveSkills(five.length === 5 ? five : auto), C.packages)}`) : ""}
+      ${card("Compare lineups", `<p class="small muted">The best five for each job among players who can go, by average rating. Fit is how well a five go together and suit your offense and defense; above 0 is better than your average group.</p>${tbl([["Lineup"], ["Players", "", "l small"], ["OVR", "Overall"], ["3PT", "Three-point"], ["DEF", "Defense"], ["REB", "Rebounding"], ["HND", "Ball security"], ["HT", "Average height"], ["FIT", "Scheme fit"], ["", "", ""]], rows)}`)}`;
   },
   tactics() {
     const t = careerTeam(C), best = rankPackages(t), next = nextGame(C), o = C.orders, opp = next && team(next.home === t.id ? next.away : next.home);
     const pack = (kind, ids, all) => `<label class="f"><span class="eyebrow">${kind === "offense" ? "Offense" : "Defense"}</span><select id="my-${kind}" data-c="package" data-v="${kind}">${opts(ids.map(id => [id, `${all[id].name}${best[kind][0] === id ? " (best fit)" : ""}`]), C.packages[kind])}</select><span class="small muted">${all[C.packages[kind]].idea}.</span></label>`;
-    const fits = (kind, ids, all, f, tr) => tbl([[kind === "offense" ? "Offense" : "Defense"], ["Fit", "How your starters suit it"], ["Energy", "How fast it tires your players", "small"], ["Good against", "", "l small"], ["Struggles against", "", "l small"]], [...ids].sort((a, b) => best[kind].indexOf(a) - best[kind].indexOf(b)).map(id => {
-      const r = [all[id].name, fx(10 * f(tr, all[id]), 1).replace("-", "−"), energyWord(all[id].energy), ...(kind === "offense" ? [all[id].goodAgainst.map(d => DEFENSES[d].name).join(", "), all[id].badAgainst.map(d => DEFENSES[d].name).join(", ")]
+    const fits = (kind, ids, all, f) => tbl([[kind === "offense" ? "Offense" : "Defense"], ["Fit", "How your starters suit it"], ["Made for", "", "l small"], ["Energy", "How fast it tires your players", "small"], ["Good against", "", "l small"], ["Struggles against", "", "l small"]], [...ids].sort((a, b) => best[kind].indexOf(a) - best[kind].indexOf(b)).map(id => {
+      const r = [all[id].name, fx(10 * f(id), 1).replace("-", "−"), all[id].suits.map(a => ARCHETYPES[a].name).join(", "), energyWord(all[id].energy), ...(kind === "offense" ? [all[id].goodAgainst.map(d => DEFENSES[d].name).join(", "), all[id].badAgainst.map(d => DEFENSES[d].name).join(", ")]
         : [OFFENSE_IDS.filter(x => matchup(x, id) < 0).map(x => OFFENSES[x].name).join(", ") || "–", OFFENSE_IDS.filter(x => matchup(x, id) > 0).map(x => OFFENSES[x].name).join(", ")])];
       if (C.packages[kind] === id) r.cls = "me"; return r; }));
-    const tr = startingTraits(t.players);
+    const fits5 = packageFits(startingSkills(t.players));
     return `${card("Packages", `<div class="grid2">${pack("offense", OFFENSE_IDS, OFFENSES)}${pack("defense", DEFENSE_IDS, DEFENSES)}</div>${opp ? matchupText(t, C.packages, opp, opp.packages) : ""}`)}
       ${card("Settings", `<div class="dials">${STYLE_DIALS.map(d => dial(d, o.style[d[0]], "style")).join("")}${ORDER_DIALS.map(d => dial(d, o[d[0]], "order")).join("")}
         <div class="dial"><div><b>Up three in the last seconds</b><p class="small muted">Fouling gives up two free throws to take away the tying three.</p></div>${seg("foul3", [["", "Staff decides"], ["1", "Foul"], ["0", "Defend"]], o.foulUpThree === null ? "" : String(o.foulUpThree), "Up three late")}</div></div>`)}
-      <div class="grid2">${card("How offenses fit", fits("offense", OFFENSE_IDS, OFFENSES, offenseFit, tr))}${card("How defenses fit", fits("defense", DEFENSE_IDS, DEFENSES, defenseFit, tr))}</div>`;
+      <div class="grid2">${card("How offenses fit", fits("offense", OFFENSE_IDS, OFFENSES, fits5.offense))}${card("How defenses fit", fits("defense", DEFENSE_IDS, DEFENSES, fits5.defense))}</div>`;
   },
   schedule() {
     const s = C.season, list = [...myGames(C), ...s.fixtures.filter(f => mine(C, f))];
@@ -216,8 +217,8 @@ const VIEWS = {
   player() {
     const t = C.league.teams.find(x => x.players.some(p => p.id === UI.who)), p = t.players.find(x => x.id === UI.who), x = playerStats(C.season, p, t.id), h = t.id === C.teamId && hurtList(C).find(y => y.player.id === p.id);
     const block = (name, keys) => `<div><h3>${name}</h3><dl class="rates">${keys.map(k => `<div><dt>${RATING_NAMES[k]}</dt><dd>${rate(p.ratings[k])}</dd></div>`).join("")}</dl></div>`;
-    return `<button class="btn back" data-a="back">Back</button>${card(esc(p.name), `<p>${teamBtn(t)}</p><dl class="facts"><div><dt>Overall</dt><dd>${rate(p.overall)}</dd></div><div><dt>Position</dt><dd>${POSITION_NAMES[p.position]}</dd></div><div><dt>Height</dt><dd>${height(p.heightInches)}</dd></div><div><dt>Year</dt><dd>${["", "Freshman", "Sophomore", "Junior", "Senior"][p.year]}</dd></div></dl>
-      ${h ? hurtHtml(h) : ""}<div class="grid3">${block("Offense", RATING_GROUPS.offense)}${block("Defense", RATING_GROUPS.defense)}${block("Other", RATING_GROUPS.other)}</div>`)}
+    return `<button class="btn back" data-a="back">Back</button>${card(esc(p.name), `<p>${teamBtn(t)}</p><dl class="facts"><div><dt>Overall</dt><dd>${rate(p.overall)}</dd></div><div><dt>Position</dt><dd>${POSITION_NAMES[p.position]}</dd></div><div><dt>Archetype</dt><dd>${ARCHETYPES[p.archetype].name}</dd></div><div><dt>Height</dt><dd>${height(p.heightInches)}</dd></div><div><dt>Year</dt><dd>${["", "Freshman", "Sophomore", "Junior", "Senior"][p.year]}</dd></div></dl>
+      ${archetypeHtml(p, t)}${h ? hurtHtml(h) : ""}<div class="grid2 keep" style="margin-top:14px">${block("Offense", RATING_GROUPS.offense)}${block("Defense", RATING_GROUPS.defense)}${block("Physical", RATING_GROUPS.physical)}${block("Other", RATING_GROUPS.other)}</div>`)}
       ${x ? card("This season", `${["stats", "advanced"].map(v => tbl(STAT_COLS[v].map(([a, n]) => [a, n]), [STAT_COLS[v].map(([, , f]) => f(x))], "one")).join("")}`, `<span class="small muted">${plural(x.gp, "game")}, ${plural(x.gs, "start")}</span>`) : ""}`;
   },
   team() {
@@ -248,6 +249,18 @@ function arenaFacts(a, interest, named = true) {
   const f = arenaForecast(a, interest);
   return `<dl class="facts">${named ? `<div><dt>Arena</dt><dd>${esc(a.name)}</dd></div>` : ""}<div><dt>Seats</dt><dd>${a.seats.toLocaleString("en-US")}</dd></div><div><dt>Opened</dt><dd>${a.opened}</dd></div><div><dt>Atmosphere</dt><dd>${rate(a.atmosphere)}</dd></div><div><dt>Condition</dt><dd>${rate(a.condition)}</dd></div><div><dt>Fan interest</dt><dd>${rate(Math.round(interest))}</dd></div>
     <div><dt>Usual crowd</dt><dd>${round50(f.crowd).toLocaleString("en-US")} <small class="muted">${Math.round(100 * f.fill)}% full, ${crowdWord(f.edge).toLowerCase()}</small></dd></div><div><dt>Home edge</dt><dd>${edgePoints(f.edge)}</dd></div></dl>`;
+}
+/* ---------- archetypes ---------- */
+function archetypeHtml(p, t) {
+  const a = ARCHETYPES[p.archetype], in_ = (ids, all) => ids.filter(id => all[id].suits.includes(p.archetype)), list = (ids, all, mine) => ids.map(id => (id === mine ? `<b>${all[id].name}</b>` : all[id].name)).join(", ") || "nothing in particular";
+  const run = t.id === C.teamId ? C.packages : t.packages;
+  return `<p>${a.what}.</p><p class="small muted">Best in ${list(in_(OFFENSE_IDS, OFFENSES), OFFENSES, run.offense)}; on defense, ${list(in_(DEFENSE_IDS, DEFENSES), DEFENSES, run.defense)}.</p>`;
+}
+/* What works and what doesn't about five players, and who suits the packages. `five` is in toSkills form. */
+function chemistryHtml(five, run) {
+  const c = chemistry(five), line = (good, text) => `<li class="${good ? "good" : "bad"}">${good ? "+" : "−"} <span>${text}</span></li>`;
+  const suited = (kind, all) => { const n = five.filter(s => all[run[kind]].suits.includes(s.archetype)); return n.length ? line(true, `${all[run[kind]].name} suits your ${[...new Set(n.map(s => ARCHETYPES[s.archetype].name))].join(", ")}`) : line(false, `Nobody made for ${all[run[kind]].name}`); };
+  return `<ul class="chem">${c.notes.map(n => line(n.good, n.text)).join("")}${suited("offense", OFFENSES)}${suited("defense", DEFENSES)}</ul>`;
 }
 /* ---------- momentum ---------- */
 const momentumWord = m => (m >= 65 ? "Rolling" : m >= 55 ? "Building" : m > 45 ? "Steady" : m > 35 ? "Wobbling" : "Slumping");

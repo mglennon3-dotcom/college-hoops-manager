@@ -338,7 +338,7 @@ const STAT_KEYS = ['pts', 'fgm', 'fga', 'tpm', 'tpa', 'ftm', 'fta', 'orb', 'drb'
 
 /** simulateGame's options for a game in the records, so any game can be shown again. */
 const replayOptions = (g) => ({
-  seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions), packages: g.packages, orders: g.orders, edge: g.edge, rooms: g.rooms, form: g.form, clutch: g.clutch,
+  seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions), packages: g.packages, orders: g.orders, edge: g.edge, rooms: g.rooms, form: g.form, clutch: g.clutch, skills: g.skills,
 });
 
 /**
@@ -410,6 +410,7 @@ class Season {
       rooms: [home, away].map((t) => { const r = this.rooms(t); return [r.weight ?? 50, r.medical ?? 50]; }),
       ...(!this.opts.without?.includes('form') && { form: [f.home, f.away].map((id) => Math.round(1000 * teamForm(s, id)) / 1000) }),
       ...(!this.opts.without?.includes('form') && { clutch: true }),
+      ...(!this.opts.without?.includes('skills') && { skills: true }),
       out: [...now.out], conditions: [...now.conditions],
       ...(!f.neutral && gameCrowd(home, away, f, s.interest[f.home], seed)),
       ...(f.cup && { cup: f.cup, round: f.round }), ...(plan.packages && { packages: plan.packages }), ...(plan.orders && { orders: plan.orders }),

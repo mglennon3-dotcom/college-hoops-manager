@@ -84,6 +84,18 @@ const TUNING = {
    * There a hidden clutch rating adds, per deviation, shot logit, free-throw logit and a call for the ball.
    */
   clutch: { seconds: 300, margin: 5, shot: 0.09, ft: 0.09, ball: 0.22 },
+  /**
+   * The newer ratings, per deviation. Each works as a difference between the two sides, so an ordinary game
+   * is hardly changed. Strength: shots at the rim against the man on him, and rebounds. Speed: fast breaks, and
+   * beating his man to the rim. Athleticism: finishing on the break and after offensive rebounds.
+   * Basketball IQ: running the packages well, at both ends, and fewer turnovers.
+   */
+  /**
+   * `leadDrag` is added to the one above: with it, games land about 10 points from what the teams' strength
+   * says, close to the 10.0-10.3 measured against point spreads in two sets of real games.
+   */
+  /** `base` takes back the scoring that better-fitting lineups add across the league. */
+  skills: { base: -0.022, leadDrag: 0.006, strengthRim: 0.045, strengthBoards: 0.05, speedBreak: 0.18, speedRim: 0.03, athleticFinish: 0.1, iqShot: 0.03, iqTurnover: 0.06 },
   // Free throws
   ftMake: 0.9,
   ftSkill: 0.42,

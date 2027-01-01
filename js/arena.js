@@ -10,7 +10,7 @@
    Fan interest itself changes all season, so it lives in the season: state.interest[teamId]. */
 const ARENA_TUNING = {
   /** Log of the crowd at a middling school, then what a stronger conference and a stronger team add. */
-  crowd: 7.67, perConference: 0.33, perTeam: 0.08, crowdSpread: 0.42,
+  crowd: 7.67, perConference: 0.318, perTeam: 0.077, crowdSpread: 0.42,
   /** Share of seats an ordinary game fills: small programs, and how much fuller big ones are. */
   fill: 0.325, fillPerConference: 0.077, fillSpread: 0.1,
   /** Log crowd per point of fan interest, and per point of condition. */

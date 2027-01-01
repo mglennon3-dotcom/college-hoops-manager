@@ -23,7 +23,7 @@ function toCoaching({ staff: s }) {
 }
 /** In toLive, dev() also allows for an injury; this one doesn't. */
 const dev50 = (rating) => (rating - 50) / 10;
-function toLive(p, clutch, conditioning, weight, risk, out, condition) {
+function toLive(p, skills, clutch, conditioning, weight, risk, out, condition) {
   const r = p.ratings;
   const dev = (rating) => (rating - (condition?.penalty ?? 0) - 50) / 10;
   return {
@@ -35,6 +35,9 @@ function toLive(p, clutch, conditioning, weight, risk, out, condition) {
       late: { pts: 0, fgm: 0, fga: 0 },
     },
     clutch,
+    archetype: skills ? p.archetype : null,
+    strength: skills ? dev(r.strength) : 0, athleticism: skills ? dev(r.athleticism) : 0, speed: skills ? dev(r.speed) : 0,
+    iq: skills ? dev50(r.iq) : 0, versatility: skills ? dev50(r.versatility) : null,
     energy: 1,
     onFloor: false,
     out,
@@ -67,7 +70,7 @@ function toSquad(team, side, neutral, opts) {
       teamId: team.id, score: 0, byPeriod: [], possessions: 0,
       totals: emptyStats(), players: [],
     },
-    roster: team.players.map((p) => toLive(p, opts.clutch ? dev(p.hidden.clutch) : 0, staff.conditioning, rooms.weight, INJURY_TUNING.perSecond * (1 + INJURY_TUNING.knocksPerInjury) * injuryRisk(p, useStaff ? team.staff : null, rooms.weight), opts.out?.has(p.id) ?? false, opts.conditions?.get(p.id))),
+    roster: team.players.map((p) => toLive(p, opts.skills, opts.clutch ? dev(p.hidden.clutch) : 0, staff.conditioning, rooms.weight, INJURY_TUNING.perSecond * (1 + INJURY_TUNING.knocksPerInjury) * injuryRisk(p, useStaff ? team.staff : null, rooms.weight), opts.out?.has(p.id) ?? false, opts.conditions?.get(p.id))),
     /** Points per 100 possessions above or below the roster, from js/form.js. */
     form: opts.form?.[side === 'home' ? 0 : 1] ?? 0,
     rooms,
@@ -121,6 +124,8 @@ class Game {
       this.home.matchup = matchup(h.offense, a.defense);
       this.away.matchup = matchup(a.offense, h.defense);
     }
+    /** Archetypes and the newer ratings count. Games saved before they existed are played again without. */
+    this.skills = opts.skills ?? false;
     this.events = opts.log ? [] : undefined;
     this.live = opts.live ?? false;
     this.done = false;
@@ -306,6 +311,7 @@ class Game {
         : start === 'defReb' ? TUNING.transitionChance.defReb
           : TUNING.transitionChance.other) * off.offense.fastBreaks * def.defense.fastBreaks
         // Sending players to the offensive glass leaves nobody back when it fails.
+        * (this.skills ? exp(TUNING.skills.speedBreak * (this.average(off, 'speed') - this.average(def, 'speed'))) : 1)
         * (start === 'defReb' ? Math.max(0.2, 1 + TUNING.crashExposure * def.style.crashBoards) : 1));
       const limit = Math.min(shotClock, this.rules.shotClock);
       const used = this.timeUsed(off, def, start, fastBreak, limit);
@@ -331,6 +337,7 @@ class Game {
           + TUNING.turnoverSkill * (pressure - handling)
           + TUNING.turnoverPressureStyle * def.style.pressure
           + off.offense.turnovers + def.defense.turnovers
+          - TUNING.skills.iqTurnover * (this.average(off, 'iq') - this.average(def, 'iq'))
           - TUNING.homeEdge * 0.4 * off.venue);
         if (this.rng.chance(pTurnover))
           return this.turnover(off, def);
@@ -439,9 +446,10 @@ class Game {
       - TUNING.orders.starCost * (off.orders.stars ?? 0)
       + this.coaching(off, def, type)
       + TUNING.homeEdge * off.venue
+      + (this.skills ? this.bodyEdge(off, def, shooter, defender, type, ctx) : 0)
       + (this.isLate() ? TUNING.clutch.shot * shooter.clutch : 0)
       + TUNING.formShot * (off.form - def.form)
-      - TUNING.leadDrag * clamp(lead, -TUNING.leadDragCap, TUNING.leadDragCap));
+      - (TUNING.leadDrag + (this.skills ? TUNING.skills.leadDrag : 0)) * clamp(lead, -TUNING.leadDragCap, TUNING.leadDragCap));
     const pFoul = TUNING.shootingFoul[type] * exp(TUNING.foulSkill * (shooter.drawFoul - defender.discipline) + TUNING.homeFoulEdge * off.venue) * off.offense.foulsDrawn * def.defense.fouls * (ctx.heave ? 0.3 : 1) * (forTheWin ? TUNING.lastShotFouls : 1);
     if (this.rng.chance(pFoul)) {
       const good = this.rng.chance(pMake * TUNING.andOne);
@@ -465,6 +473,20 @@ class Game {
     }
     this.missShot(off, shooter, isThree);
     return this.rebound(off, def, 0);
+  }
+  /** What strength, speed, athleticism and basketball IQ add to this shot. */
+  bodyEdge(off, def, shooter, defender, type, ctx) {
+    const K = TUNING.skills, rim = type === 'rim';
+    return K.base + K.iqShot * (this.average(off, 'iq') - this.average(def, 'iq'))
+      + (ctx.fastBreak || ctx.secondChance ? K.athleticFinish * (shooter.athleticism - this.average(def, 'athleticism'))
+        : rim ? K.strengthRim * (shooter.strength - defender.strength) + K.speedRim * (shooter.speed - defender.speed) : 0);
+  }
+  /** A lineup's plain average, tired or not. */
+  average(s, key) {
+    let sum = 0;
+    for (const l of s.floor)
+      sum += l[key];
+    return sum / s.floor.length;
   }
   /** What the two packages add to this shot, before the shot mix they already changed. */
   packageEdge(off, def, type) {
@@ -548,6 +570,7 @@ class Game {
     const pOff = logistic(TUNING.offReb + shift
       + TUNING.rebSkill * (this.mean(off, 'offReb') - this.mean(def, 'defReb')) * 1.6
       + TUNING.crashStyle * off.style.crashBoards
+      + TUNING.skills.strengthBoards * (this.average(off, 'strength') - this.average(def, 'strength'))
       + off.offense.offReb + def.defense.offReb);
     const offensive = this.rng.chance(pOff);
     const side = offensive ? off : def;
@@ -864,6 +887,11 @@ class Game {
     const traits = lineupTraits(s.floor);
     s.offenseFit = offenseFit(traits, s.offense);
     s.defenseFit = defenseFit(traits, s.defense);
+    if (this.skills) {
+      const c = chemistry(s.floor);
+      s.offenseFit += c.offense + suitFit(s.floor, s.offense);
+      s.defenseFit += c.defense + suitFit(s.floor, s.defense);
+    }
   }
   record(s, kind, who, other) {
     if (!this.events)

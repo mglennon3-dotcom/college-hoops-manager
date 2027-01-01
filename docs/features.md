@@ -6,15 +6,15 @@ Written by `node tools/compare.js`. The same 16 leagues and schedules are played
 
 | | Neither | Packages | Packages and staff | With injuries and facilities too |
 |---|---:|---:|---:|---:|
-| Points per team | 72.6 | 73.7 | 73.7 | 73.6 |
-| Possessions per team | 68.6 | 69.0 | 69.0 | 69.0 |
-| Spread between teams (standard deviation, per 100 possessions) | 11.2 | 11.4 | 12.0 | 12.3 |
-| Best team, average season | +33.9 | +33.1 | +36.5 | +36.8 |
-| Won by the lower-rated side | 25.6% | 25.7% | 24.7% | 24.7% |
-| Decided by 3 or fewer | 13.7% | 13.9% | 13.6% | 13.6% |
-| Overtime | 4.4% | 4.3% | 4.3% | 4.3% |
+| Points per team | 72.7 | 74.0 | 74.1 | 74.0 |
+| Possessions per team | 68.7 | 69.2 | 69.2 | 69.1 |
+| Spread between teams (standard deviation, per 100 possessions) | 11.4 | 11.4 | 12.1 | 12.3 |
+| Best team, average season | +32.6 | +33.6 | +36.9 | +36.3 |
+| Won by the lower-rated side | 24.4% | 24.3% | 23.4% | 23.5% |
+| Decided by 3 or fewer | 15.0% | 15.0% | 14.8% | 14.4% |
+| Overtime | 4.8% | 4.7% | 4.7% | 4.6% |
 
-Across 5,760 team seasons, a staff averaging 10 rating points better in the jobs that affect games was worth +2.7 points per 100 possessions over a season. Staffs differ by about 5 points (one standard deviation).
+Across 5,760 team seasons, a staff averaging 10 rating points better in the jobs that affect games was worth +2.5 points per 100 possessions over a season. Staffs differ by about 5 points (one standard deviation).
 
 ## One change at a time
 
@@ -22,21 +22,21 @@ Two copies of the same ordinary team on a neutral floor, 8,000 games a row. An e
 
 | Change | Margin | Wins |
 |---|---:|---:|
-| Play design 70 instead of 50 | +0.7 | 52.3% |
-| Shooting instruction 70 instead of 50 | +0.7 | 52.0% |
-| Offensive adjustments 70 instead of 50 | +0.5 | 51.6% |
-| Scheme 70 instead of 50 | +0.8 | 53.9% |
-| Opponent prep 70 instead of 50 | +0.3 | 50.7% |
-| Defensive adjustments 70 instead of 50 | +0.4 | 51.3% |
-| Conditioning 70 instead of 50 | +0.3 | 51.1% |
-| Every active rating 60 instead of 50 | +1.8 | 56.7% |
-| Every active rating 70 instead of 50 | +3.9 | 64.2% |
-| Every active rating 30 instead of 50 | −3.8 | 36.3% |
-| Best-suited offense instead of the worst-suited | +0.6 | 52.0% |
-| Best-suited defense instead of the worst-suited | +0.4 | 51.9% |
-| Best player sits out | −3.9 | 36.0% |
-| Best player plays hurt, 5 points off every skill | −1.8 | 43.2% |
-| Weight room 80 instead of 50 | +0.3 | 51.3% |
+| Play design 70 instead of 50 | +0.7 | 52.6% |
+| Shooting instruction 70 instead of 50 | +0.8 | 53.5% |
+| Offensive adjustments 70 instead of 50 | +0.5 | 52.1% |
+| Scheme 70 instead of 50 | +0.7 | 52.8% |
+| Opponent prep 70 instead of 50 | +0.2 | 50.6% |
+| Defensive adjustments 70 instead of 50 | +0.3 | 51.5% |
+| Conditioning 70 instead of 50 | +0.4 | 52.2% |
+| Every active rating 60 instead of 50 | +1.6 | 56.8% |
+| Every active rating 70 instead of 50 | +3.4 | 64.1% |
+| Every active rating 30 instead of 50 | −3.4 | 36.2% |
+| Best-suited offense instead of the worst-suited | +0.3 | 51.3% |
+| Best-suited defense instead of the worst-suited | +0.2 | 51.2% |
+| Best player sits out | −3.8 | 35.1% |
+| Best player plays hurt, 5 points off every skill | −2.0 | 42.1% |
+| Weight room 80 instead of 50 | +0.4 | 51.5% |
 
 ## Injuries
 
@@ -44,9 +44,9 @@ Two copies of the same ordinary team on a neutral floor, 8,000 games a row. An e
 |---|---:|---:|
 | Time-loss injuries in games, per 1,000 player-games [1] | 8.9 | 8.8 |
 | Game rate against practice rate, per player per day on the floor [2] | 2.1 times | set to match |
-| Cost 10 days or more [3] | 25% | 26.7% |
+| Cost 10 days or more [3] | 25% | 27.1% |
 
-A team averages 7.3 injuries a season: 5.4 minor, 1.2 moderate, 0.5 serious, 0.2 season-ending. Players lose 64 days a season on teams with a good athletic trainer (57 or better) and 97 with a poor one (43 or worse). By medical center it is 70 days with a good one (60 or better) and 90 with a poor one (40 or worse).
+A team averages 7.3 injuries a season: 5.3 minor, 1.2 moderate, 0.5 serious, 0.2 season-ending. Players lose 65 days a season on teams with a good athletic trainer (57 or better) and 100 with a poor one (43 or worse). By medical center it is 72 days with a good one (60 or better) and 91 with a poor one (40 or worse).
 
 These numbers come from search results, not the papers themselves, which are blocked from the machine this was built on. The split between severities beyond the 10-day figure, the ratings hit, and how often injuries linger are my own estimates.
 

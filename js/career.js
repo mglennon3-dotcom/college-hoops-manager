@@ -6,7 +6,7 @@
    captain (a player id, or null for the staff's pick), decisions (player id -> {since, play}), stopForInjuries, news, history}. While you coach a game it also has
    live: {game, calls}, the game's id and every call made so far. The league is stored rather than
    rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
-const SAVE_VERSION = 4;
+const SAVE_VERSION = 5;
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
 const MIGRATIONS = {
   // Arenas and fan interest.
@@ -19,6 +19,8 @@ const MIGRATIONS = {
   2: c => { addFacilities(c.league); return { ...c, v: 3 }; },
   // Leadership, momentum and clutch. A season already under way has no surprise in it.
   3: c => { addClutch(addLeadership(c.league)); c.season.swing = {}; c.season.momentum = {}; return { ...c, v: 4, captain: null }; },
+  // Archetypes and the newer ratings. Players keep the ratings they had.
+  4: c => { addSkills(c.league); return { ...c, v: 5 }; },
 };
 const NEWS_KEPT = 60;
 
@@ -241,7 +243,10 @@ function cupResult(cup, teamId) {
 /* ---------- lineups ---------- */
 const avgOf = (five, f) => five.reduce((t, p) => t + f(p), 0) / five.length;
 const fiveSkills = five => [...five].sort((a, b) => a.position - b.position || a.heightInches - b.heightInches).map(toSkills);
-const schemeFit = (five, packages) => { const t = lineupTraits(fiveSkills(five)); return offenseFit(t, OFFENSES[packages.offense]) + defenseFit(t, DEFENSES[packages.defense]); };
+const schemeFit = (five, packages) => {
+  const s = fiveSkills(five), f = packageFits(s), c = chemistry(s);
+  return f.offense(packages.offense) + f.defense(packages.defense) + c.offense + c.defense;
+};
 /** One-tap lineups: [id, name, what it looks for, score of a five]. Higher is better. */
 const LINEUP_PRESETS = [
   ["overall", "Best overall", "Highest overall ratings", five => avgOf(five, p => p.overall)],
@@ -251,6 +256,8 @@ const LINEUP_PRESETS = [
   ["rebounding", "Best rebounding", "Both boards", five => avgOf(five, p => (p.ratings.offReb + p.ratings.defReb) / 2)],
   ["security", "Ball security", "Handling and passing", five => avgOf(five, p => 0.6 * p.ratings.handle + 0.4 * p.ratings.pass)],
   ["freeThrows", "Best free throw shooters", "For protecting a late lead", five => avgOf(five, p => p.ratings.ft)],
+  ["fastest", "Fastest", "Speed, and a little athleticism", five => avgOf(five, p => 0.8 * p.ratings.speed + 0.2 * p.ratings.athleticism)],
+  ["closing", "Closing lineup", "Ability, free throws and a cool head", five => avgOf(five, p => 0.7 * p.overall + 0.2 * p.ratings.ft + 0.1 * p.ratings.iq)],
   ["biggest", "Biggest", "Height", five => avgOf(five, p => p.heightInches)],
   ["small", "Small ball", "Quick and skilled, one big", five => avgOf(five, p => p.overall - 4 * (p.heightInches - 76))],
 ];

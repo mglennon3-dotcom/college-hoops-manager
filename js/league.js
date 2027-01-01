@@ -37,7 +37,7 @@ const CONFERENCE_PLANS = [
 ];
 const LEAGUE_TUNING = {
   /** Spread of team quality inside a conference, points per 100 possessions. */
-  teamSpread: 3.5,
+  teamSpread: 3.2,
   /** Extra one-sided spread, so most leagues have a program or two well clear of the rest. */
   standoutSpread: 5.7,
   /** Some programs are stuck far below their league. */
@@ -45,15 +45,15 @@ const LEAGUE_TUNING = {
   strugglerSpread: 8,
   strugglerLimit: 20,
   /** Quality above the line flattens out and can never gain more than the room above it. */
-  eliteLine: 28,
-  eliteRoom: 12,
+  eliteLine: 26,
+  eliteRoom: 24,
   /** Conferences weaker than this play their tournament on the better seed's floor. */
   campusTournamentBelow: 1,
   /**
-     * Points per 100 possessions for one deviation (10 rating points) across the roster. Players
-     * alone are worth about 33; the rest is the better staff a stronger program tends to have.
-     */
-  pointsPerDeviation: 36,
+   * Team quality, in points per 100 possessions, that one deviation (10 rating points) across the roster stands
+   * for when a league is made. Lower means wider gaps between rosters; it is set by the calibration.
+   */
+  pointsPerDeviation: 32.3,
   skillNoise: 0.62,
   rosterNoise: 0.22,
 };
@@ -91,6 +91,16 @@ const OVERALL_WEIGHT = {
 };
 const SKILLS = Object.keys(SHAPE);
 const HEIGHTS = [74, 76.5, 78.5, 80.5, 82.5];
+/** A player's overall from his skills, weighed against his position's usual shape. */
+function overallOf(ratings, position) {
+  let weighted = 0, weights = 0;
+  for (const k of SKILLS) {
+    const w = OVERALL_WEIGHT[k] ?? 0;
+    weighted += w * ((ratings[k] - 50) / 10 - SHAPE[k][position - 1]);
+    weights += w;
+  }
+  return toRating(weighted / weights);
+}
 const toRating = (d) => clamp(Math.round(50 + 10 * d), 1, 99);
 function makePlayer(rng, id, name, position, talent, year) {
   const ratings = {};
@@ -217,6 +227,8 @@ function generateLeague(seed) {
       const players = makeRoster(rng, id, quality);
       for (const p of players)
         p.ratings.durability = toRating(durabilityRng.normal());
+      for (const p of players)
+        shapePlayer(new Rng(`archetype|${seed}|${p.id}`), p);
       teams.push({
         id,
         school,
@@ -233,7 +245,7 @@ function generateLeague(seed) {
     }
     return conference;
   });
-  return addClutch(addLeadership(addFacilities(addArenas({ seed, teams, conferences }))));
+  return addSkills(addClutch(addLeadership(addFacilities(addArenas({ seed, teams, conferences })))));
 }
 /** Rough pregame strength from ratings alone: the rotation's average, weighted to the starters. */
 function rosterStrength(team) {
