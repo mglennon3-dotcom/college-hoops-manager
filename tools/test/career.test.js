@@ -57,9 +57,8 @@ describe("a career", () => {
   });
 
   test("any game can be shown again from its record, orders included", () => {
-    const at = id => c.league.teams.find(t => t.id === id);
     for (const g of [...games(c), ...c.season.games.filter((_, i) => i % 700 === 0)]) {
-      const r = simulateGame(at(g.home), at(g.away), replayOptions(g));
+      const r = simulateGame(...sim.teamsIn(c, g), replayOptions(g));
       expect([r.home.score, r.away.score]).toEqual([g.homeScore, g.awayScore]);
     }
   });

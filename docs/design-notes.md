@@ -39,9 +39,10 @@ and periods of time.
   about 2.5 points a game, and timeouts alone change nothing measurable: they give a little rest and a chance to sub. Opposing coaches don't
   call timeouts or change packages during a game yet.
 
-**Build order, set by the project owner:** packages, staff and injuries (done), then facilities
-starting with the arena, then momentum and surprise seasons, then the new player ratings and
-archetypes. Academics and finances are on the list too. Recruiting waits for now.
+**Build order, set by the project owner:** the first list is done (packages, staff, injuries, season mode, live
+coaching, facilities, momentum, new ratings and archetypes, player growth). Next: player happiness and talks
+in the inbox (suggested, awaiting their go-ahead), then finances, because recruiting needs a budget, then recruiting,
+then transfers.
 
 ## Recruiting (not built)
 
@@ -76,6 +77,12 @@ recruits bust, and some two- and three-stars develop into very good players.
   development must vary from player to player rather than march to a fixed ceiling.
 - Worth adding to the calibration report once it exists: how each star level turns out after
   four years, so busts and late bloomers are neither missing nor routine.
+
+**Decided by the project owner.** Recruits look at a team's roster to see whether they fit. Someone who wants to play
+right away may see that he'd be stuck behind a returning player. Someone who wants the offense to run through him may
+see that it already runs through somebody else. So each recruit weighs playing time and his role against who is
+staying at his position, and the page should say what worries him. It's the same wish that later makes players
+transfer for a bigger role.
 
 Suggested, awaiting the owner's edits: a recruiting board that sorts and filters by stars,
 position and archetype, with a page per recruit showing the staff's estimated ratings and
@@ -118,6 +125,48 @@ shape of transfers, not the volume:
 [1] [Athletic Director U, Investigating College Basketball's Transfer Movement](https://athleticdirectoru.com/articles/investigating-college-basketballs-transfer-movement/)
 
 Add both to the calibration report when transfers are built.
+
+## Player growth (built)
+
+**Decided by the project owner:** some players develop quickly, some at a normal pace and some late. Most growth
+comes in the offseason. A player can also stand still or get worse. A summer report in the inbox shows overall and
+key rating changes. A player can redshirt once.
+
+Built in `js/growth.js`; results are in [growth.md](growth.md).
+
+- Hidden potential and pace (a quarter quick, half normal, a quarter late). Pages only show a scouting range, which
+  the recruiting coordinator's eye for potential narrows. Stars keep the counts under Recruiting and are only a
+  loose forecast.
+- Each summer seniors leave, everyone else grows, and the staff signs a new class. Twice a season players also move a
+  little. About a third of a year's growth comes in season.
+- Minutes, the development coach, the practice facility and the strength coach help. The coach picks what each player works on.
+- A redshirt sits out every game, still practices, and keeps his year of school. It has to be chosen before he plays, or
+  after a season-ending injury within nine games. Three a season at most. The NCAA reportedly replaced redshirts
+  with five plain years of eligibility in June 2026; the game keeps the classic rule by the owner's choice.
+- **Decided by the project owner:** program reputations change over time. Each program has a 1-99 reputation that follows its
+  results, with extra for the national tournament, and decides how good its classes are. What it drifts back to moves as
+  well, so years of winning become the new normal. Their example is
+  Gonzaga: a Cinderella story that became a perennial contender. In the game an unknown program (48) that stays great reaches the top five
+  reputations after about ten years and then loses them slowly, while a single surprise run fades.
+  It works the other way too: a big name in a major conference that keeps losing slides slowly (70 to about 60 in ten bad
+  years), cushioned a little by its conference, and can win it back. How many rise and fall is in [growth.md](growth.md).
+- Not built: leaving early for the pros. Reputation should also matter to recruits, transfers, donors and conference moves.
+
+## Player happiness (not built)
+
+**Decided by the project owner:** players can come and talk to the coach during the season, through the inbox, about how
+happy they are. What happiness is based on is still open. Suggested, awaiting their edits:
+
+- Playing time against what he expects for his ability, year and stars.
+- His role: how much of the offense runs through him, for players who care about that.
+- Winning, most of all for those chasing a championship.
+- Whether he's developing, and whether promises the coach made him were kept.
+- The coach's decisions: benching, a redshirt he didn't want, playing him hurt.
+- Later: money (NIL), distance from home, and how he gets on with teammates and the captain.
+
+How much each one counts would differ by player, using the wishes under "What players want". Talks would offer a few
+answers, such as promising minutes, being honest or asking for patience, and unhappy players would play a little worse
+and be likelier to transfer once transfers exist.
 
 ## Player archetypes (built)
 
@@ -270,7 +319,7 @@ biggest, small ball, freshest legs, closing lineup.
 
 - "Best potential" ranks on the staff's scouting estimate, never the hidden true value.
 - "Best chemistry" uses the lineup fit described under packages.
-- Built: all of them except "best potential", which waits for player growth and scouting.
+- Built: all of them.
 - Each still has to respect positions, foul trouble and injuries.
 
 ## Playing out of position (not built)
@@ -297,7 +346,7 @@ a ratings penalty when out of place.
 **Built:** strength (shots at the rim and rebounds), speed (fast breaks and beating a man to the rim), athleticism
 (finishing on the break and after offensive rebounds), basketball IQ (running packages at both ends, fewer turnovers)
 and versatility (switching on defense). Each acts only where no older rating does, as a difference between the two
-sides. They aren't part of a player's overall. **Later:** hidden potential, development speed, wingspan and comfort at other positions.
+sides. They aren't part of a player's overall. **Later:** wingspan and comfort at other positions.
 
 Original plan. There were 17 ratings; see the list at the top of `js/util.js`. The project owner asked about
 adding strength, athleticism and versatility. Plan:
@@ -356,14 +405,14 @@ scale as players:
 
 Experience and salary are facts about everyone rather than ratings.
 
-## Facilities (arena, weight room and medical center built)
+## Facilities (built)
 
 **Decided by the project owner:** facilities are part of the game. Suggested, awaiting their edits:
 
 | Facility | Effect | Can work today? |
 |---|---|---|
 | Arena | Home-court edge, ticket income | Built, except income, which needs finances |
-| Practice facility | Player development | Needs player growth |
+| Practice facility | Player development | Built |
 | Weight room | Strength and conditioning | Built for stamina and injury risk; strength waits for the rating |
 | Medical center | Injuries | Built: recovery time and setbacks |
 | All of them | Recruiting appeal | Needs recruiting |

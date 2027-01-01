@@ -42,7 +42,7 @@ const EXPERIMENTS = {
   all30: { label: 'Every active rating 30', raise: () => true, to: 30 },
 };
 function staffLevel(s) {
-  const keys = [...ACTIVE_STAFF_RATINGS];
+  const keys = [...ACTIVE_STAFF_RATINGS].filter((k) => !/^(development|recruiting)|strength\.(strength|athleticism)$/.test(k));  // those work in games
   return keys.reduce((sum, k) => {
     const [job, key] = k.split('.');
     return sum + s[job].ratings[key];
@@ -220,7 +220,7 @@ else (async () => {
     '1. [The First Decade of Web-Based Sports Injury Surveillance: boys’ and men’s basketball, Journal of Athletic Training 53(11), 2018](https://cdr.lib.unc.edu/downloads/x920g754x), 2004-05 to 2013-14.',
     '2. [Epidemiology of Injuries in NCAA Men’s Basketball: 2014-2015 Through 2018-2019, Journal of Athletic Training](https://pubmed.ncbi.nlm.nih.gov/34280288/), 2014-15 to 2018-19.',
     '3. [Descriptive Epidemiology of Collegiate Men’s Basketball Injuries, 1988-1989 Through 2003-2004](https://pmc.ncbi.nlm.nih.gov/articles/PMC1941286), 1988-89 to 2003-04, through a secondary summary.', '',
-    'Recruiting and player development ratings, and the strength coach’s strength and athleticism, do nothing yet: they need recruiting, player growth and new player ratings.', '',
+    'The development coach, the strength coach’s strength and athleticism, and the recruiting coordinator’s eye for potential work between seasons; see growth.md. Talent evaluation, persuasion and position training do nothing yet.', '',
   ].join('\n');
   writeFileSync('docs/features.md', text);
   console.log(text);

@@ -36,11 +36,11 @@ test("building work is approved, cancelled and finished over the summer", () => 
   cancelProject(c); expect(careerTeam(c).arena.project).toBeNull(); startProject(c, "student");
   const before = copy(careerTeam(c).arena); finish(c);
   for (const g of c.season.games) expect(g.neutral ? g.crowd === undefined : g.crowd > 0).toBe(true);
-  const g = c.season.games.find(x => x.home === c.teamId), at = id => c.league.teams.find(t => t.id === id);
+  const g = c.season.games.find(x => x.home === c.teamId);
+  expect(simulateGame(...sim.teamsIn(c, g), replayOptions(g)).home.score).toBe(g.homeScore);
   nextSeason(c);
   const a = careerTeam(c).arena;
   expect(a.atmosphere).toBeGreaterThan(before.atmosphere); expect(a.project).toBeNull(); expect(a.condition).toBe(before.condition - 2);
-  expect(simulateGame(at(g.home), at(g.away), replayOptions(g)).home.score).toBe(g.homeScore);
   expect(arenaState(c).fill).toBeGreaterThan(0);
   // A two-summer job closes seats in between.
   a.project = { kind: "large", summers: 2, started: false }; expect(openSeats(a)).toBe(a.seats);

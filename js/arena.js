@@ -6,7 +6,7 @@
      base        people who'd come to an ordinary game at interest 50
      support     where fan interest settles when results are what fans expect
      project     {kind, summers} while building work is under way
-   team.facilities = {weight, medical}: see FACILITY_TUNING for what each does.
+   team.facilities = {weight, medical, practice}: see FACILITY_TUNING for what each does.
    Fan interest itself changes all season, so it lives in the season: state.interest[teamId]. */
 const ARENA_TUNING = {
   /** Log of the crowd at a middling school, then what a stronger conference and a stronger team add. */
@@ -37,13 +37,13 @@ const FACILITY_TUNING = {
   recovery: 0.05, setback: 0.2,
   wear: 3, upgrade: 25, renewal: 0.07,
 };
-const FACILITY_NAMES = { weight: 'Weight room', medical: 'Medical center' };
+const FACILITY_NAMES = { weight: 'Weight room', medical: 'Medical center', practice: 'Practice facility' };
 /** Gives every team its rooms, from their own random stream. */
 function addFacilities(league) {
   const T = FACILITY_TUNING;
   for (const team of league.teams) {
     const rng = new Rng(`facilities|${league.seed}|${team.id}`), level = facilityLevel(team);
-    team.facilities = { weight: clamp(Math.round(rng.normal(level, T.spread)), 1, 99), medical: clamp(Math.round(rng.normal(level, T.spread)), 1, 99) };
+    team.facilities = { weight: clamp(Math.round(rng.normal(level, T.spread)), 1, 99), medical: clamp(Math.round(rng.normal(level, T.spread)), 1, 99), practice: clamp(Math.round(rng.normal(level, T.spread)), 1, 99) };
   }
   return league;
 }
@@ -112,6 +112,7 @@ function arenaForecast(a, interest) {
 const ARENA_PROJECTS = {
   weight: { name: 'Upgrade the weight room', room: 'weight', summers: 1, what: 'Players tire more slowly and get hurt a little less.', needs: (x) => needRoom(x.facilities.weight) },
   medical: { name: 'Upgrade the medical center', room: 'medical', summers: 1, what: 'Hurt players come back sooner, with fewer setbacks.', needs: (x) => needRoom(x.facilities.medical) },
+  practice: { name: 'Upgrade the practice facility', room: 'practice', summers: 1, what: 'Players improve faster every summer.', needs: (x) => needRoom(x.facilities.practice) },
   student: { name: 'Bigger student section', summers: 1, what: 'Students stand right by the floor. Louder, for a few fewer seats.', needs: (x) => (x.arena.atmosphere < 85 ? '' : 'It’s already as loud as a building gets.') },
   renovate: { name: 'Renovate', summers: 1, what: 'New seats, lights and concourses. People come more often to a better building.', needs: (x) => (x.arena.condition < 75 ? '' : 'The building is in good shape already.') },
   small: { name: 'Add 10% more seats', summers: 1, what: 'Room for bigger crowds. The payoff is ticket money, once finances are in the game.', needs: (x) => needFill(x, 0.85) },

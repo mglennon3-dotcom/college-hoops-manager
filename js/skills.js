@@ -93,15 +93,16 @@ function shapePlayer(rng, p) {
 }
 /** Gives every player his archetype and newer ratings, from their own random stream. Older ratings don't change. */
 function addSkills(league) {
-  for (const team of league.teams) for (const p of team.players) {
-    const rng = new Rng(`skills|${league.seed}|${p.id}`);
-    p.archetype ??= readArchetype(p);
-    const body = ARCHETYPES[p.archetype].body;
-    for (const k of BODY_KEYS)
-      p.ratings[k] = clamp(Math.round(50 + 10 * (BODY_SHAPE[k][p.position - 1] + (body[k] ?? 0) + SKILL_MAKING.bodyTalent * (p.overall - 50) / 10
-        + (k === 'iq' ? 0.15 * (p.year - 2.5) : 0) + rng.normal(0, SKILL_MAKING.bodySpread))), 1, 99);
-  }
+  for (const team of league.teams) for (const p of team.players) addSkillsTo(league.seed, p);
   return league;
+}
+function addSkillsTo(seed, p) {
+  const rng = new Rng(`skills|${seed}|${p.id}`);
+  p.archetype ??= readArchetype(p);
+  const body = ARCHETYPES[p.archetype].body;
+  for (const k of BODY_KEYS)
+    p.ratings[k] = clamp(Math.round(50 + 10 * (BODY_SHAPE[k][p.position - 1] + (body[k] ?? 0) + SKILL_MAKING.bodyTalent * (p.overall - 50) / 10
+      + 0.1 * (GROWTH.yearly[k] ?? 0) * (p.year - 2.5) + rng.normal(0, SKILL_MAKING.bodySpread))), 1, 99);
 }
 
 /* ---------- five players together ---------- */

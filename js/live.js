@@ -100,7 +100,7 @@ const LIVE_ACTIONS = {
   livefive: id => {
     const s = mySquad(), ready = s.roster.filter(canGo), energy = new Map(ready.map(l => [l.p.id, l.energy]));
     const score = id === "fresh" ? five => avgOf(five, p => energy.get(p.id)) : LINEUP_PRESETS.find(p => p[0] === id)[3];
-    const five = pickFive(ready.map(l => l.p), score, s.run); if (five) sendFive(five.map(p => p.id)); else toast("Not enough players for that lineup");
+    const five = pickFive(ready.map(l => l.p), score, { ...lineupContext(C), ...s.run }); if (five) sendFive(five.map(p => p.id)); else toast("Not enough players for that lineup");
   },
   livestyle: v => { const [k, n] = v.split(":"); makeCall({ style: { [k]: +n } }); },
   liveorder: v => { const [k, n] = v.split(":"); makeCall({ orders: { [k]: +n } }); },
@@ -134,7 +134,7 @@ const LIVE_VIEWS = {
   bench() {
     const g = LIVE.game, s = mySquad(), them = g.other(s), five = wantedFive(s), waiting = five.some(id => !s.floor.some(l => l.p.id === id));
     const state = l => { const on = l.onFloor, want = five.includes(l.p.id);
-      return l.out ? '<span class="chip out">Hurt</span>' : l.line.pf >= g.rules.foulLimit ? '<span class="chip out">Fouled out</span>' : l.backAt > g.elapsed ? '<span class="chip out">Shaken up</span>' : on && !want ? '<span class="chip">Coming off</span>' : !on && want ? '<span class="chip">Going in</span>' : ""; };
+      return C.redshirts.includes(l.p.id) ? '<span class="chip">Redshirt</span>' : l.out ? '<span class="chip out">Hurt</span>' : l.line.pf >= g.rules.foulLimit ? '<span class="chip out">Fouled out</span>' : l.backAt > g.elapsed ? '<span class="chip out">Shaken up</span>' : on && !want ? '<span class="chip">Coming off</span>' : !on && want ? '<span class="chip">Going in</span>' : ""; };
     const man = l => { const can = five.includes(l.p.id) || canGo(l), sel = LIVE.sel === l.p.id;
       const r = [`<button class="man" data-a="liveman" data-v="${l.p.id}" aria-pressed="${sel}" ${can && !g.done ? "" : "disabled"}>${shortName(l.p.name)}</button> ${state(l)}<br><small class="muted">${ARCHETYPES[l.p.archetype].name}</small>`, POSITION_NAMES[l.p.position], rate(l.p.overall), bar(l.energy), l.line.pts, `<span class="${l.line.pf >= 4 ? "bad" : ""}">${l.line.pf}</span>`, Math.round(l.line.seconds / 60)];
       if (sel) r.cls = "me"; return r; };

@@ -8,7 +8,8 @@
    - player:  id, name, position (1 PG ... 5 C), heightInches, year (1-4), overall, ratings (1-99, 50 average):
               rim mid three ft handle pass steal block perimeterD interiorD offReb defReb drawFoul discipline
               stamina durability leadership strength athleticism speed iq versatility usage threeTendency; an
-              archetype (see js/skills.js); and hidden {clutch}, never shown on a page
+              archetype (see js/skills.js); hidden {clutch, potential, pace},
+              never shown on a page; and stars and past overalls (see js/growth.js)
    - team:    id, school, nickname, abbr, color, conferenceId, style (pace threes crashBoards pressure, in
               deviations), packages {offense, defense}, staff (one person per job), players
    - league:  seed, teams, conferences [{id, name, teamIds, campusTournament}]
@@ -142,4 +143,4 @@ const dev = (r) => (r - 50) / 10;
 const POSITION_NAMES = ['', 'PG', 'SG', 'SF', 'PF', 'C'];
 
 /** Bump whenever a change would make an old seed play out differently. Shared links carry it. */
-const ENGINE_VERSION = 5;
+const ENGINE_VERSION = 6;

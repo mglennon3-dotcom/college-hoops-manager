@@ -19,23 +19,24 @@ const FORM_TUNING = {
 };
 /** Gives players their leadership rating, from its own random stream. */
 function addLeadership(league) {
-  for (const team of league.teams) for (const p of team.players) {
-    const rng = new Rng(`leadership|${league.seed}|${p.id}`);
-    p.ratings.leadership = clamp(Math.round(50 + FORM_TUNING.perYear * (p.year - 2.5) + rng.normal(0, FORM_TUNING.leadershipSpread)), 1, 99);
-  }
+  for (const team of league.teams) for (const p of team.players) addLeadershipTo(league.seed, p);
   return league;
+}
+function addLeadershipTo(seed, p) {
+  const rng = new Rng(`leadership|${seed}|${p.id}`);
+  p.ratings.leadership = clamp(Math.round(50 + FORM_TUNING.perYear * (p.year - 2.5) + rng.normal(0, FORM_TUNING.leadershipSpread)), 1, 99);
 }
 /**
  * Gives players their hidden clutch rating: p.hidden.clutch, 1-99 and 50 average. It has nothing to do with the
  * other ratings, and no page may show it. The player finds out from late-game stats and results.
  */
 function addClutch(league) {
-  const T = FORM_TUNING;
-  for (const team of league.teams) for (const p of team.players) {
-    const rng = new Rng(`clutch|${league.seed}|${p.id}`), rare = rng.chance(T.rare) ? (rng.chance(0.6) ? 1 : -1) * T.rareSize : 0;
-    p.hidden = { ...p.hidden, clutch: clamp(Math.round(50 - T.rare * 0.2 * T.rareSize + rare + rng.normal(0, T.clutchSpread)), 1, 99) };
-  }
+  for (const team of league.teams) for (const p of team.players) addClutchTo(league.seed, p);
   return league;
+}
+function addClutchTo(seed, p) {
+  const T = FORM_TUNING, rng = new Rng(`clutch|${seed}|${p.id}`), rare = rng.chance(T.rare) ? (rng.chance(0.6) ? 1 : -1) * T.rareSize : 0;
+  p.hidden = { ...p.hidden, clutch: clamp(Math.round(50 - T.rare * 0.2 * T.rareSize + rare + rng.normal(0, T.clutchSpread)), 1, 99) };
 }
 const seasonSwings = (league, seed) => Object.fromEntries(league.teams.map((t) => [t.id, new Rng(`swing|${seed}|${t.id}`).normal(0, FORM_TUNING.swing)]));
 /** The staff's captain: the best leader among the nine best players. */

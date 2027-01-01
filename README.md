@@ -16,8 +16,11 @@ A few players have a hidden gift for the end of close games; watch the late-game
 Players have archetypes such as Floor General, Slasher or Rim Protector. Each suits some offenses and defenses, and some
 players bring out the best in each other.
 
-**Not in yet:** recruiting, transfers, NIL, player growth, a practice facility and finances.
-Rosters stay the same from season to season for now. Decisions already made about all of these are in
+Players grow at their own pace, mostly over the summer, and sometimes don't. Seniors graduate, and a new class arrives each year.
+Scouts only estimate potential, so some five-stars bust and some two-stars become stars.
+
+**Not in yet:** recruiting, transfers, NIL, player happiness and finances.
+Your staff signs each new class until recruiting exists. Decisions already made about all of these are in
 [docs/design-notes.md](docs/design-notes.md).
 
 ## Play it
@@ -50,6 +53,7 @@ GitHub Pages serves the main branch as it is, so pushing to main publishes.
 | `js/arena.js` | Arenas, crowds, weight rooms, medical centers and building work |
 | `js/form.js` | Season surprises, momentum and captains |
 | `js/skills.js` | Archetypes, physical and mental ratings, teammate chemistry |
+| `js/growth.js` | Growth, potential, stars, redshirts and new classes |
 | `js/season.js` | Ratings, schedule, tournaments, and a season that plays a day at a time |
 | `js/link.js` | Links that replay an exhibition game |
 | `js/career.js` | Careers: choosing a program, orders, simming, lineups, stats, save versions |
@@ -75,6 +79,7 @@ node tools/season.js --seed 3      # one season in the terminal
 node tools/calibrate.js            # 100 seasons against real numbers; writes docs/calibration.md
 node tools/packages.js             # every offense against every defense; writes docs/packages.md
 node tools/compare.js              # what packages, staff and injuries change; writes docs/features.md
+node tools/years.js                # leagues over many years: growth and star outcomes; writes docs/growth.md
 ```
 
 How close the game is to real Division I basketball, including where it misses, is in

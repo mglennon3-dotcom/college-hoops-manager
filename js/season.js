@@ -355,6 +355,8 @@ const replayOptions = (g) => ({
  *   state.interest  team id -> fan interest, 1-99
  *   state.crowds    team id -> {games, total, seats, full} at home
  *   state.swing, state.momentum  see js/form.js
+ *   state.strength  every roster's strength on opening day
+ *   state.growth    growth during the season (see js/growth.js)
  *   state.selection ratings when the national field was picked, or null
  */
 class Season {
@@ -367,7 +369,9 @@ class Season {
     this.useStaff = !opts.without?.includes('staff');
     /** Facilities are averaged out with the 'facilities' option. */
     this.rooms = (t) => (opts.without?.includes('facilities') ? {} : t.facilities);
-    this.strength = new Map(league.teams.map((t) => [t.id, rosterStrength(t)]));
+    // As it was on opening day, so it stays put when players grow during the season.
+    state.strength ??= Object.fromEntries(league.teams.map((t) => [t.id, rosterStrength(t)]));
+    this.strength = new Map(Object.entries(state.strength));
     this.health = opts.without?.includes('injuries') ? null : new HealthReport(new Map(Object.entries(state.cases)));
   }
   static start(league, seed, interest) {
@@ -404,6 +408,7 @@ class Season {
   prepare(f, today) {
     const s = this.state, home = this.teams.get(f.home), away = this.teams.get(f.away);
     const now = this.availability(f.day, today, home, away);
+    for (const t of [home, away]) for (const id of this.opts.redshirts?.(t) ?? []) now.out.add(id);
     const plan = this.opts.plan?.(f) ?? {}, seed = `${s.seed}|g${f.id}`;
     return {
       id: f.id, seed, kind: f.kind, home: f.home, away: f.away, day: f.day, neutral: f.neutral,
