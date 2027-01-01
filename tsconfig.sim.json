@@ -1,0 +1,10 @@
+{
+  "//": "The sim is a pure library: no DOM and no Node types are visible to it.",
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler",
+    "lib": ["ES2022"], "types": [], "strict": true, "noEmit": true,
+    "allowImportingTsExtensions": true, "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true, "noUnusedLocals": true, "noUnusedParameters": true
+  },
+  "include": ["src/sim"]
+}

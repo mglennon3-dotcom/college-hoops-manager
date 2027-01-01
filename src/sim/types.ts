@@ -1,0 +1,133 @@
+/** All of these are plain JSON-safe data, so a later save system can store them directly. */
+
+/** 1 = point guard, 2 = shooting guard, 3 = small forward, 4 = power forward, 5 = center. */
+export type Position = 1 | 2 | 3 | 4 | 5;
+export const POSITION_NAMES = ['', 'PG', 'SG', 'SF', 'PF', 'C'] as const;
+
+/** Ratings run 1-99. 50 is an average Division I rotation player; 10 points is one deviation. */
+export interface Ratings {
+  rim: number;
+  mid: number;
+  three: number;
+  ft: number;
+  handle: number;
+  pass: number;
+  steal: number;
+  block: number;
+  perimeterD: number;
+  interiorD: number;
+  offReb: number;
+  defReb: number;
+  drawFoul: number;
+  discipline: number;
+  stamina: number;
+  /** How much of the offense runs through the player. */
+  usage: number;
+  /** How readily the player shoots threes. */
+  threeTendency: number;
+}
+
+export interface Player {
+  id: string;
+  name: string;
+  position: Position;
+  heightInches: number;
+  /** 1 = freshman ... 4 = senior. */
+  year: number;
+  /** Quality relative to the position, used to set rotations. Same scale as the ratings. */
+  overall: number;
+  ratings: Ratings;
+}
+
+/** Coaching tendencies in standard deviations from average. */
+export interface Style {
+  pace: number;
+  threes: number;
+  crashBoards: number;
+  pressure: number;
+}
+
+export interface Team {
+  id: string;
+  school: string;
+  nickname: string;
+  abbr: string;
+  color: string;
+  conferenceId: string;
+  style: Style;
+  players: Player[];
+}
+
+export interface Conference {
+  id: string;
+  name: string;
+  teamIds: string[];
+  /** Tournament games are hosted by the better seed instead of played on a neutral floor. */
+  campusTournament: boolean;
+}
+
+export interface League {
+  seed: string;
+  teams: Team[];
+  conferences: Conference[];
+}
+
+export interface StatLine {
+  pts: number;
+  fgm: number;
+  fga: number;
+  tpm: number;
+  tpa: number;
+  ftm: number;
+  fta: number;
+  orb: number;
+  drb: number;
+  ast: number;
+  stl: number;
+  blk: number;
+  tov: number;
+  pf: number;
+}
+
+export interface PlayerLine extends StatLine {
+  playerId: string;
+  name: string;
+  position: Position;
+  started: boolean;
+  seconds: number;
+  plusMinus: number;
+}
+
+export interface TeamBox {
+  teamId: string;
+  score: number;
+  byPeriod: number[];
+  possessions: number;
+  totals: StatLine;
+  players: PlayerLine[];
+}
+
+export type Side = 'home' | 'away';
+
+export interface GameEvent {
+  period: number;
+  /** Seconds left in the period. */
+  clock: number;
+  side: Side;
+  kind:
+    | 'made2' | 'made3' | 'miss2' | 'miss3' | 'madeFt' | 'missFt'
+    | 'offReb' | 'defReb' | 'turnover' | 'foul' | 'offFoul';
+  playerId: string;
+  /** Assister on a make, blocker on a miss, stealer on a turnover. */
+  otherId?: string;
+  score: [home: number, away: number];
+}
+
+export interface GameResult {
+  seed: string;
+  neutral: boolean;
+  overtimes: number;
+  home: TeamBox;
+  away: TeamBox;
+  events?: GameEvent[];
+}

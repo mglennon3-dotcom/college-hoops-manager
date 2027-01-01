@@ -1,0 +1,151 @@
+<script lang="ts">
+  import {
+    ENGINE_VERSION, generateLeague, simulateGame, type GameResult, type Side, type Team,
+  } from '../sim/index.ts';
+  import Box from './Box.svelte';
+  import Plays from './Plays.svelte';
+  import TeamPicker from './TeamPicker.svelte';
+  import TeamStats from './TeamStats.svelte';
+  import { cleanSeed, fromQuery, toQuery, type Matchup } from './link.ts';
+
+  // One fixed league for now, so links only need team names and a game seed.
+  const league = generateLeague('1');
+  const teams = new Map(league.teams.map((t) => [t.id, t]));
+  const ids = new Set(teams.keys());
+
+  const hadQuery = new URLSearchParams(location.search).has('home');
+  const linked = fromQuery(location.search, ids);
+  const randomId = (): string => league.teams[Math.floor(Math.random() * league.teams.length)]!.id;
+
+  let home = $state(linked?.home ?? league.conferences[0]!.teamIds[0]!);
+  let away = $state(linked?.away ?? league.conferences[0]!.teamIds[1]!);
+  let seed = $state(linked?.seed ?? '');
+  let neutral = $state(linked?.neutral ?? false);
+  let notice = $state(
+    hadQuery && !linked ? 'That link doesn’t name a game we can play. Pick two teams below.'
+      : linked && linked.version !== ENGINE_VERSION
+        ? 'This link was made with a different version of the game, so the result may not match what was shared.'
+        : '',
+  );
+  let played = $state.raw<{ matchup: Matchup; result: GameResult } | null>(linked ? run(linked) : null);
+  let copied = $state('');
+
+  const same = $derived(home === away);
+  const r = $derived(played?.result);
+  const homeTeam = $derived(played && teams.get(played.matchup.home)!);
+  const awayTeam = $derived(played && teams.get(played.matchup.away)!);
+
+  function run(matchup: Matchup): { matchup: Matchup; result: GameResult } {
+    const result = simulateGame(teams.get(matchup.home)!, teams.get(matchup.away)!, {
+      seed: matchup.seed, neutral: matchup.neutral, log: true,
+    });
+    return { matchup, result };
+  }
+
+  function play(newSeed: string): void {
+    if (same) return;
+    seed = cleanSeed(newSeed) || String(Math.floor(Math.random() * 1e9));
+    const matchup = { home, away, seed, neutral, version: ENGINE_VERSION };
+    played = run(matchup);
+    notice = '';
+    copied = '';
+    history.pushState(null, '', toQuery(matchup));
+  }
+
+  function onpopstate(): void {
+    const m = fromQuery(location.search, ids);
+    notice = '';
+    copied = '';
+    if (!m) { played = null; return; }
+    ({ home, away, seed, neutral } = m);
+    played = run(m);
+  }
+
+  function shuffle(): void {
+    home = randomId();
+    do away = randomId(); while (away === home);
+  }
+
+  function swap(): void {
+    [home, away] = [away, home];
+  }
+
+  async function copyLink(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      copied = 'Link copied';
+    } catch {
+      copied = 'Couldn’t copy. Use the address bar instead.';
+    }
+  }
+
+  const periodName = (i: number): string => (i < 2 ? ['1st', '2nd'][i]! : i === 2 ? 'OT' : `OT${i - 1}`);
+  const sides = $derived<[Side, Team][]>(homeTeam && awayTeam ? [['away', awayTeam], ['home', homeTeam]] : []);
+</script>
+
+<svelte:window {onpopstate} />
+
+<header>
+  <h1>College Hoops Manager</h1>
+  <p>Pick two teams and play a game. Every school and player here is invented.</p>
+</header>
+
+<main>
+  <form onsubmit={(e) => { e.preventDefault(); play(''); }}>
+    <TeamPicker {league} label={neutral ? 'Team A' : 'Away'} bind:value={away} />
+    <TeamPicker {league} label={neutral ? 'Team B' : 'Home'} bind:value={home} />
+    <div class="options">
+      <label class="check"><input type="checkbox" bind:checked={neutral} /> Neutral floor</label>
+      <button type="button" class="quiet" onclick={swap}>Swap</button>
+      <button type="button" class="quiet" onclick={shuffle}>Random teams</button>
+    </div>
+    <div class="go">
+      <button type="submit" class="primary" disabled={same}>Play game</button>
+    </div>
+    <details class="seed">
+      <summary>Replay a seed</summary>
+      <div>
+        <label>Seed <input type="text" bind:value={seed} maxlength="40" autocomplete="off" /></label>
+        <button type="button" disabled={same || !seed.trim()} onclick={() => play(seed)}>Play this seed</button>
+      </div>
+      <p>The same teams, floor and seed always give the same game.</p>
+    </details>
+    {#if same}<p class="error" role="alert">Pick two different teams.</p>{/if}
+  </form>
+
+  {#if notice}<p class="notice" role="status">{notice}</p>{/if}
+
+  {#if r && homeTeam && awayTeam}
+    <section class="score" aria-label="Final score">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Final{r.overtimes ? ` (${r.overtimes > 1 ? r.overtimes : ''}OT)` : ''}</th>
+            {#each r.home.byPeriod as _, i}<th scope="col">{periodName(i)}</th>{/each}
+            <th scope="col">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each sides as [side, team] (side)}
+            <tr class={{ won: r[side].score > r[side === 'home' ? 'away' : 'home'].score }}>
+              <th scope="row">
+                <i style:background={team.color}></i>
+                <span class="full">{team.school} {team.nickname}</span><span class="short">{team.school}</span>
+              </th>
+              {#each r[side].byPeriod as p}<td>{p}</td>{/each}
+              <td class="total">{r[side].score}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+      <p class="share">
+        <button type="button" onclick={copyLink}>Copy link to this game</button>
+        <span role="status">{copied}</span>
+      </p>
+    </section>
+
+    {#each sides as [side, team] (side)}<Box box={r[side]} {team} />{/each}
+    <TeamStats result={r} home={homeTeam} away={awayTeam} />
+    <Plays result={r} home={homeTeam} away={awayTeam} {periodName} />
+  {/if}
+</main>

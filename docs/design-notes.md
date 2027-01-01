@@ -1,0 +1,164 @@
+# Design notes
+
+Decisions and constraints for milestones that are not built yet.
+
+## Recruiting (not built)
+
+**Decided by the project owner.** Every recruiting class has:
+
+| Stars | Recruits per year |
+|---|---:|
+| 5 | 25 |
+| 4 | 75 |
+| 3 | 400 |
+| 2 | 400 |
+| 1 | everyone else |
+
+That is 900 recruits with two or more stars. For scale: 360 teams with 13 players over four
+classes need roughly 1,170 new players a year, so "everyone else" is about 270 before
+transfers, redshirts and early departures change the count. Keep these counts in config.
+
+**Decided by the project owner.** A player's actual potential stays hidden. The player only ever
+sees an estimate, and the better their scouting ability, the closer it is to the truth.
+
+Notes for building it:
+
+- Never send the true value to the interface, including tooltips, sort orders and shared links.
+- Derive each estimate from a fixed seed (player, school, year), so reopening a page cannot be
+  used to average the error away.
+- Rival schools should judge recruits through their own scouting, not the true value.
+
+**Decided by the project owner.** Stars are a forecast, not a guarantee. Some highly rated
+recruits bust, and some two- and three-stars develop into very good players.
+
+- So stars must come from a public estimate that is only loosely tied to true potential, and
+  development must vary from player to player rather than march to a fixed ceiling.
+- Worth adding to the calibration report once it exists: how each star level turns out after
+  four years, so busts and late bloomers are neither missing nor routine.
+
+## Player archetypes (not built)
+
+**Decided by the project owner:** players have archetypes. The list below started as
+a suggestion; Point Forward at PF is their change (it stays at SF too).
+
+| Position | Archetypes |
+|---|---|
+| PG | Floor General, Scoring Guard, Defensive Pest |
+| SG | Sharpshooter, Slasher, Two-Way Guard |
+| SF | 3-and-D Wing, Shot Creator, Point Forward |
+| PF | Stretch Four, Bruiser, Point Forward |
+| C | Rim Protector, Post Scorer, Stretch Big, Glass Cleaner |
+
+An archetype should shift the ratings and tendencies the engine already uses, around the
+position shapes in `src/sim/league.ts`, and be neutral in overall quality. The engine itself
+needs no change. Re-run the calibration afterwards, since the league's shot mix will move.
+
+## Offensive and defensive packages (not built)
+
+Today a team only has four coaching tendencies (`Style`: pace, threes, crashing the boards,
+pressure). **Decided by the project owner:** teams run offensive and defensive packages, each
+archetype plays better in some packages than others, and an archetype also fits better or worse
+with the players around it. The package names and pairings below are suggestions awaiting
+their edits (the Backdoor Offense, the
+1-3-1 Zone and the two presses are their additions). Nothing in the game, packages included,
+uses a real school's name.
+
+| Offense | Idea | Suits |
+|---|---|---|
+| Motion | Passing and cutting, shots spread around | Floor General, 3-and-D Wing, Point Forward |
+| Pick-and-Roll | Guard and big make the play | Floor General, Scoring Guard, Rim Protector |
+| Five-Out | Everyone spaces the floor | Sharpshooter, Stretch Four, Stretch Big |
+| Post-Up | Play through the block | Post Scorer, Bruiser |
+| Dribble Drive | Attack gaps, kick out | Slasher, Scoring Guard, Sharpshooter |
+| Backdoor Offense | Slow and patient: backdoor cuts through a passing big, few turnovers, good late-clock looks | Floor General, Point Forward, Sharpshooter, Stretch Big |
+| Run-and-Gun | Early shots, high pace | Slasher, Shot Creator, Defensive Pest |
+
+| Defense | Idea | Suits |
+|---|---|---|
+| Man-to-Man | Balanced | Two-Way Guard, 3-and-D Wing |
+| Pack Line | Protect the paint, allow threes | Rim Protector, Bruiser, Glass Cleaner |
+| 2-3 Zone | Hide weak defenders, weaker on the glass | Rim Protector, Sharpshooter |
+| 1-3-1 Zone | Trap for turnovers, give up corner threes and offensive rebounds | Defensive Pest, 3-and-D Wing, Point Forward |
+| Switch Everything | Needs versatile size | Two-Way Guard, 3-and-D Wing, Point Forward |
+| 1-2-2 Press | The safer press: slows teams down and burns shot clock | Defensive Pest, 3-and-D Wing |
+| 2-2-1 Press | Traps for more turnovers, easier baskets when it is broken, costs energy | Defensive Pest, Two-Way Guard, Rim Protector |
+
+**Decided by the project owner:** some offenses are better against some defenses. Suggested
+matchups, awaiting their edits:
+
+| Offense | Good against | Struggles against |
+|---|---|---|
+| Motion | Man-to-Man, 2-3 Zone | Switch Everything |
+| Pick-and-Roll | Man-to-Man, 1-3-1 Zone | Switch Everything |
+| Five-Out | Pack Line, 2-3 Zone | Switch Everything |
+| Post-Up | Switch Everything, 1-3-1 Zone | Pack Line, 2-3 Zone |
+| Dribble Drive | Man-to-Man, Switch Everything | Pack Line, 2-3 Zone |
+| Backdoor Offense | Man-to-Man, 1-2-2 Press | Pack Line, 2-3 Zone |
+| Run-and-Gun | 2-2-1 Press, 1-3-1 Zone | 1-2-2 Press |
+
+Matchup edges should be small enough that the better team still usually wins, and every offense
+and defense needs at least one good and one bad matchup. Show the player the edge before the
+game, or choosing a package is guesswork.
+
+Lineup fit, judged on the five players on the floor at the time:
+
+- A Slasher or Post Scorer gains from shooters around them; two Post Scorers crowd each other.
+- A Sharpshooter gains from a passer such as a Floor General or Point Forward.
+- A lineup with no ball handler, no rebounder or no rim protection pays for it.
+
+Notes for building it:
+
+- Packages should change shot mix, pace, turnovers, fouls and rebounding, and trade strengths
+  rather than add free quality, so no package is best for every roster.
+- Keep fit effects smaller than the gap between a good and a poor player, and show the player
+  why a lineup fits or does not.
+- The engine already reads skills from the lineup on the floor, so some fit exists today only
+  through team averages (passing, help defense, rebounding). There is no spacing effect yet.
+
+## Team settings (not built)
+
+**Decided by the project owner:** teams have adjustable settings. They named the first
+three and approved the rest of this list.
+
+| Setting | Trade-off | In the engine today |
+|---|---|---|
+| Pace | More possessions help the better team; fewer help the underdog | `Style.pace` |
+| Defensive aggression | More turnovers forced, more fouls | `Style.pressure` |
+| Crash the boards | More second chances; should cost transition defense | `Style.crashBoards`, but with no cost yet |
+| Three-point volume | More variance | `Style.threes` |
+| Star usage | Lean on the best scorers, who tire and get keyed on | Only through player usage ratings |
+| Rotation depth | Fresher legs against fewer minutes for the best players | Fixed in the substitution logic |
+| Foul trouble | Sit players early or trust them | Fixed in the substitution logic |
+| Double-team their star | Slows one player, opens shots for the rest | No |
+| Late game | For example, foul when up three | Fixed chance in the engine |
+
+Every setting needs a cost, so that no slider has one right answer. Settings should sit on top
+of packages: a package sets the style, a setting nudges it.
+
+## Statistics (partly built)
+
+**Decided by the project owner:** the game has both regular and advanced stats.
+
+- Regular: points, rebounds, assists, steals, blocks, turnovers, fouls, minutes and shooting
+  splits, per game and for the season. Single-game box scores exist; season totals do not.
+- Advanced: true shooting, effective field goal %, usage rate, offensive and defensive rating,
+  and rebound, assist, steal, block and turnover rates. Today the page only compares teams on
+  possessions, points per possession, effective field goal %, turnover rate, offensive rebound
+  rate and free throws per shot.
+- Everything above can be worked out from the existing box scores, except that individual
+  defensive rating is an estimate by nature, and exact player rates need team and opponent
+  totals while that player was on the floor, which the engine does not record yet.
+
+## Open questions
+
+- Whether "roster chaos" (transfer portal, NIL budgets, keeping a team together each spring)
+  is the heart of the game. Suggested, not confirmed.
+- Whether the game is for friends or a wider release.
+
+## What later features can rely on
+
+- League, team and player objects are plain JSON, so saves can store them as they are.
+- `src/sim` is pure: same inputs and seed, same result. A save only needs the seeds.
+- `ENGINE_VERSION` must be bumped when a change alters how an old seed plays out.
+- Rosters are plain arrays of players with a class year, so the portal and recruiting can
+  change them without touching the engine.
