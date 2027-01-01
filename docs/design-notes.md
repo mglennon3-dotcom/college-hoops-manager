@@ -160,8 +160,17 @@ manager set the best lineup for scoring, defense or another goal.
   results for each five on the floor.
 - Flag lineups with few minutes together as too small a sample, and count the opponents they
   faced. Early in a season, lean on ratings and fit rather than results.
-- Let the manager save lineups by purpose (best scoring, best defense, closing, press break)
-  and say when each is used.
+- Let the manager save lineups and say when each is used.
+
+One-tap lineups. **Decided by the project owner:** best overall, best potential, best
+three-point shooters, best defensive ratings, best chemistry. Suggested, awaiting their edits:
+best rebounding, ball security, best free throw shooters (to protect a late lead), fastest,
+biggest, small ball, freshest legs, closing lineup.
+
+- "Best potential" ranks on the staff's scouting estimate, never the hidden true value.
+- "Best chemistry" uses the lineup fit described under packages.
+- "Fastest" needs a speed rating, which players do not have yet.
+- Each still has to respect positions, foul trouble and injuries.
 
 ## Open questions
 
