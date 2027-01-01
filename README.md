@@ -8,6 +8,8 @@ the next milestone, through conference tournaments and three postseason tourname
 
 Coach a game live from the bench (subs, timeouts, packages, style, fouling on purpose) or sim it.
 
+Fans come or stay away depending on results, and your arena sets how much playing at home helps.
+
 **Not in yet:** recruiting, transfers, NIL, player growth, facilities and finances.
 Rosters stay the same from season to season for now. Decisions already made about all of these are in
 [docs/design-notes.md](docs/design-notes.md).
@@ -39,6 +41,7 @@ GitHub Pages serves the main branch as it is, so pushing to main publishes.
 | `js/injuries.js` | Injuries, recovery, playing hurt, the trainer's advice |
 | `js/league.js` | Builds the league |
 | `js/engine.js` | Plays a game |
+| `js/arena.js` | Arenas, fan interest, crowds and building work |
 | `js/season.js` | Ratings, schedule, tournaments, and a season that plays a day at a time |
 | `js/link.js` | Links that replay an exhibition game |
 | `js/career.js` | Careers: choosing a program, orders, simming, lineups, stats, save versions |

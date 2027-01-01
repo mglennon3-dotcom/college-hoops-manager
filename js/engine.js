@@ -80,7 +80,8 @@ function toSquad(team, side, neutral, opts) {
     five: null,
     timeouts: 0,
     wantsTimeout: false,
-    venue: neutral ? 0 : side === 'home' ? 1 : -1,
+    /** 1 for an ordinary home crowd, more for a loud one. The road team gets the same against it. */
+    venue: neutral ? 0 : (side === 'home' ? 1 : -1) * (opts.edge ?? 1),
   };
 }
 /**

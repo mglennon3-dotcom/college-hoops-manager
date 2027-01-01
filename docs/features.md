@@ -6,12 +6,12 @@ Written by `node tools/compare.js`. The same 16 leagues and schedules are played
 
 | | Neither | Packages | Packages and staff | With injuries too |
 |---|---:|---:|---:|---:|
-| Points per team | 72.6 | 73.6 | 73.8 | 73.6 |
+| Points per team | 72.6 | 73.6 | 73.7 | 73.6 |
 | Possessions per team | 68.6 | 69.0 | 69.0 | 69.0 |
-| Spread between teams (standard deviation, per 100 possessions) | 10.9 | 11.1 | 11.8 | 11.9 |
-| Best team, average season | +32.9 | +33.2 | +35.9 | +35.8 |
-| Won by the lower-rated side | 26.5% | 26.5% | 25.5% | 25.4% |
-| Decided by 3 or fewer | 13.9% | 14.1% | 13.6% | 13.7% |
+| Spread between teams (standard deviation, per 100 possessions) | 11.0 | 11.2 | 11.9 | 12.0 |
+| Best team, average season | +32.9 | +33.2 | +36.7 | +35.8 |
+| Won by the lower-rated side | 26.4% | 26.5% | 25.5% | 25.5% |
+| Decided by 3 or fewer | 13.9% | 14.0% | 13.7% | 13.4% |
 | Overtime | 4.4% | 4.3% | 4.4% | 4.3% |
 
 Across 5,760 team seasons, a staff averaging 10 rating points better in the jobs that affect games was worth +2.7 points per 100 possessions over a season. Staffs differ by about 5 points (one standard deviation).
@@ -45,7 +45,7 @@ Two copies of the same ordinary team on a neutral floor, 8,000 games a row. An e
 | Game rate against practice rate, per player per day on the floor [2] | 2.1 times | set to match |
 | Cost 10 days or more [3] | 25% | 26.8% |
 
-A team averages 7.3 injuries a season: 5.4 minor, 1.2 moderate, 0.5 serious, 0.2 season-ending. Players lose 68 days a season on teams with a good athletic trainer (57 or better) and 94 with a poor one (43 or worse).
+A team averages 7.3 injuries a season: 5.3 minor, 1.2 moderate, 0.5 serious, 0.2 season-ending. Players lose 68 days a season on teams with a good athletic trainer (57 or better) and 93 with a poor one (43 or worse).
 
 These numbers come from search results, not the papers themselves, which are blocked from the machine this was built on. The split between severities beyond the 10-day figure, the ratings hit, and how often injuries linger are my own estimates.
 

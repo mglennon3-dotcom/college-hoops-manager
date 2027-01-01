@@ -64,6 +64,8 @@ function measured(t) {
     homeWin: g('homeWins') / g('homeGames'), otPct: g('ot') / g('games'),
     within3: g('within3') / g('games'), medianMargin,
     pts2: 2 * (perGame('fgm') - perGame('tpm')), pts3: 3 * perGame('tpm'),
+    crowd: g('crowdTotal') / g('crowdGames'),
+    ...Object.fromEntries(['crowdMedian', 'crowdTop', 'fillTop', 'fillRest'].map((k) => [k, g(k) / g('seasons')])),
     bestMargin: g('bestMargin') / g('seasons'), worstMargin: g('worstMargin') / g('seasons'),
     ...Object.fromEntries(Object.keys(t).filter((k) => k.endsWith('Sd')).map((k) => [k, g(k) / g('seasons')])),
   };

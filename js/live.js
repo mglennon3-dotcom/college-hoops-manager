@@ -13,10 +13,10 @@ function startLive(saved = null) {
   Object.assign(UI, { page: "live", stack: [], menu: false, notice: "" });
 }
 /* Just enough to come back to this point after closing the page. */
-const saveLive = () => DB.put(liveKey(C.id), { game: C.live.game, year: C.startYear, engine: ENGINE_VERSION, stop: LIVE.game.stop, calls: C.live.calls }).catch(() => {});
+const saveLive = () => DB.put(liveKey(C.id), { game: C.live.game, year: C.startYear, engine: ENGINE_VERSION, v: SAVE_VERSION, stop: LIVE.game.stop, calls: C.live.calls }).catch(() => {});
 async function resumeLive() {
   const x = await DB.get(liveKey(C.id)).catch(() => null), f = nextGame(C);
-  if (!x || !f || x.game !== f.id || x.year !== C.startYear || x.engine !== ENGINE_VERSION || f.day !== C.season.day) return;
+  if (!x || !f || x.game !== f.id || x.year !== C.startYear || x.engine !== ENGINE_VERSION || x.v !== SAVE_VERSION || f.day !== C.season.day) return;
   startLive(x); LIVE.note = "Picked up where you left off.";
 }
 function makeCall(call) {
@@ -171,7 +171,7 @@ const LIVE_VIEWS = {
 };
 function viewLive() {
   const g = LIVE.game, f = LIVE.fixture, t = careerTeam(C);
-  return `<header class="mast" style="--club:${t.color}"><div class="wrap gut mast-in"><div><p class="eyebrow">${dateOf(C, f.day)}${f.round ? `, ${esc(cupName(C, f.cup))} ${f.round}` : f.kind === "conference" ? ", Conference" : ""}${f.neutral ? ", Neutral floor" : ""}</p><h1 class="lh">${esc(g.away.team.school)} ${f.neutral ? "vs" : "at"} ${esc(g.home.team.school)}</h1></div></div></header>
+  return `<header class="mast" style="--club:${t.color}"><div class="wrap gut mast-in"><div><p class="eyebrow">${dateOf(C, f.day)}${f.round ? `, ${esc(cupName(C, f.cup))} ${f.round}` : f.kind === "conference" ? ", Conference" : ""}${f.neutral ? ", Neutral floor" : `, ${esc(g.home.team.arena.name)}, crowd ${LIVE.crowd.toLocaleString("en-US")} (${crowdWord(LIVE.edge).toLowerCase()})`}</p><h1 class="lh">${esc(g.away.team.school)} ${f.neutral ? "vs" : "at"} ${esc(g.home.team.school)}</h1></div></div></header>
     <main class="wrap gut page"><div id="live-top">${liveBoard()}</div>
       <div class="row between"><div class="row"><div class="seg" role="group" aria-label="Speed">${LIVE_SPEEDS.map(([l, v]) => `<button data-a="livespeed" data-v="${v}" aria-pressed="${LIVE.speed === v}">${l}</button>`).join("")}</div>
         <label class="chk"><input type="checkbox" id="stopmedia" data-c="stopmedia" ${C.stopAtMedia ?? true ? "checked" : ""}> Pause at media timeouts</label></div>${g.done ? "" : '<button class="btn sm" data-a="liveskip">Skip to the end</button>'}</div>

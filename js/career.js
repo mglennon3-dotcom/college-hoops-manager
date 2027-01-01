@@ -6,9 +6,16 @@
    decisions (player id -> {since, play}), stopForInjuries, news, history}. While you coach a game it also has
    live: {game, calls}, the game's id and every call made so far. The league is stored rather than
    rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
-const SAVE_VERSION = 1;
+const SAVE_VERSION = 2;
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
-const MIGRATIONS = {};
+const MIGRATIONS = {
+  // Arenas and fan interest.
+  1: c => {
+    addArenas(c.league);
+    c.season.crowds = {}; c.season.interest = Object.fromEntries(c.league.teams.map(t => [t.id, t.arena.support]));
+    return { ...c, v: 2 };
+  },
+};
 const NEWS_KEPT = 60;
 
 /* ---------- starting out ---------- */
@@ -63,7 +70,7 @@ function liveGame(c, stop = 1) {
   const season = careerSeason(c, copy), record = season.prepare(f, { day: f.day, games: [], injuries: [] });
   const at = id => season.teams.get(id), game = new Game(at(f.home), at(f.away), { ...replayOptions(record), log: true, live: true }), run = game.run();
   do run.next(); while (game.stop < stop && !game.done);
-  return { game, run, side: f.home === c.teamId ? "home" : "away", fixture: f };
+  return { game, run, side: f.home === c.teamId ? "home" : "away", fixture: f, crowd: record.crowd, edge: record.edge };
 }
 /** Plays the days before your next game, so it's game day. */
 function toGameDay(c) {
@@ -182,12 +189,34 @@ function nextSeason(c) {
     year: c.startYear, teamId: c.teamId, wins: r.wins, losses: r.losses, confWins: r.confWins, confLosses: r.confLosses,
     place: c.season.standings[conf].indexOf(c.teamId) + 1, confChampion: c.season.cups[conf].champion === c.teamId,
     tournament: cup ? { name: cup.name, seed: cup.field.find(e => e.teamId === c.teamId).seed, result: cupResult(cup, c.teamId) } : null,
-    champion: c.season.cups.national.champion,
+    champion: c.season.cups.national.champion, crowd: averageCrowd(c.season, c.teamId),
   });
   c.startYear++;
-  Object.assign(c, { season: Season.start(c.league, `${c.id}|${c.startYear}`), decisions: {}, news: [], engine: ENGINE_VERSION });
+  // Summer: fan interest drifts most of the way back, buildings wear, and building work gets done.
+  const last = c.season, keep = ARENA_TUNING.overSummer, team = careerTeam(c);
+  const interest = Object.fromEntries(c.league.teams.map(t => [t.id, t.arena.support + keep * (last.interest[t.id] - t.arena.support)]));
+  const built = arenaSummer(team, interest[team.id], c.startYear);
+  otherArenas(c.league, last, team.id, new Rng(`summer|${c.id}|${c.startYear}`));
+  c.lastCrowds = last.crowds[team.id] ?? null;
+  Object.assign(c, { season: Season.start(c.league, `${c.id}|${c.startYear}`, interest), decisions: {}, news: [], engine: ENGINE_VERSION });
   openSeason(c);
+  if (built) c.news.unshift({ day: 0, text: built === "fresh" ? `${team.arena.name} opens: ${team.arena.seats.toLocaleString("en-US")} seats` : `Work on ${team.arena.name} is finished: ${ARENA_PROJECTS[built].name.toLowerCase()}`, good: true });
 }
+/* ---------- your arena ---------- */
+const averageCrowd = (season, id) => { const x = season.crowds[id]; return x ? Math.round(x.total / x.games) : null; };
+/** What the school weighs before it builds: {arena, interest, fill}. Early in a season, last year's crowds count. */
+function arenaState(c) {
+  const now = c.season.crowds[c.teamId], x = now?.games >= 5 ? now : c.lastCrowds ?? null;
+  return { arena: careerTeam(c).arena, interest: c.season.interest[c.teamId], fill: x ? x.total / x.seats : null };
+}
+/** Starts a project if the school agrees. Returns why not, or "". */
+function startProject(c, kind) {
+  const x = arenaState(c); if (x.arena.project) return "One project at a time.";
+  const no = ARENA_PROJECTS[kind].needs(x); if (no) return no;
+  x.arena.project = { kind, summers: ARENA_PROJECTS[kind].summers, started: false };
+  return "";
+}
+function cancelProject(c) { const a = careerTeam(c).arena; if (a.project && !a.project.started) a.project = null; }
 /** How far a team got: "Champions", "Lost in the Second Round", or "Still in it". */
 function cupResult(cup, teamId) {
   if (cup.champion === teamId) return "Champions";

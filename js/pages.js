@@ -1,7 +1,7 @@
 "use strict";
 /* The career screens: your careers, choosing a program, and every page inside a career. C is the career being played. */
 let C = null;
-const PAGES = [["home", "Home"], ["roster", "Roster"], ["lineup", "Lineup"], ["tactics", "Tactics"], ["schedule", "Schedule"], ["standings", "Standings"], ["rankings", "Rankings"], ["tournaments", "Tournaments"], ["stats", "Stats"], ["staff", "Staff"]];
+const PAGES = [["home", "Home"], ["roster", "Roster"], ["lineup", "Lineup"], ["tactics", "Tactics"], ["schedule", "Schedule"], ["standings", "Standings"], ["rankings", "Rankings"], ["tournaments", "Tournaments"], ["stats", "Stats"], ["staff", "Staff"], ["arena", "Arena"]];
 const YEARS = ["", "Fr", "So", "Jr", "Sr"];
 const seasonLabel = y => `${y}–${String(y + 1).slice(2)}`;
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -71,9 +71,10 @@ function programHtml(p) {
     <h3>Style of play</h3>
     <p>${OFFENSES[t.packages.offense].name} offense: ${OFFENSES[t.packages.offense].idea.toLowerCase()}.<br>${DEFENSES[t.packages.defense].name} defense: ${DEFENSES[t.packages.defense].idea.toLowerCase()}.</p>
     <p class="small muted">${styleWord(st.pace, "Slow pace", "Average pace", "Fast pace")}, ${styleWord(st.threes, "few threes", "a normal share of threes", "many threes")}, ${styleWord(st.crashBoards, "gets back instead of crashing the boards", "balanced on the boards", "crashes the boards")}, ${styleWord(st.pressure, "soft pressure", "normal pressure", "heavy pressure")}. The roster best suits ${OFFENSES[best.offense[0]].name} and ${DEFENSES[best.defense[0]].name}.</p>
+    <h3>Arena</h3>${arenaFacts(t.arena, t.arena.support)}
     <h3>Roster</h3>${ratingsTable(t, UI.group)}
     <h3>Staff</h3><div class="grid2">${STAFF_JOBS.map(j => coachHtml(t, j)).join("")}</div><p class="small muted">Ratings marked * don’t affect games yet.</p>
-    <p class="small muted">Facilities, academics, finances and location will join this page as they’re added to the game.</p></section>`;
+    <p class="small muted">Other facilities, academics, finances and location will join this page as they’re added to the game.</p></section>`;
 }
 const coachHtml = (t, job) => { const c = t.staff[job]; return `<div class="coach"><p class="eyebrow">${STAFF_LABELS[job]}</p><p><b>${esc(c.name)}</b> <span class="small muted">${plural(c.experience, "year")}, $${Math.round(c.salary / 1000)}k</span></p><dl>${
   STAFF_RATINGS[job].map(k => `<div><dt>${words(k)}${ACTIVE_STAFF_RATINGS.has(`${job}.${k}`) ? "" : "*"}</dt><dd>${rate(c.ratings[k])}</dd></div>`).join("")}</dl></div>`; };
@@ -192,6 +193,22 @@ const VIEWS = {
       <h2 class="sec">National leaders</h2><div class="grid3">${lead(g("pts"), "Points", v => fx(v))}${lead(x => (x.orb + x.drb) / x.gp, "Rebounds", v => fx(v))}${lead(g("ast"), "Assists", v => fx(v))}${lead(g("stl"), "Steals", v => fx(v))}${lead(g("blk"), "Blocks", v => fx(v))}${lead(x => x.sec / 60 / x.gp, "Minutes", v => fx(v))}</div>`;
   },
   staff() { const t = careerTeam(C); return card("Coaching staff", `<div class="grid2">${STAFF_JOBS.map(j => coachHtml(t, j)).join("")}</div><p class="small muted">Ratings run from 1 to 99, and 50 is average. Ratings marked * don’t affect games yet. Hiring and firing aren’t in the game yet.</p>`); },
+  arena() {
+    const x = arenaState(C), a = x.arena, s = C.season, now = s.crowds[C.teamId], p = a.project, f = arenaForecast(a, x.interest);
+    const rank = now && 1 + C.league.teams.filter(t => averageCrowd(s, t.id) > averageCrowd(s, C.teamId)).length;
+    const kinds = Object.entries(ARENA_PROJECTS), change = (was, is) => (is === was ? "" : `${was.toLocaleString("en-US")} → ${is.toLocaleString("en-US")}`);
+    const offer = ([k, v]) => {
+      const b = afterProject(a, k, x.interest), g = arenaForecast(b, x.interest), no = v.needs(x);
+      const facts = [["Seats", change(a.seats, b.seats)], ["Atmosphere", change(a.atmosphere, b.atmosphere)], ["Condition", change(a.condition, b.condition)], ["Crowd", change(round50(f.crowd), round50(g.crowd))], ["Home edge", change(edgePoints(f.edge), edgePoints(g.edge))]].filter(y => y[1]);
+      return `<div class="offer"><div><b>${v.name}</b> <span class="small muted">${plural(v.summers, "summer")}</span><p class="small muted">${v.what}</p>${no ? `<p class="small">${no}</p>` : `<dl class="small rates">${facts.map(([n, t]) => `<div><dt>${n}</dt><dd class="num">${t}</dd></div>`).join("")}</dl>`}</div>${no ? "" : `<button class="btn" data-a="build" data-v="${k}" aria-label="Start: ${v.name}">Start</button>`}</div>`;
+    };
+    const home = s.games.filter(g => g.home === C.teamId && g.crowd !== undefined).slice(-8).reverse();
+    return `${card(esc(a.name), `${arenaFacts(a, x.interest, false)}${now ? `<dl class="facts"><div><dt>Average crowd</dt><dd>${averageCrowd(s, C.teamId).toLocaleString("en-US")} <small class="muted">${ordinal(rank)} in the country</small></dd></div><div><dt>Seats filled</dt><dd>${Math.round(100 * now.total / now.seats)}%</dd></div><div><dt>Sellouts</dt><dd>${now.full} <small class="muted">of ${plural(now.games, "home game")}</small></dd></div></dl>` : ""}
+      <p class="small muted">Fan interest rises when you win more than your roster says you should, most of all in tournaments, and falls when you don’t. More interest means bigger crowds, and a full, loud building gives a bigger home edge. A big empty one is quiet.</p>`)}
+      ${card("Building work", p ? `<p><b>${ARENA_PROJECTS[p.kind].name}</b>, ${p.started ? "under way" : "approved"}: ready after ${p.summers === 1 ? "this summer" : `${p.summers} more summers`}.${p.started && ARENA_PROJECTS[p.kind].closes ? ` ${openSeats(a).toLocaleString("en-US")} seats are open for now.` : ""}</p>${p.started ? "" : '<button class="btn" data-a="unbuild">Cancel it</button>'}`
+        : `<p class="small muted">The school pays for one project at a time, and work is done over the summer. Crowd and home edge are for an ordinary conference game at today’s fan interest. Budgets come with finances, later.</p>${kinds.map(offer).join("")}`)}
+      ${home.length ? card("Last home games", tbl([["Date"], ["Opponent", "", "l"], ["Crowd"], ["Full"], ["", "", ""]], home.map(g => [`<span class="nw">${dateOf(C, g.day)}</span>`, teamBtn(team(g.away)), g.crowd.toLocaleString("en-US"), `${Math.min(100, Math.round(100 * g.crowd / openSeats(a)))}%`, crowdWord(g.edge)]))) : ""}`;
+  },
   saves() {
     return `${card("This career", `<p>Saved on this device after every sim and every change. Export a file to back it up or move it to another device.</p><div class="row"><button class="btn" data-a="export">Export save</button><button class="btn" data-a="careers">All careers</button><button class="btn" data-a="exhibition">Exhibition game</button></div>`)}${C.history.length ? historyCard() : ""}`;
   },
@@ -205,16 +222,30 @@ const VIEWS = {
   team() {
     const t = team(UI.who), s = C.season, x = teamSeason(s, t.id), games = s.games.filter(g => g.home === t.id || g.away === t.id);
     return `<button class="btn back" data-a="back">Back</button>${card(`${swatch(t)}${esc(t.school)}`, `<p class="muted">${esc(t.nickname)}, ${esc(confOf(t).name)}</p><dl class="facts"><div><dt>Record</dt><dd>${rec(t.id)}</dd></div><div><dt>Conference</dt><dd>${rec(t.id, true)}</dd></div><div><dt>National rank</dt><dd>${rankMap().at.get(t.id)}</dd></div>${x ? `<div><dt>Scoring</dt><dd>${fx(x.pts)}–${fx(x.opp)}</dd></div>` : ""}</dl>
-      <p>${OFFENSES[t.packages.offense].name} offense, ${DEFENSES[t.packages.defense].name} defense.</p>${ratingsTable(t, UI.group)}`)}${games.length ? card("Results", tbl(GAME_COLS, games.map(g => gameRow(g, t.id)))) : ""}`;
+      <p>${OFFENSES[t.packages.offense].name} offense, ${DEFENSES[t.packages.defense].name} defense.</p>${arenaFacts(t.arena, s.interest[t.id])}${ratingsTable(t, UI.group)}`)}${games.length ? card("Results", tbl(GAME_COLS, games.map(g => gameRow(g, t.id)))) : ""}`;
   },
   box() {
     const g = C.season.games.find(x => x.id === UI.who);
-    if (G?.id !== g.id) G = { id: g.id, career: true, m: { home: g.home, away: g.away }, r: simulateGame(team(g.home), team(g.away), { ...replayOptions(g), log: true }) };
+    if (G?.id !== g.id) G = { id: g.id, career: true, crowd: g.crowd, edge: g.edge, m: { home: g.home, away: g.away }, r: simulateGame(team(g.home), team(g.away), { ...replayOptions(g), log: true }) };
     return `<button class="btn back" data-a="back">Back</button>${gameHtml()}`;
   },
 };
 /* A setting from −2 to 2, sent to action `a` as key:value. */
 const dial = ([key, name, low, high, cost], v, a) => `<div class="dial"><div><b>${name}</b><p class="small muted">${cost}</p></div><div class="seg" role="group" aria-label="${name}">${[-2, -1, 0, 1, 2].map(n => `<button data-a="${a}" data-v="${key}:${n}" aria-pressed="${n === v}" aria-label="${n < 0 ? low : n > 0 ? high : "Normal"}${Math.abs(n) === 2 ? ", a lot" : ""}">${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}</button>`).join("")}</div><p class="small muted ends"><span>${low}</span><span>${high}</span></p></div>`;
+/* ---------- arenas ---------- */
+const edgePoints = e => `${(3 * e).toFixed(1)} pts`;  // an ordinary home edge is worth about 3 points
+const crowdWord = e => (e >= 1.35 ? "Deafening" : e >= 1.1 ? "Loud" : e >= 0.9 ? "Lively" : "Quiet");
+const round50 = n => Math.round(n / 50) * 50;
+function arenaFacts(a, interest, named = true) {
+  const f = arenaForecast(a, interest);
+  return `<dl class="facts">${named ? `<div><dt>Arena</dt><dd>${esc(a.name)}</dd></div>` : ""}<div><dt>Seats</dt><dd>${a.seats.toLocaleString("en-US")}</dd></div><div><dt>Opened</dt><dd>${a.opened}</dd></div><div><dt>Atmosphere</dt><dd>${rate(a.atmosphere)}</dd></div><div><dt>Condition</dt><dd>${rate(a.condition)}</dd></div><div><dt>Fan interest</dt><dd>${rate(Math.round(interest))}</dd></div>
+    <div><dt>Usual crowd</dt><dd>${round50(f.crowd).toLocaleString("en-US")} <small class="muted">${Math.round(100 * f.fill)}% full, ${crowdWord(f.edge).toLowerCase()}</small></dd></div><div><dt>Home edge</dt><dd>${edgePoints(f.edge)}</dd></div></dl>`;
+}
+function venueLine(g) {  // for a game still to come
+  if (g.neutral) return "";
+  const t = team(g.home), f = arenaForecast(t.arena, C.season.interest[t.id]);
+  return `<p class="small">${esc(t.arena.name)}, ${t.arena.seats.toLocaleString("en-US")} seats. Expect about ${round50(f.crowd).toLocaleString("en-US")} and a ${crowdWord(f.edge).toLowerCase()} building.</p>`;
+}
 const energyWord = e => (e >= 1.12 ? "Exhausting" : e > 1.02 ? "Tiring" : e < 0.98 ? "Easy" : "Normal");
 const STYLE_DIALS = [["pace", "Pace", "Slower", "Faster", "More possessions help the better team; fewer keep an underdog close. Playing fast is tiring."], ["pressure", "Defensive aggression", "Sit back", "Pressure", "Forces turnovers, but commits fouls, leaves openings at the rim and tires your players."],
   ["crashBoards", "Crash the boards", "Get back", "Crash", "More second chances, more fast breaks against you."], ["threes", "Three-point volume", "Fewer", "More", "Threes make results swing more."]];
@@ -235,7 +266,7 @@ function matchupText(us, mineP, them, theirs) {
 function nextCard(g) {
   const t = careerTeam(C), home = g.home === t.id, opp = team(home ? g.away : g.home), x = teamSeason(C.season, opp.id), best = [...opp.players].sort((a, b) => b.overall - a.overall).slice(0, 3);
   return card("Next game", `<div class="grid2"><div><p class="big">${g.neutral ? "vs" : home ? "vs" : "at"} ${ranked(opp.id)}${teamBtn(opp)}</p><p class="muted">${dateOf(C, g.day)}, ${g.neutral ? "neutral floor" : home ? "at home" : "away"}${g.round ? `, ${esc(cupName(C, g.cup))} ${g.round}` : ""}</p>
-    <dl class="facts"><div><dt>Record</dt><dd>${rec(opp.id)}</dd></div><div><dt>National rank</dt><dd>${rankMap().at.get(opp.id)}</dd></div>${x ? `<div><dt>Scoring</dt><dd>${fx(x.pts, 0)}–${fx(x.opp, 0)}</dd></div>` : ""}</dl></div>
+    ${venueLine(g)}<dl class="facts"><div><dt>Record</dt><dd>${rec(opp.id)}</dd></div><div><dt>National rank</dt><dd>${rankMap().at.get(opp.id)}</dd></div>${x ? `<div><dt>Scoring</dt><dd>${fx(x.pts, 0)}–${fx(x.opp, 0)}</dd></div>` : ""}</dl></div>
     <div><p class="eyebrow">Watch out for</p>${best.map(p => `<p>${playerBtn(p)} <span class="small muted">${POSITION_NAMES[p.position]}</span> ${rate(p.overall)}</p>`).join("")}</div></div>${matchupText(t, C.packages, opp, opp.packages)}`, '<button class="lnk small" data-a="go" data-v="tactics">Change tactics</button>');
 }
 function hurtHtml({ player: p, status: s, advice: a, plays, choice }) {

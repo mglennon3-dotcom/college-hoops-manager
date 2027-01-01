@@ -338,7 +338,7 @@ const STAT_KEYS = ['pts', 'fgm', 'fga', 'tpm', 'tpa', 'ftm', 'fta', 'orb', 'drb'
 
 /** simulateGame's options for a game in the records, so any game can be shown again. */
 const replayOptions = (g) => ({
-  seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions), packages: g.packages, orders: g.orders,
+  seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions), packages: g.packages, orders: g.orders, edge: g.edge,
 });
 
 /**
@@ -352,6 +352,8 @@ const replayOptions = (g) => ({
  *   state.teamStats team id -> {us, them: STAT_KEYS, poss}
  *   state.cases     who is hurt
  *   state.cups      every tournament so far, by id
+ *   state.interest  team id -> fan interest, 1-99
+ *   state.crowds    team id -> {games, total, seats, full} at home
  *   state.selection ratings when the national field was picked, or null
  */
 class Season {
@@ -362,13 +364,15 @@ class Season {
     this.rules = opts.rules ?? MENS_RULES;
     this.teams = new Map(league.teams.map((t) => [t.id, t]));
     this.useStaff = !opts.without?.includes('staff');
+    this.strength = new Map(league.teams.map((t) => [t.id, rosterStrength(t)]));
     this.health = opts.without?.includes('injuries') ? null : new HealthReport(new Map(Object.entries(state.cases)));
   }
-  static start(league, seed) {
+  static start(league, seed, interest) {
     return {
       seed, day: 0, nextId: 0, done: false, fixtures: [], games: [], lastDay: {}, cases: {}, cups: {}, standings: null, selection: null,
       records: Object.fromEntries(league.teams.map((t) => [t.id, { wins: 0, losses: 0, confWins: 0, confLosses: 0 }])),
-      stats: {}, teamStats: {}, ready: false,
+      stats: {}, teamStats: {}, ready: false, crowds: {},
+      interest: interest ?? Object.fromEntries(league.teams.map((t) => [t.id, t.arena.support])),
     };
   }
   /** Adds games to the calendar, which stays sorted by day. */
@@ -396,10 +400,11 @@ class Season {
   prepare(f, today) {
     const s = this.state, home = this.teams.get(f.home), away = this.teams.get(f.away);
     const now = this.availability(f.day, today, home, away);
-    const plan = this.opts.plan?.(f) ?? {};
+    const plan = this.opts.plan?.(f) ?? {}, seed = `${s.seed}|g${f.id}`;
     return {
-      id: f.id, seed: `${s.seed}|g${f.id}`, kind: f.kind, home: f.home, away: f.away, day: f.day, neutral: f.neutral,
+      id: f.id, seed, kind: f.kind, home: f.home, away: f.away, day: f.day, neutral: f.neutral,
       out: [...now.out], conditions: [...now.conditions],
+      ...(!f.neutral && gameCrowd(home, away, f, s.interest[f.home], seed)),
       ...(f.cup && { cup: f.cup, round: f.round }), ...(plan.packages && { packages: plan.packages }), ...(plan.orders && { orders: plan.orders }),
     };
   }
@@ -423,6 +428,7 @@ class Season {
     l.losses++;
     if (f.kind === 'conference') { w.confWins++; l.confLosses++; }
     this.keepStats(result);
+    this.keepFans(f, game, homeWon);
     this.opts.onGame?.(result, game);
   }
   /** Practice injuries since each team's last game, then who sits and who plays hurt today. */
@@ -437,6 +443,18 @@ class Season {
       addAvailability(now, this.health.availability(team, day, this.opts.playHurt ?? followTrainer));
     }
     return now;
+  }
+  keepFans(f, game, homeWon) {
+    const s = this.state, home = this.teams.get(f.home), away = this.teams.get(f.away);
+    if (!f.neutral) {
+      const x = (s.crowds[f.home] ??= { games: 0, total: 0, seats: 0, full: 0 }), seats = openSeats(home.arena);
+      x.games++; x.total += game.crowd; x.seats += seats;
+      if (game.crowd >= seats) x.full++;
+    }
+    const points = 0.69 * LEAGUE_TUNING.pointsPerDeviation / 10 * (this.strength.get(f.home) - this.strength.get(f.away)) + (f.neutral ? 0 : 3);
+    const expected = logistic(points / 6);
+    s.interest[f.home] = moveInterest(s.interest[f.home], home.arena.support, homeWon, expected, !!f.cup);
+    s.interest[f.away] = moveInterest(s.interest[f.away], away.arena.support, !homeWon, 1 - expected, !!f.cup);
   }
   keepStats(result) {
     const s = this.state, zero = () => Object.fromEntries(STAT_KEYS.map((k) => [k, 0]));

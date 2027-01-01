@@ -4,6 +4,15 @@
  * `derived` ones are arithmetic on sourced numbers. Tolerances were set before tuning.
  */
 const SOURCES = {
+  NCAAATT: {
+    title: 'NCAA, Men’s Basketball Attendance Records through 2025-26 (361 teams, 5,523 home games; median and top tenth worked out from the 353 team averages that could be read)',
+    url: 'https://s3.amazonaws.com/fs.ncaa.org/Docs/stats/m_basketball_RB/Attend.pdf',
+  },
+  FILL: {
+    title: 'AthleticDirectorU, Influencing factors of men’s basketball attendance (76.8% of seats filled in power conferences, 45.6% elsewhere)',
+    url: 'https://athleticdirectoru.com/articles/influencing-factors-mbb-attendance/',
+    read: 'search index only',
+  },
   SR: {
     title: 'Sports-Reference, NCAA Seasons – Game Averages, men’s 2024-25 row (364 teams, 33.1 games each)',
     url: 'https://www.sports-reference.com/cbb/seasons/game-averages.html',
@@ -119,6 +128,11 @@ const TARGETS = [
   { key: 'otPct', label: 'Games reaching overtime', group: 'Venue and closeness', value: 0.05, tolerance: 0.01, digits: 1, percent: true, sources: ['OT', 'OT538'], note: 'midpoint of 4.1% (2025-26 to mid-January) and about 6% (long run)' },
   { key: 'within3', label: 'Games decided by 3 or fewer', group: 'Venue and closeness', value: 1 / 6, tolerance: 0.025, digits: 1, percent: true, sources: ['MOV'], note: 'weak source: one blog, 2018' },
   { key: 'medianMargin', label: 'Median winning margin', group: 'Venue and closeness', value: 11, tolerance: 1, digits: 0, sources: ['MOV'], note: 'weak source: one blog, 2018' },
+  { key: 'crowd', label: 'Average home crowd', group: 'Crowds', value: 4231, tolerance: 400, digits: 0, sources: ['NCAAATT'] },
+  { key: 'crowdMedian', label: 'Middle school’s average crowd', group: 'Crowds', value: 2092, tolerance: 300, digits: 0, sources: ['NCAAATT'] },
+  { key: 'crowdTop', label: 'Average crowd at the edge of the top tenth', group: 'Crowds', value: 10379, tolerance: 1500, digits: 0, sources: ['NCAAATT'] },
+  { key: 'fillTop', label: 'Seats filled, five strongest conferences', group: 'Crowds', value: 0.768, tolerance: 0.05, digits: 1, percent: true, sources: ['FILL'] },
+  { key: 'fillRest', label: 'Seats filled, everyone else', group: 'Crowds', value: 0.456, tolerance: 0.05, digits: 1, percent: true, sources: ['FILL'] },
   // Averages of 2023-24, 2024-25 and 2025-26: spread 6.44, 6.49, 6.70; best 18.0, 20.5, 18.1; worst 22.3, 29.8, 20.5.
   { key: 'marginSd', label: 'Spread in season scoring margin', group: 'Differences between teams', value: 6.54, tolerance: 0.5, digits: 2, sources: ['TRM'], note: 'standard deviation across all teams, average of three seasons' },
   { key: 'bestMargin', label: 'Best season scoring margin', group: 'Differences between teams', value: 18.9, tolerance: 3, digits: 1, sources: ['TRM'], note: 'average of three seasons; highest was +20.5' },

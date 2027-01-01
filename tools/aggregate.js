@@ -86,6 +86,15 @@ function seasonTotals(seed) {
     const mean = list.reduce((a, b) => a + b, 0) / list.length;
     add(`${key}Sd`, Math.sqrt(list.reduce((a, b) => a + (b - mean) ** 2, 0) / list.length));
   }
+  const crowds = result.state.crowds, ids = league.teams.map((x) => x.id), top = new Set(league.conferences.slice(0, 5).flatMap((c) => c.teamIds));
+  const averages = ids.map((id) => crowds[id].total / crowds[id].games).sort((a, b) => a - b);
+  const filled = (list) => list.reduce((s, id) => s + crowds[id].total / crowds[id].seats, 0) / list.length;
+  add('crowdTotal', ids.reduce((s, id) => s + crowds[id].total, 0));
+  add('crowdGames', ids.reduce((s, id) => s + crowds[id].games, 0));
+  add('crowdMedian', averages[Math.floor(averages.length / 2)]);
+  add('crowdTop', averages[Math.floor(averages.length * 0.9)]);
+  add('fillTop', filled([...top]));
+  add('fillRest', filled(ids.filter((id) => !top.has(id))));
   add('bestMargin', Math.max(...season.map((x) => x.margin)));
   add('worstMargin', Math.min(...season.map((x) => x.margin)));
   const net = [...result.ratings.net.values()].sort((a, b) => b - a);

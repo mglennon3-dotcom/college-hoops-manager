@@ -83,7 +83,7 @@ function scoreHtml() {
     return `<tr class="${won ? "won" : ""}"><th scope="row">${swatch(t)}${esc(t.school)} <span class="hide-sm">${esc(t.nickname)}</span></th>${b.byPeriod.map(p => `<td class="num">${p}</td>`).join("")}<td class="num tot">${b.score}</td></tr>`; };
   return `<section class="board" aria-label="Final score"><table><thead><tr><th scope="col">Final${r.overtimes ? ` (${r.overtimes > 1 ? r.overtimes : ""}OT)` : ""}</th>${
     r.home.byPeriod.map((_, i) => `<th scope="col">${periodName(i)}</th>`).join("")}<th scope="col">Total</th></tr></thead><tbody>${row("away")}${row("home")}</tbody></table>
-    ${G.career ? "" : '<button class="btn" data-a="copy">Copy link to this game</button>'}</section>`;
+    ${G.crowd !== undefined ? `<p class="small">Crowd: ${G.crowd.toLocaleString("en-US")} at ${esc(gameTeam(m.home).arena.name)}. ${crowdWord(G.edge)}.</p>` : ""}${G.career ? "" : '<button class="btn" data-a="copy">Copy link to this game</button>'}</section>`;
 }
 const BOX_COLS = [["MIN", "Minutes"], ["PTS", "Points"], ["FG", "Field goals"], ["3PT", "Three-pointers"], ["FT", "Free throws"], ["OR", "Offensive rebounds"], ["REB", "Rebounds"],
   ["AST", "Assists"], ["STL", "Steals"], ["BLK", "Blocks"], ["TO", "Turnovers"], ["PF", "Personal fouls"], ["+/−", "Team scoring margin while on the floor"]];

@@ -83,6 +83,8 @@ const ACTIONS = {
   style: v => { const [k, n] = v.split(":"); C.orders.style[k] = +n; keepSaved(); },
   order: v => { const [k, n] = v.split(":"); C.orders[k] = +n; keepSaved(); },
   foul3: v => { C.orders.foulUpThree = v === "" ? null : +v; keepSaved(); },
+  build: kind => { const no = startProject(C, kind); toast(no || "Approved. Work starts this summer."); keepSaved(); },
+  unbuild: () => { cancelProject(C); keepSaved(); },
   export: () => {
     const a = document.createElement("a"), t = careerTeam(C);
     a.href = URL.createObjectURL(new Blob([JSON.stringify(C)], { type: "application/json" }));

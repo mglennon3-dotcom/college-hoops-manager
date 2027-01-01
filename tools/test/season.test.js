@@ -1,5 +1,5 @@
 "use strict";
-const { buildSchedule, replayTournament, simulateGame, simulateSeason } = require("../load.js");
+const { buildSchedule, replayTournament, replayOptions, simulateGame, simulateSeason } = require("../load.js");
 const { describe, expect, test, league } = require("./helpers.js");
 
 const season = simulateSeason(league, { seed: 'season' });
@@ -35,7 +35,7 @@ test('the same seed replays the same season', () => {
 test('any game can be replayed from its record', () => {
   const team = new Map(league.teams.map((t) => [t.id, t]));
   for (const g of season.games.filter((_, i) => i % 300 === 0)) {
-    const r = simulateGame(team.get(g.home), team.get(g.away), { seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions) });
+    const r = simulateGame(team.get(g.home), team.get(g.away), replayOptions(g));
     expect([r.home.score, r.away.score]).toEqual([g.homeScore, g.awayScore]);
   }
 });

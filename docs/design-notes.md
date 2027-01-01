@@ -347,19 +347,32 @@ scale as players:
 
 Experience and salary are facts about everyone rather than ratings.
 
-## Facilities (not built)
+## Facilities (arena built)
 
 **Decided by the project owner:** facilities are part of the game. Suggested, awaiting their edits:
 
 | Facility | Effect | Can work today? |
 |---|---|---|
-| Arena | Home-court edge, ticket income | Home edge yes, income needs finances |
+| Arena | Home-court edge, ticket income | Built, except income, which needs finances |
 | Practice facility | Player development | Needs player growth |
 | Weight room | Strength and conditioning | Conditioning yes |
 | Medical center | Injuries | Needs injuries |
 | All of them | Recruiting appeal | Needs recruiting |
 
 The average arena must leave the league's home-court edge where the calibration has it.
+
+**Arena (built).** Each school has seats, atmosphere and condition, and fan interest that rises when the
+team wins more than its roster says it should and falls when it doesn't. Interest, condition, the
+opponent and the kind of game set the crowd. How full the building is, how many people are in it and its
+atmosphere set the home edge. Only 28% of the edge moves with the crowd, because home teams still won by
+3.1 in 2020-21 with few fans, against 4.29 the season before (Marshall, Locke and Wooten, working paper). That makes home courts worth
+roughly 2.3 to 4.6 points, and KenPom's strongest was 4.5. Seats and crowds are fitted to the NCAA's
+2025-26 attendance report (see calibration.md).
+
+Suggested, awaiting the project owner's edits: the school approves one project at a time and pays for it,
+with conditions such as how full the arena is. Once finances exist, projects should cost money and
+bigger crowds should earn it; until then, extra seats rarely help. Other schools renovate and add
+seats by themselves. Boosters could later pay for work the school turns down.
 
 ## Academics (not built)
 
