@@ -149,6 +149,20 @@ of packages: a package sets the style, a setting nudges it.
   defensive rating is an estimate by nature, and exact player rates need team and opponent
   totals while that player was on the floor, which the engine does not record yet.
 
+## Lineup comparisons (not built)
+
+**Decided by the project owner:** compare five-man lineups using their stats, and let the
+manager set the best lineup for scoring, defense or another goal.
+
+- Show each lineup's minutes, points scored and allowed per possession, shooting, rebound rates
+  and turnover rate.
+- Build first: the engine only records stats per player, so it must also total possessions and
+  results for each five on the floor.
+- Flag lineups with few minutes together as too small a sample, and count the opponents they
+  faced. Early in a season, lean on ratings and fit rather than results.
+- Let the manager save lineups by purpose (best scoring, best defense, closing, press break)
+  and say when each is used.
+
 ## Open questions
 
 - Whether "roster chaos" (transfer portal, NIL budgets, keeping a team together each spring)

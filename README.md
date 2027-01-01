@@ -38,7 +38,8 @@ once Pages is enabled, and skips that step until then.
 1. On a free GitHub plan, Pages only works for public repositories: **Settings → General →
    Danger Zone → Change visibility**. This makes the code and its history public. Paid plans
    can keep the repository private.
-2. **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. **Settings → Pages → Build and deployment → Source: GitHub Actions**. With "Deploy from a
+   branch" GitHub also publishes the raw source, which shows up as a blank page.
 3. **Actions → Test and deploy → Run workflow** on `main`.
 
 The game will be at `https://<owner>.github.io/college-hoops-manager/`.
