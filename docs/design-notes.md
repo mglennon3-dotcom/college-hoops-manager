@@ -207,8 +207,8 @@ Also needed by features already agreed: hidden potential and development speed (
 bloomers), wingspan, and a comfort level at each position that grows with experience.
 Archetype, package fit and chemistry can be worked out from ratings instead.
 
-Raised but not agreed: basketball IQ, for running packages well, and durability, if the game
-has injuries.
+Agreed by the project owner: basketball IQ, for running packages well, and durability. Durability
+only matters with injuries, so injuries are part of the plan unless they say otherwise.
 
 These overlap with existing ratings (a high block rating already implies athleticism), so
 decide whether each one feeds the existing skills or acts in the engine directly, and avoid
