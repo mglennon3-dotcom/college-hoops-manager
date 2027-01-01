@@ -67,10 +67,10 @@ const KINDS = {
 const WORSE = {
   knock: 'minor', minor: 'moderate', moderate: 'serious', serious: 'serious', season: 'season',
 };
-/** How likely a player is to get hurt compared with an average one. */
-function injuryRisk(player, staff) {
+/** How likely a player is to get hurt compared with an average one. `weight` is his school's weight room rating. */
+function injuryRisk(player, staff, weight = 50) {
   const trainer = staff ? dev(staff.trainer.ratings.prevention) : 0;
-  return exp(-INJURY_TUNING.durability * dev(player.ratings.durability) - INJURY_TUNING.prevention * trainer);
+  return exp(-INJURY_TUNING.durability * dev(player.ratings.durability) - INJURY_TUNING.prevention * trainer - FACILITY_TUNING.injuryRisk * dev(weight));
 }
 function pickWeighted(rng, items) {
   let roll = rng.next() * items.reduce((s, x) => s + x.weight, 0);
@@ -83,9 +83,9 @@ function pickWeighted(rng, items) {
 }
 /**
  * Rolls an injury. `knocks` allows ones that only cost minutes. `existing` is what the player
- * was already carrying: then the same problem flares up, often worse than before.
+ * was already carrying, and `medical` the medical center's rating: then the same problem flares up, often worse than before.
  */
-function rollInjury(rng, team, player, { knocks, useStaff, existing }) {
+function rollInjury(rng, team, player, { knocks, useStaff, existing, medical = 50 }) {
   const t = INJURY_TUNING;
   let severity;
   if (existing) {
@@ -102,10 +102,10 @@ function rollInjury(rng, team, player, { knocks, useStaff, existing }) {
   let days = rng.int(lo, hi);
   const rehab = useStaff ? dev(team.staff.trainer.ratings.rehab) : 0;
   const diagnosis = useStaff ? dev(team.staff.trainer.ratings.diagnosis) : 0;
-  const setback = rng.chance(t.setback * exp(-t.diagnosis * diagnosis));
+  const setback = rng.chance(t.setback * exp(-t.diagnosis * diagnosis - FACILITY_TUNING.setback * dev(medical)));
   const stretch = rng.range(1.3, 1.8);
   const lingerDays = kind.lingers ? rng.int(7, 28) : 0;
-  const healing = clamp(1 - t.rehab * rehab, 0.6, 1.4);
+  const healing = clamp(1 - t.rehab * rehab - FACILITY_TUNING.recovery * dev(medical), 0.5, 1.5);
   if (severity !== 'knock' && severity !== 'season')
     days = Math.max(1, Math.round(days * healing * (setback ? stretch : 1)));
   return {
@@ -191,17 +191,17 @@ class HealthReport {
     return { out: new Set(sitting.slice(0, most).map((s) => s.id)), conditions };
   }
   /** Practice injuries in the days before a game. */
-  practice(rng, team, from, to, useStaff) {
+  practice(rng, team, from, to, useStaff, rooms = {}) {
     const found = [];
     const days = Math.min(to - from, 14);
     for (const p of team.players) {
       const status = this.status(p.id, from);
       if (status && !status.lingering)
         continue;
-      const risk = injuryRisk(p, useStaff ? team.staff : null) * (status?.risk ?? 1);
+      const risk = injuryRisk(p, useStaff ? team.staff : null, rooms.weight) * (status?.risk ?? 1);
       if (!rng.chance(INJURY_TUNING.practicePerDay * days * risk))
         continue;
-      const injury = rollInjury(rng, team, p, { knocks: false, useStaff, existing: status?.injury });
+      const injury = rollInjury(rng, team, p, { knocks: false, useStaff, existing: status?.injury, medical: rooms.medical });
       this.add(injury, from + rng.int(0, Math.max(0, days - 1)));
       found.push(injury);
     }

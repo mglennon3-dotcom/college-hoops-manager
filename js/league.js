@@ -233,7 +233,7 @@ function generateLeague(seed) {
     }
     return conference;
   });
-  return addArenas({ seed, teams, conferences });
+  return addFacilities(addArenas({ seed, teams, conferences }));
 }
 /** Rough pregame strength from ratings alone: the rotation's average, weighted to the starters. */
 function rosterStrength(team) {

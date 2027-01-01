@@ -6,7 +6,7 @@
    decisions (player id -> {since, play}), stopForInjuries, news, history}. While you coach a game it also has
    live: {game, calls}, the game's id and every call made so far. The league is stored rather than
    rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
 const MIGRATIONS = {
   // Arenas and fan interest.
@@ -15,6 +15,8 @@ const MIGRATIONS = {
     c.season.crowds = {}; c.season.interest = Object.fromEntries(c.league.teams.map(t => [t.id, t.arena.support]));
     return { ...c, v: 2 };
   },
+  // Weight rooms and medical centers.
+  2: c => { addFacilities(c.league); return { ...c, v: 3 }; },
 };
 const NEWS_KEPT = 60;
 
@@ -200,14 +202,14 @@ function nextSeason(c) {
   c.lastCrowds = last.crowds[team.id] ?? null;
   Object.assign(c, { season: Season.start(c.league, `${c.id}|${c.startYear}`, interest), decisions: {}, news: [], engine: ENGINE_VERSION });
   openSeason(c);
-  if (built) c.news.unshift({ day: 0, text: built === "fresh" ? `${team.arena.name} opens: ${team.arena.seats.toLocaleString("en-US")} seats` : `Work on ${team.arena.name} is finished: ${ARENA_PROJECTS[built].name.toLowerCase()}`, good: true });
+  if (built) c.news.unshift({ day: 0, text: ARENA_PROJECTS[built].room ? `The new ${FACILITY_NAMES[ARENA_PROJECTS[built].room].toLowerCase()} is open` : built === "fresh" ? `${team.arena.name} opens: ${team.arena.seats.toLocaleString("en-US")} seats` : `Work on ${team.arena.name} is finished: ${ARENA_PROJECTS[built].name.toLowerCase()}`, good: true });
 }
 /* ---------- your arena ---------- */
 const averageCrowd = (season, id) => { const x = season.crowds[id]; return x ? Math.round(x.total / x.games) : null; };
-/** What the school weighs before it builds: {arena, interest, fill}. Early in a season, last year's crowds count. */
+/** What the school weighs before it builds: {arena, facilities, interest, fill}. Early in a season, last year's crowds count. */
 function arenaState(c) {
   const now = c.season.crowds[c.teamId], x = now?.games >= 5 ? now : c.lastCrowds ?? null;
-  return { arena: careerTeam(c).arena, interest: c.season.interest[c.teamId], fill: x ? x.total / x.seats : null };
+  return { arena: careerTeam(c).arena, facilities: careerTeam(c).facilities, interest: c.season.interest[c.teamId], fill: x ? x.total / x.seats : null };
 }
 /** Starts a project if the school agrees. Returns why not, or "". */
 function startProject(c, kind) {

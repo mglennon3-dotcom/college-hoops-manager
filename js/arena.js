@@ -1,11 +1,12 @@
 "use strict";
-/* Arenas, fan interest and crowds. Every rating runs 1-99 with 50 as average.
+/* Arenas, fan interest, crowds, the weight room and the medical center. Every rating runs 1-99 with 50 as average.
    team.arena = {name, seats, opened, atmosphere, condition, base, support, project}
      atmosphere  how loud the building gets when it's full
      condition   wears down each year; a tired building draws smaller crowds
      base        people who'd come to an ordinary game at interest 50
      support     where fan interest settles when results are what fans expect
      project     {kind, summers} while building work is under way
+   team.facilities = {weight, medical}: see FACILITY_TUNING for what each does.
    Fan interest itself changes all season, so it lives in the season: state.interest[teamId]. */
 const ARENA_TUNING = {
   /** Log of the crowd at a middling school, then what a stronger conference and a stronger team add. */
@@ -26,6 +27,28 @@ const ARENA_TUNING = {
   noise: 1.66, noiseFill: 0.8, noiseSize: 0.3, noiseAtmosphere: 0.025, noiseMost: 3,
   wear: 2,
 };
+/** Effects are per deviation (10 rating points) from an average room. */
+const FACILITY_TUNING = {
+  /** How much better stronger programs' rooms are, per point of team rating, and the spread besides that. */
+  perStrength: 1.6, spread: 9,
+  /** Share of energy drain saved, and log injury risk avoided, by the weight room. */
+  stamina: 0.03, injuryRisk: 0.05,
+  /** Share of recovery time saved, and log chance of a setback avoided, by the medical center. */
+  recovery: 0.05, setback: 0.2,
+  wear: 3, upgrade: 25, renewal: 0.07,
+};
+const FACILITY_NAMES = { weight: 'Weight room', medical: 'Medical center' };
+/** Gives every team its rooms, from their own random stream. */
+function addFacilities(league) {
+  const T = FACILITY_TUNING;
+  for (const team of league.teams) {
+    const rng = new Rng(`facilities|${league.seed}|${team.id}`), level = facilityLevel(team);
+    team.facilities = { weight: clamp(Math.round(rng.normal(level, T.spread)), 1, 99), medical: clamp(Math.round(rng.normal(level, T.spread)), 1, 99) };
+  }
+  return league;
+}
+/** What a school of this strength usually keeps its rooms at. */
+const facilityLevel = (team) => 50 + FACILITY_TUNING.perStrength * (rosterStrength(team) - 50);
 const ARENA_KINDS = ['Arena', 'Arena', 'Center', 'Center', 'Fieldhouse', 'Coliseum', 'Pavilion', 'Gymnasium'];
 const roundSeats = (n) => (n >= 5000 ? Math.round(n / 100) * 100 : Math.round(n / 50) * 50);
 /** Gives every team in a league its arena, from its own random stream so nothing else about the league changes. */
@@ -83,10 +106,12 @@ function arenaForecast(a, interest) {
 
 /* ---------- building work ---------- */
 /**
- * What a school can build, one project at a time. Work is done over the summer, so `summers` is how long it
+ * What a school can build, one project at a time. Those with a `room` improve that room, not the arena. Work is done over the summer, so `summers` is how long it
  * takes, and `closes` is the share of seats shut during a season that falls in the middle of it.
  */
 const ARENA_PROJECTS = {
+  weight: { name: 'Upgrade the weight room', room: 'weight', summers: 1, what: 'Players tire more slowly and get hurt a little less.', needs: (x) => needRoom(x.facilities.weight) },
+  medical: { name: 'Upgrade the medical center', room: 'medical', summers: 1, what: 'Hurt players come back sooner, with fewer setbacks.', needs: (x) => needRoom(x.facilities.medical) },
   student: { name: 'Bigger student section', summers: 1, what: 'Students stand right by the floor. Louder, for a few fewer seats.', needs: (x) => (x.arena.atmosphere < 85 ? '' : 'It’s already as loud as a building gets.') },
   renovate: { name: 'Renovate', summers: 1, what: 'New seats, lights and concourses. People come more often to a better building.', needs: (x) => (x.arena.condition < 75 ? '' : 'The building is in good shape already.') },
   small: { name: 'Add 10% more seats', summers: 1, what: 'Room for bigger crowds. The payoff is ticket money, once finances are in the game.', needs: (x) => needFill(x, 0.85) },
@@ -95,6 +120,8 @@ const ARENA_PROJECTS = {
   fresh: { name: 'Build a new arena', summers: 3, what: 'Sized for your crowds, in perfect shape, and built to be loud. You stay in the old one until it opens.',
     needs: (x) => (x.interest < 60 ? 'The school wants fan interest at 60 or more first.' : x.arena.condition < 40 || (x.fill ?? 0) >= 0.95 ? '' : 'The school wants a building in poor shape (under 40) or 95% full first.') },
 };
+const needRoom = (rating) => (rating < 75 ? '' : 'It’s already among the best.');
+const afterUpgrade = (rating) => Math.min(95, rating + FACILITY_TUNING.upgrade);
 const needFill = (x, share) => (x.fill === null ? 'The school wants to see a few home crowds first.' : x.fill >= share ? '' : `The school wants ${Math.round(100 * share)}% of seats filled first. You’re at ${Math.round(100 * x.fill)}%.`);
 /** An arena as a finished project leaves it. */
 function afterProject(a, kind, interest = 50) {
@@ -111,9 +138,12 @@ function afterProject(a, kind, interest = 50) {
 function arenaSummer(team, interest, year) {
   const a = team.arena, p = a.project;
   a.condition = Math.max(10, a.condition - ARENA_TUNING.wear);
+  for (const k of Object.keys(team.facilities)) team.facilities[k] = Math.max(10, team.facilities[k] - FACILITY_TUNING.wear);
   if (!p) return null;
   p.started = true;
   if (--p.summers > 0) return null;
+  const room = ARENA_PROJECTS[p.kind].room;
+  if (room) team.facilities[room] = afterUpgrade(team.facilities[room]);
   team.arena = afterProject(a, p.kind, interest);
   if (p.kind === 'fresh') team.arena.opened = year;
   return p.kind;
@@ -124,7 +154,12 @@ function otherArenas(league, season, mine, rng) {
     if (t.id === mine) continue;
     const a = t.arena, x = season.crowds[t.id], fill = x ? x.total / x.seats : 0;
     a.condition = Math.max(10, a.condition - ARENA_TUNING.wear);
-    if (a.condition < 45 && rng.chance(0.12)) t.arena = afterProject(a, 'renovate');
+    if (a.condition < 55 && rng.chance(0.13)) t.arena = afterProject(a, 'renovate');
     else if (fill > 0.97 && a.seats < 20000 && rng.chance(0.2)) t.arena = afterProject(a, 'small');
+    const level = facilityLevel(t);
+    for (const k of Object.keys(t.facilities)) {
+      const now = Math.max(10, t.facilities[k] - FACILITY_TUNING.wear);
+      t.facilities[k] = rng.chance(Math.min(0.9, FACILITY_TUNING.renewal * exp((level - now) / 15))) ? afterUpgrade(now) : now;
+    }
   }
 }

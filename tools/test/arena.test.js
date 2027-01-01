@@ -55,7 +55,33 @@ test("no project leaves an arena out of range", () => {
 });
 test("a save from before arenas opens, with its games unchanged", () => {
   const c = newCareer({ id: "old", coach: "T", teamId: league.teams[9].id, league: copy(league) }); openSeason(c);
-  const old = copy(c); old.v = 1; for (const t of old.league.teams) delete t.arena; delete old.season.interest; delete old.season.crowds;
-  const d = loadCareer(old); expect(d.v).toBe(2); expect(careerTeam(d).arena).toEqual(careerTeam(c).arena);
+  const old = copy(c); old.v = 1; for (const t of old.league.teams) { delete t.arena; delete t.facilities; } delete old.season.interest; delete old.season.crowds;
+  const d = loadCareer(old); expect(d.v).toBe(sim.SAVE_VERSION); expect(careerTeam(d).arena).toEqual(careerTeam(c).arena);
   const s = simulation(d, "week"); while (!s.step()); expect(d.season.games.length).toBeGreaterThan(0);
+});
+
+test("rooms start average, stay average over the years, and wear down without work", () => {
+  const c = newCareer({ id: "rooms", coach: "T", teamId: league.teams[30].id, league: copy(league) });
+  const mean = k => c.league.teams.reduce((t, x) => t + x.facilities[k], 0) / 360;
+  for (const k of ["weight", "medical"]) expect(Math.abs(mean(k) - 50)).toBeLessThan(3);
+  const rng = new sim.Rng("years"), before = copy(careerTeam(c).facilities), condition = () => c.league.teams.reduce((t, x) => t + x.arena.condition, 0) / 360, was = condition();
+  for (let y = 0; y < 20; y++) { sim.otherArenas(c.league, c.season, c.teamId, rng); sim.arenaSummer(careerTeam(c), 50, 2027 + y); }
+  for (const k of ["weight", "medical"]) { expect(Math.abs(mean(k) - 50)).toBeLessThan(5); expect(careerTeam(c).facilities[k]).toBeLessThan(before[k]); }
+  expect(Math.abs(condition() - was)).toBeLessThan(5);
+  for (const t of c.league.teams) for (const k of ["weight", "medical"]) { expect(t.facilities[k]).toBeGreaterThanOrEqual(1); expect(t.facilities[k]).toBeLessThanOrEqual(99); }
+});
+test("upgrading a room is a project like any other", () => {
+  const c = newCareer({ id: "up", coach: "T", teamId: league.teams[120].id, league: copy(league) }); openSeason(c);
+  careerTeam(c).facilities = { weight: 40, medical: 90 };
+  expect(startProject(c, "medical").length).toBeGreaterThan(0); expect(startProject(c, "weight")).toBe(""); expect(startProject(c, "student").length).toBeGreaterThan(0);
+  const seats = careerTeam(c).arena.seats; finish(c); nextSeason(c);
+  expect(careerTeam(c).facilities).toEqual({ weight: 62, medical: 87 }); expect(careerTeam(c).arena.seats).toBe(seats); expect(c.news.some(n => n.text.includes("weight room"))).toBe(true);
+});
+test("a good weight room keeps legs fresh, and a good medical center shortens injuries", () => {
+  const t = league.teams[50], twin = { ...t, id: "twin", players: t.players.map(p => ({ ...p, id: `t${p.id}` })) };
+  let m = 0; for (let i = 0; i < 3000; i++) { const g = simulateGame(t, twin, { seed: `w${i}`, neutral: true, rooms: [[95], [5]] }); m += g.home.score - g.away.score; }
+  expect(m / 3000).toBeGreaterThan(0.2);
+  const days = medical => { const rng = new sim.Rng("heal"); let d = 0; for (let i = 0; i < 4000; i++) { const x = sim.rollInjury(rng, t, t.players[0], { knocks: false, useStaff: true, medical }); if (x.severity !== "season") d += x.days; } return d; };
+  expect(days(80)).toBeLessThan(0.9 * days(50)); expect(days(20)).toBeGreaterThan(1.1 * days(50));
+  expect(sim.injuryRisk(t.players[0], t.staff, 80)).toBeLessThan(sim.injuryRisk(t.players[0], t.staff, 50));
 });

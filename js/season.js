@@ -338,7 +338,7 @@ const STAT_KEYS = ['pts', 'fgm', 'fga', 'tpm', 'tpa', 'ftm', 'fta', 'orb', 'drb'
 
 /** simulateGame's options for a game in the records, so any game can be shown again. */
 const replayOptions = (g) => ({
-  seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions), packages: g.packages, orders: g.orders, edge: g.edge,
+  seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions), packages: g.packages, orders: g.orders, edge: g.edge, rooms: g.rooms,
 });
 
 /**
@@ -364,6 +364,8 @@ class Season {
     this.rules = opts.rules ?? MENS_RULES;
     this.teams = new Map(league.teams.map((t) => [t.id, t]));
     this.useStaff = !opts.without?.includes('staff');
+    /** Facilities are averaged out with the 'facilities' option. */
+    this.rooms = (t) => (opts.without?.includes('facilities') ? {} : t.facilities);
     this.strength = new Map(league.teams.map((t) => [t.id, rosterStrength(t)]));
     this.health = opts.without?.includes('injuries') ? null : new HealthReport(new Map(Object.entries(state.cases)));
   }
@@ -403,6 +405,7 @@ class Season {
     const plan = this.opts.plan?.(f) ?? {}, seed = `${s.seed}|g${f.id}`;
     return {
       id: f.id, seed, kind: f.kind, home: f.home, away: f.away, day: f.day, neutral: f.neutral,
+      rooms: [home, away].map((t) => { const r = this.rooms(t); return [r.weight ?? 50, r.medical ?? 50]; }),
       out: [...now.out], conditions: [...now.conditions],
       ...(!f.neutral && gameCrowd(home, away, f, s.interest[f.home], seed)),
       ...(f.cup && { cup: f.cup, round: f.round }), ...(plan.packages && { packages: plan.packages }), ...(plan.orders && { orders: plan.orders }),
@@ -438,7 +441,7 @@ class Season {
     for (const team of pair) {
       const from = this.state.lastDay[team.id] ?? day - 7;
       const rng = new Rng(`practice|${this.state.seed}|${team.id}|${day}`);
-      for (const i of this.health.practice(rng, team, from, day, this.useStaff)) today.injuries.push({ ...i, day, practice: true });
+      for (const i of this.health.practice(rng, team, from, day, this.useStaff, this.rooms(team))) today.injuries.push({ ...i, day, practice: true });
       this.state.lastDay[team.id] = day;
       addAvailability(now, this.health.availability(team, day, this.opts.playHurt ?? followTrainer));
     }

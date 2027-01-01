@@ -1,7 +1,7 @@
 "use strict";
 /* The career screens: your careers, choosing a program, and every page inside a career. C is the career being played. */
 let C = null;
-const PAGES = [["home", "Home"], ["roster", "Roster"], ["lineup", "Lineup"], ["tactics", "Tactics"], ["schedule", "Schedule"], ["standings", "Standings"], ["rankings", "Rankings"], ["tournaments", "Tournaments"], ["stats", "Stats"], ["staff", "Staff"], ["arena", "Arena"]];
+const PAGES = [["home", "Home"], ["roster", "Roster"], ["lineup", "Lineup"], ["tactics", "Tactics"], ["schedule", "Schedule"], ["standings", "Standings"], ["rankings", "Rankings"], ["tournaments", "Tournaments"], ["stats", "Stats"], ["staff", "Staff"], ["facilities", "Facilities"]];
 const YEARS = ["", "Fr", "So", "Jr", "Sr"];
 const seasonLabel = y => `${y}–${String(y + 1).slice(2)}`;
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -71,10 +71,10 @@ function programHtml(p) {
     <h3>Style of play</h3>
     <p>${OFFENSES[t.packages.offense].name} offense: ${OFFENSES[t.packages.offense].idea.toLowerCase()}.<br>${DEFENSES[t.packages.defense].name} defense: ${DEFENSES[t.packages.defense].idea.toLowerCase()}.</p>
     <p class="small muted">${styleWord(st.pace, "Slow pace", "Average pace", "Fast pace")}, ${styleWord(st.threes, "few threes", "a normal share of threes", "many threes")}, ${styleWord(st.crashBoards, "gets back instead of crashing the boards", "balanced on the boards", "crashes the boards")}, ${styleWord(st.pressure, "soft pressure", "normal pressure", "heavy pressure")}. The roster best suits ${OFFENSES[best.offense[0]].name} and ${DEFENSES[best.defense[0]].name}.</p>
-    <h3>Arena</h3>${arenaFacts(t.arena, t.arena.support)}
+    <h3>Facilities</h3>${arenaFacts(t.arena, t.arena.support)}${roomFacts(t)}
     <h3>Roster</h3>${ratingsTable(t, UI.group)}
     <h3>Staff</h3><div class="grid2">${STAFF_JOBS.map(j => coachHtml(t, j)).join("")}</div><p class="small muted">Ratings marked * don’t affect games yet.</p>
-    <p class="small muted">Other facilities, academics, finances and location will join this page as they’re added to the game.</p></section>`;
+    <p class="small muted">Academics, finances and location will join this page as they’re added to the game.</p></section>`;
 }
 const coachHtml = (t, job) => { const c = t.staff[job]; return `<div class="coach"><p class="eyebrow">${STAFF_LABELS[job]}</p><p><b>${esc(c.name)}</b> <span class="small muted">${plural(c.experience, "year")}, $${Math.round(c.salary / 1000)}k</span></p><dl>${
   STAFF_RATINGS[job].map(k => `<div><dt>${words(k)}${ACTIVE_STAFF_RATINGS.has(`${job}.${k}`) ? "" : "*"}</dt><dd>${rate(c.ratings[k])}</dd></div>`).join("")}</dl></div>`; };
@@ -193,18 +193,19 @@ const VIEWS = {
       <h2 class="sec">National leaders</h2><div class="grid3">${lead(g("pts"), "Points", v => fx(v))}${lead(x => (x.orb + x.drb) / x.gp, "Rebounds", v => fx(v))}${lead(g("ast"), "Assists", v => fx(v))}${lead(g("stl"), "Steals", v => fx(v))}${lead(g("blk"), "Blocks", v => fx(v))}${lead(x => x.sec / 60 / x.gp, "Minutes", v => fx(v))}</div>`;
   },
   staff() { const t = careerTeam(C); return card("Coaching staff", `<div class="grid2">${STAFF_JOBS.map(j => coachHtml(t, j)).join("")}</div><p class="small muted">Ratings run from 1 to 99, and 50 is average. Ratings marked * don’t affect games yet. Hiring and firing aren’t in the game yet.</p>`); },
-  arena() {
+  facilities() {
     const x = arenaState(C), a = x.arena, s = C.season, now = s.crowds[C.teamId], p = a.project, f = arenaForecast(a, x.interest);
     const rank = now && 1 + C.league.teams.filter(t => averageCrowd(s, t.id) > averageCrowd(s, C.teamId)).length;
     const kinds = Object.entries(ARENA_PROJECTS), change = (was, is) => (is === was ? "" : `${was.toLocaleString("en-US")} → ${is.toLocaleString("en-US")}`);
     const offer = ([k, v]) => {
-      const b = afterProject(a, k, x.interest), g = arenaForecast(b, x.interest), no = v.needs(x);
-      const facts = [["Seats", change(a.seats, b.seats)], ["Atmosphere", change(a.atmosphere, b.atmosphere)], ["Condition", change(a.condition, b.condition)], ["Crowd", change(round50(f.crowd), round50(g.crowd))], ["Home edge", change(edgePoints(f.edge), edgePoints(g.edge))]].filter(y => y[1]);
+      const b = afterProject(a, k, x.interest), r = v.room, g = arenaForecast(b, x.interest), no = v.needs(x);
+      const facts = r ? [[FACILITY_NAMES[r], change(x.facilities[r], afterUpgrade(x.facilities[r]))], ...ROOM_EFFECTS[r].map(([n, f]) => [n, change(f(x.facilities[r]), f(afterUpgrade(x.facilities[r])))])] : [["Seats", change(a.seats, b.seats)], ["Atmosphere", change(a.atmosphere, b.atmosphere)], ["Condition", change(a.condition, b.condition)], ["Crowd", change(round50(f.crowd), round50(g.crowd))], ["Home edge", change(edgePoints(f.edge), edgePoints(g.edge))]].filter(y => y[1]);
       return `<div class="offer"><div><b>${v.name}</b> <span class="small muted">${plural(v.summers, "summer")}</span><p class="small muted">${v.what}</p>${no ? `<p class="small">${no}</p>` : `<dl class="small rates">${facts.map(([n, t]) => `<div><dt>${n}</dt><dd class="num">${t}</dd></div>`).join("")}</dl>`}</div>${no ? "" : `<button class="btn" data-a="build" data-v="${k}" aria-label="Start: ${v.name}">Start</button>`}</div>`;
     };
     const home = s.games.filter(g => g.home === C.teamId && g.crowd !== undefined).slice(-8).reverse();
     return `${card(esc(a.name), `${arenaFacts(a, x.interest, false)}${now ? `<dl class="facts"><div><dt>Average crowd</dt><dd>${averageCrowd(s, C.teamId).toLocaleString("en-US")} <small class="muted">${ordinal(rank)} in the country</small></dd></div><div><dt>Seats filled</dt><dd>${Math.round(100 * now.total / now.seats)}%</dd></div><div><dt>Sellouts</dt><dd>${now.full} <small class="muted">of ${plural(now.games, "home game")}</small></dd></div></dl>` : ""}
       <p class="small muted">Fan interest rises when you win more than your roster says you should, most of all in tournaments, and falls when you don’t. More interest means bigger crowds, and a full, loud building gives a bigger home edge. A big empty one is quiet.</p>`)}
+      ${card("Team facilities", `<div class="grid2">${Object.keys(FACILITY_NAMES).map(k => `<div><dl class="facts">${[[FACILITY_NAMES[k], rate(x.facilities[k])], ...ROOM_EFFECTS[k].map(([n, f]) => [n, f(x.facilities[k])])].map(([n, v]) => `<div><dt>${n}</dt><dd>${v}</dd></div>`).join("")}</dl></div>`).join("")}</div><p class="small muted">Compared with an average school, which is 50. Both wear down a little every year. A practice facility comes with player growth.</p>`)}
       ${card("Building work", p ? `<p><b>${ARENA_PROJECTS[p.kind].name}</b>, ${p.started ? "under way" : "approved"}: ready after ${p.summers === 1 ? "this summer" : `${p.summers} more summers`}.${p.started && ARENA_PROJECTS[p.kind].closes ? ` ${openSeats(a).toLocaleString("en-US")} seats are open for now.` : ""}</p>${p.started ? "" : '<button class="btn" data-a="unbuild">Cancel it</button>'}`
         : `<p class="small muted">The school pays for one project at a time, and work is done over the summer. Crowd and home edge are for an ordinary conference game at today’s fan interest. Budgets come with finances, later.</p>${kinds.map(offer).join("")}`)}
       ${home.length ? card("Last home games", tbl([["Date"], ["Opponent", "", "l"], ["Crowd"], ["Full"], ["", "", ""]], home.map(g => [`<span class="nw">${dateOf(C, g.day)}</span>`, teamBtn(team(g.away)), g.crowd.toLocaleString("en-US"), `${Math.min(100, Math.round(100 * g.crowd / openSeats(a)))}%`, crowdWord(g.edge)]))) : ""}`;
@@ -222,7 +223,7 @@ const VIEWS = {
   team() {
     const t = team(UI.who), s = C.season, x = teamSeason(s, t.id), games = s.games.filter(g => g.home === t.id || g.away === t.id);
     return `<button class="btn back" data-a="back">Back</button>${card(`${swatch(t)}${esc(t.school)}`, `<p class="muted">${esc(t.nickname)}, ${esc(confOf(t).name)}</p><dl class="facts"><div><dt>Record</dt><dd>${rec(t.id)}</dd></div><div><dt>Conference</dt><dd>${rec(t.id, true)}</dd></div><div><dt>National rank</dt><dd>${rankMap().at.get(t.id)}</dd></div>${x ? `<div><dt>Scoring</dt><dd>${fx(x.pts)}–${fx(x.opp)}</dd></div>` : ""}</dl>
-      <p>${OFFENSES[t.packages.offense].name} offense, ${DEFENSES[t.packages.defense].name} defense.</p>${arenaFacts(t.arena, s.interest[t.id])}${ratingsTable(t, UI.group)}`)}${games.length ? card("Results", tbl(GAME_COLS, games.map(g => gameRow(g, t.id)))) : ""}`;
+      <p>${OFFENSES[t.packages.offense].name} offense, ${DEFENSES[t.packages.defense].name} defense.</p>${arenaFacts(t.arena, s.interest[t.id])}${roomFacts(t)}${ratingsTable(t, UI.group)}`)}${games.length ? card("Results", tbl(GAME_COLS, games.map(g => gameRow(g, t.id)))) : ""}`;
   },
   box() {
     const g = C.season.games.find(x => x.id === UI.who);
@@ -236,6 +237,13 @@ const dial = ([key, name, low, high, cost], v, a) => `<div class="dial"><div><b>
 const edgePoints = e => `${(3 * e).toFixed(1)} pts`;  // an ordinary home edge is worth about 3 points
 const crowdWord = e => (e >= 1.35 ? "Deafening" : e >= 1.1 ? "Loud" : e >= 0.9 ? "Lively" : "Quiet");
 const round50 = n => Math.round(n / 50) * 50;
+/* What a room is worth next to an average one. */
+const against = (v, more, less) => { const n = Math.round(100 * Math.abs(v)); return n ? `${n}% ${v > 0 ? more : less}` : "average"; };
+const ROOM_EFFECTS = {
+  weight: [["Players tire", v => against(FACILITY_TUNING.stamina * dev(v), "slower", "faster")], ["Injuries", v => against(1 - exp(-FACILITY_TUNING.injuryRisk * dev(v)), "fewer", "more")]],
+  medical: [["Recovery", v => against(FACILITY_TUNING.recovery * dev(v), "faster", "slower")], ["Setbacks", v => against(1 - exp(-FACILITY_TUNING.setback * dev(v)), "fewer", "more")]],
+};
+const roomFacts = t => `<dl class="facts">${Object.keys(FACILITY_NAMES).map(k => `<div><dt>${FACILITY_NAMES[k]}</dt><dd>${rate(t.facilities[k])}</dd></div>`).join("")}</dl>`;
 function arenaFacts(a, interest, named = true) {
   const f = arenaForecast(a, interest);
   return `<dl class="facts">${named ? `<div><dt>Arena</dt><dd>${esc(a.name)}</dd></div>` : ""}<div><dt>Seats</dt><dd>${a.seats.toLocaleString("en-US")}</dd></div><div><dt>Opened</dt><dd>${a.opened}</dd></div><div><dt>Atmosphere</dt><dd>${rate(a.atmosphere)}</dd></div><div><dt>Condition</dt><dd>${rate(a.condition)}</dd></div><div><dt>Fan interest</dt><dd>${rate(Math.round(interest))}</dd></div>

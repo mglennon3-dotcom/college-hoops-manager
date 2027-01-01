@@ -21,7 +21,9 @@ function toCoaching({ staff: s }) {
     conditioning: dev(s.strength.ratings.conditioning),
   };
 }
-function toLive(p, conditioning, risk, out, condition) {
+/** In toLive, dev() also allows for an injury; this one doesn't. */
+const dev50 = (rating) => (rating - 50) / 10;
+function toLive(p, conditioning, weight, risk, out, condition) {
   const r = p.ratings;
   const dev = (rating) => (rating - (condition?.penalty ?? 0) - 50) / 10;
   return {
@@ -44,7 +46,7 @@ function toLive(p, conditioning, risk, out, condition) {
     drawFoul: dev(r.drawFoul), discipline: dev(r.discipline),
     // Hurt or not, the offense and his habits stay the same.
     usage: (r.usage - 50) / 10, threeTendency: (r.threeTendency - 50) / 10,
-    drain: TUNING.drainPerSecond * (1 - 0.12 * clamp(dev(r.stamina), -3, 3)) * (1 - TUNING.staff.conditioning * conditioning),
+    drain: TUNING.drainPerSecond * (1 - 0.12 * clamp(dev(r.stamina), -3, 3)) * (1 - TUNING.staff.conditioning * conditioning) * (1 - FACILITY_TUNING.stamina * dev50(weight)),
   };
 }
 const packagesFor = (team, side, opts) => ({ ...team.packages, ...opts.packages?.[side] });
@@ -54,6 +56,7 @@ function toSquad(team, side, neutral, opts) {
   const orders = { ...opts.orders?.[side] };
   const plain = opts.without?.includes('packages') ?? false;
   const run = packagesFor(team, side, opts);
+  const [weight = 50, medical = 50] = opts.rooms?.[side === 'home' ? 0 : 1] ?? [], rooms = { weight, medical };
   return {
     side,
     team,
@@ -61,7 +64,8 @@ function toSquad(team, side, neutral, opts) {
       teamId: team.id, score: 0, byPeriod: [], possessions: 0,
       totals: emptyStats(), players: [],
     },
-    roster: team.players.map((p) => toLive(p, staff.conditioning, INJURY_TUNING.perSecond * (1 + INJURY_TUNING.knocksPerInjury) * injuryRisk(p, useStaff ? team.staff : null), opts.out?.has(p.id) ?? false, opts.conditions?.get(p.id))),
+    roster: team.players.map((p) => toLive(p, staff.conditioning, rooms.weight, INJURY_TUNING.perSecond * (1 + INJURY_TUNING.knocksPerInjury) * injuryRisk(p, useStaff ? team.staff : null, rooms.weight), opts.out?.has(p.id) ?? false, opts.conditions?.get(p.id))),
+    rooms,
     floor: [],
     run,
     teamFouls: 0,
@@ -697,7 +701,7 @@ class Game {
         roll -= l.risk;
         if (roll >= 0)
           continue;
-        const injury = rollInjury(rng, s.team, l.p, { knocks: true, useStaff: this.useStaff, existing: l.condition?.injury });
+        const injury = rollInjury(rng, s.team, l.p, { knocks: true, useStaff: this.useStaff, existing: l.condition?.injury, medical: s.rooms.medical });
         if (injury.severity === 'knock') {
           const [lo, hi] = INJURY_TUNING.knockMinutes;
           l.backAt = this.elapsed + 60 * rng.int(lo, hi);

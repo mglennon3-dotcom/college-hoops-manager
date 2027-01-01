@@ -347,7 +347,7 @@ scale as players:
 
 Experience and salary are facts about everyone rather than ratings.
 
-## Facilities (arena built)
+## Facilities (arena, weight room and medical center built)
 
 **Decided by the project owner:** facilities are part of the game. Suggested, awaiting their edits:
 
@@ -355,8 +355,8 @@ Experience and salary are facts about everyone rather than ratings.
 |---|---|---|
 | Arena | Home-court edge, ticket income | Built, except income, which needs finances |
 | Practice facility | Player development | Needs player growth |
-| Weight room | Strength and conditioning | Conditioning yes |
-| Medical center | Injuries | Needs injuries |
+| Weight room | Strength and conditioning | Built for stamina and injury risk; strength waits for the rating |
+| Medical center | Injuries | Built: recovery time and setbacks |
 | All of them | Recruiting appeal | Needs recruiting |
 
 The average arena must leave the league's home-court edge where the calibration has it.
@@ -368,6 +368,12 @@ atmosphere set the home edge. Only 28% of the edge moves with the crowd, because
 3.1 in 2020-21 with few fans, against 4.29 the season before (Marshall, Locke and Wooten, working paper). That makes home courts worth
 roughly 2.3 to 4.6 points, and KenPom's strongest was 4.5. Seats and crowds are fitted to the NCAA's
 2025-26 attendance report (see calibration.md).
+
+**Weight room and medical center (built).** Each school has a 1-99 rating for both. Per 10 points, a weight room saves
+3% of energy and cuts injury risk by 5%; a medical center shortens recovery by 5% and makes setbacks rarer.
+These sizes are estimates, kept modest: injury-prevention programs cut injuries by roughly 25-42% in
+pooled youth studies, which is the whole gap between training and none. Rooms lose 3 points a year, and an
+upgrade adds 25.
 
 Suggested, awaiting the project owner's edits: the school approves one project at a time and pays for it,
 with conditions such as how full the arena is. Once finances exist, projects should cost money and
