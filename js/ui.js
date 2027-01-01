@@ -134,6 +134,7 @@ function playText(e, names) {
     case "turnover": return `${who} turnover${by ? `, stolen by ${by}` : ""}`;
     case "foul": return `Foul on ${who}${by ? ` (fouled ${by})` : ""}`;
     case "offFoul": return `Offensive foul on ${who}`;
+    case "timeout": return "Timeout";
     case "injury": return `${who} is hurt and leaves the game`;
   }
 }

@@ -51,7 +51,7 @@ const packagesFor = (team, side, opts) => ({ ...team.packages, ...opts.packages?
 function toSquad(team, side, neutral, opts) {
   const useStaff = !opts.without?.includes('staff');
   const staff = useStaff ? toCoaching(team) : AVERAGE_STAFF;
-  const orders = opts.orders?.[side] ?? {};
+  const orders = { ...opts.orders?.[side] };
   const plain = opts.without?.includes('packages') ?? false;
   const run = packagesFor(team, side, opts);
   return {
@@ -63,6 +63,7 @@ function toSquad(team, side, neutral, opts) {
     },
     roster: team.players.map((p) => toLive(p, staff.conditioning, INJURY_TUNING.perSecond * (1 + INJURY_TUNING.knocksPerInjury) * injuryRisk(p, useStaff ? team.staff : null), opts.out?.has(p.id) ?? false, opts.conditions?.get(p.id))),
     floor: [],
+    run,
     teamFouls: 0,
     offense: plain ? PLAIN_OFFENSE : OFFENSES[run.offense],
     defense: plain ? PLAIN_DEFENSE : DEFENSES[run.defense],
@@ -72,9 +73,22 @@ function toSquad(team, side, neutral, opts) {
     staff,
     style: { ...team.style, ...orders.style },
     orders,
+    /** Calls made from the bench during the game, as [stop, call]. See Game.call. */
+    calls: [...(orders.calls ?? [])],
+    nextCall: 0,
+    /** The five the coach wants, or null while the staff handles substitutions. */
+    five: null,
+    timeouts: 0,
+    wantsTimeout: false,
     venue: neutral ? 0 : side === 'home' ? 1 : -1,
   };
 }
+/**
+ * One game. play() runs it to the end. To coach it live, pass {live: true} and step through run():
+ * it pauses at every stop (before tip-off and each period, at each change of possession, and when play
+ * restarts after a foul), and call() takes orders there. Calls are kept with the number of the stop they
+ * came at, so handing them back as orders[side].calls plays exactly the same game again.
+ */
 class Game {
   constructor(home, away, opts) {
     this.injuries = [];
@@ -98,39 +112,117 @@ class Game {
       this.away.matchup = matchup(a.offense, h.defense);
     }
     this.events = opts.log ? [] : undefined;
+    this.live = opts.live ?? false;
+    this.done = false;
+    this.overtimes = 0;
+    /** Stops so far. */
+    this.stop = 0;
+    /** Whose ball it is next. */
+    this.ball = null;
+    /** True from a whistle until the clock runs again: substitutes may come on. */
+    this.whistle = false;
+    /** True before a period starts. */
+    this.between = false;
+    /** Why this stop is worth a look: 'media', or the side that called a timeout. */
+    this.pause = null;
+    for (const s of [this.home, this.away]) s.timeouts = this.rules.timeouts;
   }
   play() {
+    const run = this.run();
+    while (!run.next().done);
+    return this.result();
+  }
+  *run() {
     const tipWinner = this.rng.chance(0.5) ? this.home : this.away;
     for (let i = 0; i < this.rules.periods; i++) {
       // Alternating possession: the tip winner starts odd periods, the other team even ones.
       const first = i % 2 === 0 ? tipWinner : this.other(tipWinner);
-      this.playPeriod(this.rules.periodSeconds, first, i === 0 ? 0 : TUNING.halftimeRest, true);
+      yield* this.playPeriod(this.rules.periodSeconds, first, i === 0 ? 0 : TUNING.halftimeRest, true);
     }
-    let overtimes = 0;
     while (this.home.box.score === this.away.box.score) {
-      overtimes++;
+      this.overtimes++;
+      for (const s of [this.home, this.away]) s.timeouts += this.rules.overtimeTimeouts;
       const first = this.rng.chance(0.5) ? this.home : this.away;
-      this.playPeriod(this.rules.overtimeSeconds, first, TUNING.mediaTimeoutRest, !this.rules.foulsCarryToOvertime);
+      yield* this.playPeriod(this.rules.overtimeSeconds, first, TUNING.mediaTimeoutRest, !this.rules.foulsCarryToOvertime);
     }
+    this.done = true;
+  }
+  /** The box score so far, or the final one. */
+  result() {
     for (const s of [this.home, this.away]) {
       s.box.players = s.roster.map((l) => l.line);
+      s.box.totals = emptyStats();
       for (const line of s.box.players) {
         for (const k of Object.keys(s.box.totals))
           s.box.totals[k] += line[k];
       }
     }
     const result = {
-      seed: this.seed, neutral: this.neutral, overtimes, home: this.home.box, away: this.away.box,
+      seed: this.seed, neutral: this.neutral, overtimes: this.overtimes, home: this.home.box, away: this.away.box,
       injuries: this.injuries,
     };
     if (this.events)
       result.events = this.events;
     return result;
   }
+  // ---------------------------------------------------------------- calls from the bench
+  /** Play has stopped with `ball` to have it next: old calls are made again here, then a live coach gets a turn. */
+  atStop(ball) {
+    this.stop++;
+    this.ball = ball;
+    for (const s of [this.home, this.away]) {
+      if (s.wantsTimeout) this.tryTimeout(s);
+      while (s.nextCall < s.calls.length && s.calls[s.nextCall][0] === this.stop) this.apply(s, s.calls[s.nextCall++][1]);
+    }
+  }
+  /**
+   * Makes a call at this stop. A call can hold: five (ids to play, or null for the staff to sub), starters
+   * (before tip-off), offense or defense (package ids), style and orders (settings to change; orders.foul is
+   * 1 to foul on purpose, 0 never to, null for the usual), and timeout (true). Substitutes wait for a whistle,
+   * and a timeout waits until it's allowed. Everything else counts at once.
+   */
+  call(side, call) {
+    const s = this[side];
+    s.calls.push([this.stop, call]);
+    s.nextCall++;
+    this.apply(s, call);
+  }
+  apply(s, call) {
+    if (call.starters && this.elapsed === 0) s.orders.starters = call.starters;
+    if (call.five !== undefined) s.five = call.five;
+    Object.assign(s.style, call.style);
+    Object.assign(s.orders, call.orders);
+    if (call.offense) s.offense = OFFENSES[s.run.offense = call.offense];
+    if (call.defense) s.defense = DEFENSES[s.run.defense = call.defense];
+    if (call.offense || call.defense) {
+      for (const x of [this.home, this.away]) x.matchup = matchup(x.run.offense, this.other(x).run.defense);
+      this.fit(s);
+    }
+    if (call.timeout) { s.wantsTimeout = true; this.tryTimeout(s); }
+    else if (this.whistle) this.setLineup(s);
+  }
+  /** A coach can stop play when his team has the ball or the whistle has gone. */
+  tryTimeout(s) {
+    if (s.timeouts < 1) { s.wantsTimeout = false; return; }
+    if (this.between || this.done || !(this.whistle || this.ball === s)) return;
+    s.wantsTimeout = false;
+    s.timeouts--;
+    this.pause = s.side;
+    this.whistle = true;
+    this.rest(TUNING.timeoutRest);
+    this.record(s, 'timeout');
+    this.setLineup(this.home);
+    this.setLineup(this.away);
+  }
+  rest(amount) {
+    for (const s of [this.home, this.away])
+      for (const l of s.roster)
+        l.energy = Math.min(1, l.energy + amount);
+  }
   other(s) {
     return s === this.home ? this.away : this.home;
   }
-  playPeriod(seconds, first, rest, resetFouls) {
+  *playPeriod(seconds, first, rest, resetFouls) {
     this.period++;
     this.clock = seconds;
     this.nextMedia = 0;
@@ -143,22 +235,35 @@ class Game {
       s.box.byPeriod.push(0);
       for (const l of s.roster)
         l.energy = Math.min(1, l.energy + rest);
+      if (this.period === this.rules.periods / 2 + 1)
+        s.timeouts = Math.min(s.timeouts, this.rules.timeoutsAfterHalf);
       this.setLineup(s);
-      if (this.period === 1)
+    }
+    this.whistle = this.between = true;
+    this.pause = null;
+    this.atStop(first);
+    if (this.live) yield;
+    this.between = false;
+    if (this.period === 1)
+      for (const s of [this.home, this.away])
         for (const l of s.floor)
           l.line.started = true;
-    }
     let offense = first;
     let start = 'dead';
     while (this.clock > 0) {
       offense.box.possessions++;
-      start = this.possession(offense, start);
+      start = yield* this.possession(offense, start);
       offense = this.other(offense);
+      if (this.clock > 0) {
+        this.atStop(offense);
+        if (this.live) yield;
+        this.pause = null;
+      }
     }
   }
   // ---------------------------------------------------------------- possession
   /** Plays until the ball changes hands or time runs out. Returns how the next one starts. */
-  possession(off, startedBy) {
+  *possession(off, startedBy) {
     const def = this.other(off);
     let start = startedBy;
     let shotClock = this.rules.shotClock;
@@ -171,6 +276,11 @@ class Game {
         const fouler = this.pickFouler(def);
         const outcome = this.nonShootingFoul(off, def, victim, fouler);
         if (outcome === 'keepBall') {
+          if (this.clock > 0) {
+            this.atStop(off);
+            if (this.live) yield;
+            this.pause = null;
+          }
           start = 'dead';
           shotClock = this.rules.shotClock;
           continue;
@@ -222,6 +332,11 @@ class Game {
           const victim = this.pickShooter(off);
           const outcome = this.nonShootingFoul(off, def, victim, this.pickFouler(def));
           if (outcome === 'keepBall') {
+            if (this.clock > 0) {
+              this.atStop(off);
+              if (this.live) yield;
+              this.pause = null;
+            }
             start = 'dead';
             shotClock = Math.max(shotClock - used, this.rules.shotClockReset);
             continue;
@@ -468,6 +583,12 @@ class Game {
       this.setLineup(def);
   }
   shouldFoulOnPurpose(off, def) {
+    // The coach's own call, when he has made one.
+    if (typeof def.orders.foul === 'number') {
+      // Not when it would leave too few players: six must still have a foul to give.
+      const left = def.roster.filter((l) => !l.out && l.line.pf < this.rules.foulLimit - 1).length;
+      return def.orders.foul === 1 && this.clock >= 1 && left > 5;
+    }
     if (this.period < this.rules.periods)
       return false;
     const lead = off.box.score - def.box.score;
@@ -542,6 +663,7 @@ class Game {
   advance(seconds) {
     this.clock -= seconds;
     this.elapsed += seconds;
+    this.whistle = false;
     for (const s of [this.home, this.away]) {
       const effort = seconds * s.offense.energy * s.defense.energy
         * Math.max(0.5, 1 + TUNING.paceEffort * s.style.pace + TUNING.pressureEffort * s.style.pressure);
@@ -592,14 +714,13 @@ class Game {
   stoppage(pinned) {
     if (this.clock <= 0)
       return;
+    this.whistle = true;
     const marks = this.rules.mediaTimeoutsAt;
     if (this.nextMedia < marks.length && this.clock < marks[this.nextMedia]) {
       while (this.nextMedia < marks.length && this.clock < marks[this.nextMedia])
         this.nextMedia++;
-      for (const s of [this.home, this.away]) {
-        for (const l of s.roster)
-          l.energy = Math.min(1, l.energy + TUNING.mediaTimeoutRest);
-      }
+      this.pause = 'media';
+      this.rest(TUNING.mediaTimeoutRest);
     }
     this.setLineup(this.home, pinned);
     this.setLineup(this.away, pinned);
@@ -644,11 +765,13 @@ class Game {
      * at least one big (4-5) and at most three of either.
      */
   setLineup(s, pinned) {
+    const starting = this.elapsed === 0 && s.orders.starters;
+    const asked = s.five ?? (starting || null);
     const pool = [];
     for (const l of s.roster) {
       if (l.out || l.line.pf >= this.rules.foulLimit || l.backAt > this.elapsed)
         continue;
-      pool.push({ l, w: l === pinned ? 1e6 : this.wanted(s, l) });
+      pool.push({ l, w: l === pinned ? 1e6 : s.five?.includes(l.p.id) ? 1000 + (l.onFloor ? 1 : 0) : this.wanted(s, l) });
     }
     // With almost nobody left, a player with a knock comes back early.
     if (pool.length < 5) {
@@ -657,6 +780,9 @@ class Game {
           pool.push({ l, w: -10 });
       }
     }
+    // If everyone is gone, the game still has to finish: those who fouled out come back.
+    if (!pool.length)
+      for (const l of s.roster) if (!l.out) pool.push({ l, w: -20 });
     pool.sort((a, b) => b.w - a.w);
     const five = [];
     let guards = 0, bigs = 0;
@@ -664,8 +790,8 @@ class Game {
       if (five.length === 5)
         break;
       const open = 5 - five.length;
-      // The coach's starters start, whatever shape they make.
-      if (this.elapsed === 0 && s.orders.starters?.includes(l.p.id)) {
+      // The coach's starters, or the five he sends on, play whatever shape they make.
+      if (asked?.includes(l.p.id)) {
         five.push(l);
         if (l.p.position <= 2) guards++;
         if (l.p.position >= 4) bigs++;
@@ -697,7 +823,18 @@ class Game {
       l.onFloor = true;
     five.sort((a, b) => a.p.position - b.p.position || a.p.heightInches - b.p.heightInches);
     s.floor = five;
-    const traits = lineupTraits(five);
+    // Someone who can't come back hands his place to whoever replaced him.
+    if (s.five) {
+      const gone = (id) => { const l = s.roster.find((x) => x.p.id === id); return l.out || l.line.pf >= this.rules.foulLimit; };
+      if (s.five.some(gone)) {
+        const spare = five.filter((l) => l !== pinned && !s.five.includes(l.p.id));
+        s.five = s.five.map((id) => (gone(id) && spare.length ? spare.shift().p.id : id));
+      }
+    }
+    this.fit(s);
+  }
+  fit(s) {
+    const traits = lineupTraits(s.floor);
     s.offenseFit = offenseFit(traits, s.offense);
     s.defenseFit = defenseFit(traits, s.defense);
   }
@@ -705,7 +842,7 @@ class Game {
     if (!this.events)
       return;
     const e = {
-      period: this.period, clock: this.clock, side: s.side, kind, playerId: who.p.id,
+      period: this.period, clock: this.clock, side: s.side, kind, playerId: who?.p.id,
       score: [this.home.box.score, this.away.box.score],
     };
     if (other)

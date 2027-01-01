@@ -13,6 +13,10 @@ const MENS_RULES = {
   doubleBonusAt: 10,
   foulsCarryToOvertime: true,
   mediaTimeoutsAt: [16 * 60, 12 * 60, 8 * 60, 4 * 60],
+  /** A coach's own timeouts: for the game, the most that carry into the second half, and extra per overtime. */
+  timeouts: 4,
+  timeoutsAfterHalf: 3,
+  overtimeTimeouts: 1,
 };
 
 /**
@@ -91,6 +95,8 @@ const TUNING = {
   drainPerSecond: 0.00062,
   restPerSecond: 0.0016,
   mediaTimeoutRest: 0.05,
+  /** A coach's timeout is shorter than a media one. */
+  timeoutRest: 0.03,
   halftimeRest: 0.3,
   /** Extra drain from playing fast and from pressuring the ball, per deviation. */
   paceEffort: 0.05,

@@ -3,7 +3,8 @@
    No page access here, so tools/test can play whole careers.
 
    A career is plain data: {v, id, engine, coach, teamId, startYear, league, season (see Season), orders, packages,
-   decisions (player id -> {since, play}), stopForInjuries, news, history}. The league is stored rather than
+   decisions (player id -> {since, play}), stopForInjuries, news, history}. While you coach a game it also has
+   live: {game, calls}, the game's id and every call made so far. The league is stored rather than
    rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
 const SAVE_VERSION = 1;
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
@@ -39,16 +40,36 @@ const careerTeam = c => c.league.teams.find(t => t.id === c.teamId);
 
 /* ---------- playing ---------- */
 /** The Season that plays this career, wired to the coach's orders and decisions. */
-function careerSeason(c) {
+function careerSeason(c, state = c.season) {
   const side = f => (f.home === c.teamId ? "home" : f.away === c.teamId ? "away" : null);
-  return new Season(c.league, c.season, {
+  return new Season(c.league, state, {
     plan: f => {
       const s = side(f); if (!s) return null;
       const { foulUpThree, ...orders } = structuredClone(c.orders);
+      if (c.live?.game === f.id) orders.calls = structuredClone(c.live.calls);
       return { packages: { [s]: { ...c.packages } }, orders: { [s]: foulUpThree === null ? orders : { ...orders, foulUpThree } } };
     },
     playHurt: (team, p, status, day) => (team.id === c.teamId ? playsHurt(c, p, status, day) : followTrainer(team, p, status, day)),
   });
+}
+/**
+ * Your next game, ready to coach: {game: a paused Game, run, side}. run.next() plays to the next stop, and
+ * game.call(side, ...) gives orders there. The season itself isn't touched: put the calls in c.live, and when
+ * the day is played it plays the very same game. Calls already in c.live are made again on the way, up to `stop`.
+ */
+function liveGame(c, stop = 1) {
+  const f = nextGame(c), { state } = careerSeason(c);
+  const copy = { ...c.season, cases: structuredClone(state.cases), lastDay: { ...state.lastDay } };
+  const season = careerSeason(c, copy), record = season.prepare(f, { day: f.day, games: [], injuries: [] });
+  const at = id => season.teams.get(id), game = new Game(at(f.home), at(f.away), { ...replayOptions(record), log: true, live: true }), run = game.run();
+  do run.next(); while (game.stop < stop && !game.done);
+  return { game, run, side: f.home === c.teamId ? "home" : "away", fixture: f };
+}
+/** Plays the days before your next game, so it's game day. */
+function toGameDay(c) {
+  openSeason(c);
+  const season = careerSeason(c), day = nextGame(c)?.day;
+  while (c.season.day < day) playCareerDay(c, season);
 }
 /** The coach's call on a hurt player, or the trainer's if he hasn't made one for this injury. */
 function playsHurt(c, p, status, day) {
@@ -81,7 +102,7 @@ const phaseOf = c => {
 function simOptions(c) {
   const s = c.season, phase = phaseOf(c), list = [];
   if (phase === "over") return list;
-  if (nextGame(c)) list.push(["game", "Play next game", "Up to and including your next game"]);
+  if (nextGame(c)) list.push(["coach", "Coach next game", "Live, from the bench"], ["game", "Sim next game", "Up to and including your next game"]);
   // With nothing of yours to play, the next milestone is the useful button.
   else list.push(s.selection ? ["end", "Sim to the end of the season", "Plays out every tournament"] : ["national", "Sim to the national tournament", "Stops when the brackets are out"], ["day", "Next day with games", "One day of everyone else’s games"]);
   list.push(["week", "Sim a week", "Seven days"], ["month", "Sim a month", "Thirty days"]);
@@ -97,6 +118,7 @@ function simOptions(c) {
 function playCareerDay(c, season) {
   const before = { standings: !!c.season.standings, selection: !!c.season.selection, done: c.season.done };
   const today = season.playDay(), games = today.games.filter(g => mine(c, g));
+  if (games.length) delete c.live;
   const note = (text, more = {}) => { c.news.unshift({ day: today.day, text, ...more }); c.news.length = Math.min(c.news.length, NEWS_KEPT); };
   const name = id => c.league.teams.find(t => t.id === id).school;
   for (const g of games) {

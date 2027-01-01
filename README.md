@@ -6,7 +6,9 @@ You're the head coach. Choose any of 360 programs, take over before the first ga
 lineup, playing time, offense, defense and style. Play one game at a time or sim a week, a month or to
 the next milestone, through conference tournaments and three postseason tournaments.
 
-**Not in yet:** coaching a game live, recruiting, transfers, NIL, player growth, facilities and finances.
+Coach a game live from the bench (subs, timeouts, packages, style, fouling on purpose) or sim it.
+
+**Not in yet:** recruiting, transfers, NIL, player growth, facilities and finances.
 Rosters stay the same from season to season for now. Decisions already made about all of these are in
 [docs/design-notes.md](docs/design-notes.md).
 
@@ -43,6 +45,7 @@ GitHub Pages serves the main branch as it is, so pushing to main publishes.
 | `js/save.js` | Saving careers in the browser |
 | `js/ui.js` | Exhibition page, box scores, and drawing the page |
 | `js/pages.js` | The career screens |
+| `js/live.js` | Coaching a game from the bench |
 | `js/main.js` | What the buttons do |
 
 Everything up to `season.js` never touches the page or unseeded random numbers, so the same seed gives

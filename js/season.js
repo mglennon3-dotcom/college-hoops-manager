@@ -392,15 +392,19 @@ class Season {
     if (this.health) s.cases = Object.fromEntries([...this.health.cases].filter(([, c]) => c.backOn + c.injury.lingerDays > s.day - 40));
     return today;
   }
-  playFixture(f, today) {
+  /** The record of a game about to be played: who is out, and both teams' plans. */
+  prepare(f, today) {
     const s = this.state, home = this.teams.get(f.home), away = this.teams.get(f.away);
     const now = this.availability(f.day, today, home, away);
     const plan = this.opts.plan?.(f) ?? {};
-    const game = {
+    return {
       id: f.id, seed: `${s.seed}|g${f.id}`, kind: f.kind, home: f.home, away: f.away, day: f.day, neutral: f.neutral,
       out: [...now.out], conditions: [...now.conditions],
       ...(f.cup && { cup: f.cup, round: f.round }), ...(plan.packages && { packages: plan.packages }), ...(plan.orders && { orders: plan.orders }),
     };
+  }
+  playFixture(f, today) {
+    const s = this.state, home = this.teams.get(f.home), away = this.teams.get(f.away), game = this.prepare(f, today);
     const result = simulateGame(home, away, { ...replayOptions(game), rules: this.rules, without: this.opts.without });
     for (const { period: _period, clock: _clock, ...injury } of result.injuries) {
       if (injury.severity === 'knock') continue;

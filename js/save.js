@@ -39,6 +39,6 @@ async function saveCareer(c) {
 }
 async function deleteCareer(id) {
   SAVES = SAVES.filter(s => s.id !== id);
-  await DB.put("list", SAVES); await DB.del(`c:${id}`);
+  await DB.put("list", SAVES); await DB.del(`c:${id}`); await DB.del(`live:${id}`);
 }
 const newId = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;

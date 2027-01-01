@@ -91,13 +91,15 @@ function rankMap() {  // worked out once per day: it reads every game
   return rankMap;
 }
 const ranked = id => { const n = rankMap().at.get(id); return n <= 25 ? `<span class="rank">${n}</span> ` : ""; };
+const simAct = id => (id === "coach" ? 'data-a="coach"' : `data-a="sim" data-v="${id}"`);
 function viewCareer() {
+  if (UI.page === "live") return viewLive();
   const t = careerTeam(C), s = C.season, conf = confOf(t), place = conferenceStandings(conf, s).indexOf(t.id) + 1, opt = simOptions(C);
   const phase = { nonconference: "Non-conference", conference: nextGame(C) ? "Conference play" : "Regular season over", conferenceTournament: "Conference tournament", national: "Tournament time", over: "Season over" }[phaseOf(C)];
   return `<header class="mast" style="--club:${t.color}"><div class="wrap gut"><div class="mast-in"><div class="ident"><span class="disc" style="background:${t.color}">${esc(t.abbr.slice(0, 2))}</span><div><p class="eyebrow">${seasonLabel(C.startYear)}, ${phase}${s.done ? "" : `, ${dateOf(C, s.day)}`}</p><h1>${esc(t.school)}</h1></div></div>
       <div class="mast-r"><dl class="kpis"><div><dt>Record</dt><dd>${rec(t.id)}</dd></div><div><dt>Conference</dt><dd>${rec(t.id, true)}${rec(t.id, true) === "0-0" ? "" : `, ${ordinal(place)}`}</dd></div><div><dt>National rank</dt><dd>${rankMap().at.get(t.id)}</dd></div></dl>
-      ${s.done ? `<button class="btn primary" data-a="nextseason">Next season</button>` : `<div class="playbox"><div class="playbtn"><button data-a="sim" data-v="${opt[0][0]}">${opt[0][1]}</button><button data-a="menu" aria-expanded="${UI.menu}" aria-label="More ways to sim">▾</button></div>
-        ${UI.menu ? `<div class="playmenu">${opt.slice(1).map(([id, l, d]) => `<button data-a="sim" data-v="${id}"><b>${l}</b><small>${d}</small></button>`).join("")}<label><input type="checkbox" id="stopinj" data-c="stopinj" ${C.stopForInjuries ? "checked" : ""}> Stop if a regular is hurt for 8 days or more</label></div>` : ""}</div>`}</div></div>
+      ${s.done ? `<button class="btn primary" data-a="nextseason">Next season</button>` : `<div class="playbox"><div class="playbtn"><button ${simAct(opt[0][0])}>${opt[0][1]}</button><button data-a="menu" aria-expanded="${UI.menu}" aria-label="More ways to sim">▾</button></div>
+        ${UI.menu ? `<div class="playmenu">${opt.slice(1).map(([id, l, d]) => `<button ${simAct(id)}><b>${l}</b><small>${d}</small></button>`).join("")}<label><input type="checkbox" id="stopinj" data-c="stopinj" ${C.stopForInjuries ? "checked" : ""}> Stop if a regular is hurt for 8 days or more</label></div>` : ""}</div>`}</div></div>
       <nav class="tabs" aria-label="Sections">${PAGES.map(([k, l]) => `<button data-a="go" data-v="${k}" ${UI.page === k ? 'aria-current="page"' : ""}>${l}</button>`).join("")}<button data-a="go" data-v="saves" ${UI.page === "saves" ? 'aria-current="page"' : ""}>Saves</button></nav></div></header>
     <main class="wrap gut page">${UI.notice ? `<p class="notice" role="status">${esc(UI.notice)}</p>` : ""}${VIEWS[UI.page]()}</main>`;
 }
@@ -151,7 +153,6 @@ const VIEWS = {
         : [OFFENSE_IDS.filter(x => matchup(x, id) < 0).map(x => OFFENSES[x].name).join(", ") || "–", OFFENSE_IDS.filter(x => matchup(x, id) > 0).map(x => OFFENSES[x].name).join(", ")])];
       if (C.packages[kind] === id) r.cls = "me"; return r; }));
     const tr = startingTraits(t.players);
-    const dial = ([key, name, low, high, cost], v, a) => `<div class="dial"><div><b>${name}</b><p class="small muted">${cost}</p></div><div class="seg" role="group" aria-label="${name}">${[-2, -1, 0, 1, 2].map(n => `<button data-a="${a}" data-v="${key}:${n}" aria-pressed="${n === v}" aria-label="${n < 0 ? low : n > 0 ? high : "Normal"}${Math.abs(n) === 2 ? ", a lot" : ""}">${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}</button>`).join("")}</div><p class="small muted ends"><span>${low}</span><span>${high}</span></p></div>`;
     return `${card("Packages", `<div class="grid2">${pack("offense", OFFENSE_IDS, OFFENSES)}${pack("defense", DEFENSE_IDS, DEFENSES)}</div>${opp ? matchupText(t, C.packages, opp, opp.packages) : ""}`)}
       ${card("Settings", `<div class="dials">${STYLE_DIALS.map(d => dial(d, o.style[d[0]], "style")).join("")}${ORDER_DIALS.map(d => dial(d, o[d[0]], "order")).join("")}
         <div class="dial"><div><b>Up three in the last seconds</b><p class="small muted">Fouling gives up two free throws to take away the tying three.</p></div>${seg("foul3", [["", "Staff decides"], ["1", "Foul"], ["0", "Defend"]], o.foulUpThree === null ? "" : String(o.foulUpThree), "Up three late")}</div></div>`)}
@@ -212,6 +213,8 @@ const VIEWS = {
     return `<button class="btn back" data-a="back">Back</button>${gameHtml()}`;
   },
 };
+/* A setting from −2 to 2, sent to action `a` as key:value. */
+const dial = ([key, name, low, high, cost], v, a) => `<div class="dial"><div><b>${name}</b><p class="small muted">${cost}</p></div><div class="seg" role="group" aria-label="${name}">${[-2, -1, 0, 1, 2].map(n => `<button data-a="${a}" data-v="${key}:${n}" aria-pressed="${n === v}" aria-label="${n < 0 ? low : n > 0 ? high : "Normal"}${Math.abs(n) === 2 ? ", a lot" : ""}">${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}</button>`).join("")}</div><p class="small muted ends"><span>${low}</span><span>${high}</span></p></div>`;
 const energyWord = e => (e >= 1.12 ? "Exhausting" : e > 1.02 ? "Tiring" : e < 0.98 ? "Easy" : "Normal");
 const STYLE_DIALS = [["pace", "Pace", "Slower", "Faster", "More possessions help the better team; fewer keep an underdog close. Playing fast is tiring."], ["pressure", "Defensive aggression", "Sit back", "Pressure", "Forces turnovers, but commits fouls, leaves openings at the rim and tires your players."],
   ["crashBoards", "Crash the boards", "Get back", "Crash", "More second chances, more fast breaks against you."], ["threes", "Three-point volume", "Fewer", "More", "Threes make results swing more."]];

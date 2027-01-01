@@ -47,6 +47,7 @@ function toast(text) {
 const usualPackages = () => { UI.offense = { away: "", home: "" }; UI.defense = { away: "", home: "" }; };
 
 const ACTIONS = {
+  ...LIVE_ACTIONS,
   play: () => playGame(""),
   replay: () => { if (UI.seed.trim()) playGame(UI.seed); else toast("Type a seed first."); },
   swap: () => { [UI.home, UI.away] = [UI.away, UI.home]; for (const k of ["offense", "defense"]) UI[k] = { home: UI[k].away, away: UI[k].home }; },
@@ -64,7 +65,7 @@ const ACTIONS = {
   keep: () => { UI.confirm = null; },
   delete: async id => { UI.confirm = null; await deleteCareer(id); render(); },
   continue: async id => {
-    try { openCareer(loadCareer(await DB.get(`c:${id}`))); } catch (e) { UI.notice = e.message; }
+    try { openCareer(loadCareer(await DB.get(`c:${id}`))); await resumeLive(); } catch (e) { UI.notice = e.message; }
     render();
   },
   pick: id => { UI.pick = id; setTimeout(() => document.getElementById("program")?.scrollIntoView({ block: "nearest" }), 0); },
@@ -94,7 +95,7 @@ function visit(page, who) {
   Object.assign(UI, { page, who, menu: false }); scrollTo(0, 0);
 }
 function openCareer(c) {
-  C = c; G = null; openSeason(C);
+  C = c; G = null; LIVE = null; delete C.live; openSeason(C);
   Object.assign(UI, { screen: "career", page: "home", stack: [], menu: false, notice: "", standConf: null, cup: null }); clearLink(); scrollTo(0, 0);
 }
 /* Saves in the background, and says so only when it fails. */
@@ -125,6 +126,7 @@ async function simulate(target) {
 }
 
 const CHANGES = {
+  ...LIVE_CHANGES,
   team: (side, el) => { UI[side] = el.value; UI.offense[side] = UI.defense[side] = ""; },
   offense: (side, el) => { UI.offense[side] = el.value; },
   defense: (side, el) => { UI.defense[side] = el.value; },

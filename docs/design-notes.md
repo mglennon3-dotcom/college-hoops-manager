@@ -16,7 +16,7 @@ Decisions and constraints for features, most of them not built yet.
 
 Suggested next: pick a school and play a season as its coach. Not yet agreed where it goes in the order below.
 
-## Playing a season (not built)
+## Playing a season (built)
 
 **Decided by the project owner:** the player can manage a game as it is played, or simulate games
 and periods of time.
@@ -31,8 +31,13 @@ and periods of time.
   exists today; the selection scores already rank every team, so the next 32 can fill the other two.
 - Suggested: a longer simulation stops when something needs the coach, such as an injury to a key
   player.
-- The engine plays a whole game in one go today. Live coaching needs it to pause at stoppages and
-  take orders, and a replay then has to store those orders along with the seed.
+- **Live coaching (built).** The engine pauses at every change of possession and whistle. Calls are kept
+  with the number of the stop they came at, and playing a game again makes them again, so a coached game
+  is stored as its seed and calls. Subs wait for a whistle; a timeout needs the ball or a whistle. Each
+  team has four, at most three carry into the second half, and overtime adds one (NCAA 2020-21 media
+  timeout format, rule 5-14.10). Against an identical team over 4,000 games, never substituting costs
+  about 2.5 points a game, and timeouts alone change nothing measurable: they give a little rest and a chance to sub. Opposing coaches don't
+  call timeouts or change packages during a game yet.
 
 **Build order, set by the project owner:** packages, staff and injuries (done), then facilities
 starting with the arena, then momentum and surprise seasons, then the new player ratings and
