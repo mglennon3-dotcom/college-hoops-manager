@@ -220,8 +220,8 @@ counting it twice. Re-run the calibration and bump `ENGINE_VERSION` afterwards.
 
 ## Coaching staff (not built)
 
-The only thing decided so far is that staff scouting ability sets how accurate potential
-estimates are. Suggested jobs, awaiting the owner's edits:
+**Decided by the project owner:** the staff has these six jobs, and its scouting ability sets
+how accurate potential estimates are.
 
 | Job | What it improves |
 |---|---|
