@@ -54,16 +54,16 @@ export const CONFERENCE_PLANS: readonly ConferencePlan[] = [
 
 export const LEAGUE_TUNING = {
   /** Spread of team quality inside a conference, points per 100 possessions. */
-  teamSpread: 4.7,
+  teamSpread: 3.5,
   /** Extra one-sided spread, so most leagues have a program or two well clear of the rest. */
-  standoutSpread: 5,
+  standoutSpread: 5.7,
   /** Some programs are stuck far below their league. */
   strugglerChance: 0.09,
-  strugglerSpread: 7,
-  strugglerLimit: 16,
+  strugglerSpread: 8,
+  strugglerLimit: 20,
   /** Quality above the line flattens out and can never gain more than the room above it. */
-  eliteLine: 26,
-  eliteRoom: 10,
+  eliteLine: 28,
+  eliteRoom: 12,
   /** Conferences weaker than this play their tournament on the better seed's floor. */
   campusTournamentBelow: 1,
   /**
@@ -80,7 +80,7 @@ const DEPTH = [0.62, 0.42, 0.28, 0.14, 0, -0.12, -0.25, -0.4, -0.6, -1, -1.3, -1
 const BENCH_POSITIONS: readonly Position[] = [2, 4, 1, 3, 5, 2, 4, 1];
 
 /** Typical shape of each position in deviations, indexed by position - 1. */
-const SHAPE: Record<Exclude<keyof Ratings, 'usage' | 'stamina'>, readonly number[]> = {
+const SHAPE: Record<Exclude<keyof Ratings, 'usage' | 'stamina' | 'durability'>, readonly number[]> = {
   rim: [-0.35, -0.15, 0.05, 0.25, 0.5],
   mid: [0.2, 0.2, 0.1, -0.1, -0.3],
   three: [0.25, 0.35, 0.2, -0.15, -0.8],
@@ -128,6 +128,7 @@ export function makePlayer(
     weights += w;
   }
   ratings.stamina = toRating(rng.normal(0, 1));
+  ratings.durability = 50; // set by generateLeague from its own stream
   ratings.usage = 50; // set once the whole roster is known
   return {
     id, name, position, year,
@@ -210,6 +211,7 @@ export function generateLeague(seed: string): League {
   const rng = new Rng(`league|${seed}`);
   // Its own stream, so staff changes never reshuffle schools and players.
   const strugglerRng = new Rng(`strugglers|${seed}`);
+  const durabilityRng = new Rng(`durability|${seed}`);
   const packageRng = new Rng(`packages|${seed}`);
   const staffRng = new Rng(`staff|${seed}`);
   const places = new Set<string>();
@@ -236,6 +238,7 @@ export function generateLeague(seed: string): League {
         pace: rng.normal(), threes: rng.normal(), crashBoards: rng.normal(), pressure: rng.normal(),
       };
       const players = makeRoster(rng, id, quality);
+      for (const p of players) p.ratings.durability = toRating(durabilityRng.normal());
       teams.push({
         id,
         school,

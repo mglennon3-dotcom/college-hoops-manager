@@ -22,6 +22,7 @@
       case 'defReb': return `${who} rebound`;
       case 'turnover': return `${who} turnover${other ? `, stolen by ${other}` : ''}`;
       case 'foul': return `Foul on ${who}${other ? ` (fouled ${other})` : ''}`;
+      case 'injury': return `${who} is hurt and leaves the game`;
       case 'offFoul': return `Offensive foul on ${who}`;
     }
   }

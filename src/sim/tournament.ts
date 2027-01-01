@@ -33,24 +33,24 @@ export const TOURNAMENT = {
   fieldSize: 68,
   regions: 4,
   seedsPerRegion: 16,
-  rounds: ['Round of 64', 'Round of 32', 'Sweet 16', 'Elite 8'],
+  rounds: ['First Round', 'Second Round', 'Regional Semifinal', 'Regional Final'],
   /** First-round order within a region, so winners meet in the right places. */
   bracketOrder: [1, 16, 8, 9, 5, 12, 4, 13, 6, 11, 3, 14, 7, 10, 2, 15],
 } as const;
 
 export const SELECTION_TUNING = {
   /** Weight on results against a bubble team's expectation; the rest is the power rating. */
-  resumeWeight: 0.4,
+  resumeWeight: 0.25,
   pointsPerWin: 2.6,
   /** The committee sees teams a little differently than any formula does. */
-  committeeNoise: 1,
+  committeeNoise: 0.6,
   /** Margin spread of one game in points per 100 possessions, for expected wins. */
   logisticScale: 9.3,
 } as const;
 
 /** Single elimination with byes for the top of the standings. */
 export function conferenceTournament(
-  standings: readonly string[], play: PlayGame,
+  standings: readonly string[], play: (a: string, b: string, round: number) => string,
 ): string {
   let size = 1;
   while (size < standings.length) size *= 2;
@@ -60,11 +60,11 @@ export function conferenceTournament(
     order = order.flatMap((s) => [s, n - 1 - s]);
   }
   let alive: (string | undefined)[] = order.map((i) => standings[i]);
-  while (alive.length > 1) {
+  for (let round = 0; alive.length > 1; round++) {
     const next: (string | undefined)[] = [];
     for (let i = 0; i < alive.length; i += 2) {
       const a = alive[i], b = alive[i + 1];
-      next.push(a && b ? play(a, b, 'Conference tournament') : a ?? b);
+      next.push(a && b ? play(a, b, round) : a ?? b);
     }
     alive = next;
   }
@@ -110,7 +110,7 @@ export function nationalTournament(
   const field = ranked.filter((id) => chosen.has(id));
   const rank = new Map(field.map((id, i) => [id, i]));
 
-  // First Four: the last four at-large teams, and the last four teams overall.
+  // Play-in: the last four at-large teams, and the last four teams overall.
   const bubble = atLarge.slice(-4);
   const bottom = field.filter((id) => !bubble.includes(id)).slice(-4);
   const pairs = [bubble, bottom].flatMap((g) => [[g[0]!, g[3]!], [g[1]!, g[2]!]]);
@@ -162,7 +162,7 @@ export function nationalTournament(
         teamId, seed: s + 1, region, autoBid: auto.has(teamId),
       }));
       entries.push(...made);
-      bySeed.set(s + 1, made.length === 2 ? meet('First Four', region, made[0]!, made[1]!) : made[0]!);
+      bySeed.set(s + 1, made.length === 2 ? meet('Play-In', region, made[0]!, made[1]!) : made[0]!);
     }
     openers.push(bySeed);
   }
@@ -175,8 +175,8 @@ export function nationalTournament(
     }
     regionWinners.push(alive[0]!);
   }
-  const x = meet('Final Four', null, regionWinners[0]!, regionWinners[3]!);
-  const y = meet('Final Four', null, regionWinners[1]!, regionWinners[2]!);
-  const champion = meet('Championship', null, x, y).teamId;
+  const x = meet('National Semifinal', null, regionWinners[0]!, regionWinners[3]!);
+  const y = meet('National Semifinal', null, regionWinners[1]!, regionWinners[2]!);
+  const champion = meet('National Championship', null, x, y).teamId;
   return { field: entries, games, champion };
 }

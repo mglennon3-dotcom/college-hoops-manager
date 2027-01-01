@@ -2,8 +2,9 @@
 
 Decisions and constraints for features, most of them not built yet.
 
-**Build order, set by the project owner:** packages, then staff, then facilities. Academics and
-finances are on the list too. Recruiting waits for now.
+**Build order, set by the project owner:** packages, staff and injuries (done), then facilities
+starting with the arena, then the new player ratings and archetypes. Academics and finances are on
+the list too. Recruiting waits for now.
 
 ## Recruiting (not built)
 
@@ -42,6 +43,33 @@ recruits bust, and some two- and three-stars develop into very good players.
 Suggested, awaiting the owner's edits: a recruiting board that sorts and filters by stars,
 position and archetype, with a page per recruit showing the staff's estimated ratings and
 potential. Show estimates as estimates (a range that narrows with scouting), not as exact values.
+
+## Transfers (not built)
+
+Real-world targets, supplied by the project owner:
+
+- **Main target:** in 2025, about 35-40% of Division I men's players entered the portal in that one
+  year. Rates vary by year and by how transfers are counted. Source still wanted.
+- An older figure, about 33% transferring at some point in a whole career [1], predates the portal
+  and no longer fits with the yearly rate above.
+- In the 2025-26 academic year, 29% of Division I men's players who entered the transfer portal
+  did not compete at another NCAA school. So entering the portal has to carry real risk. The
+  article below does not cover this one; a source is still wanted.
+
+From [1], which covers 2012 to 2017, before the portal, immediate eligibility and NIL. Use these for the
+shape of transfers, not the volume:
+
+- A team lost about 1.7 players a year with a stable head coach, and about 2.3 to 2.6 with two or
+  three coaching changes over six years.
+- Nearly 60% of transfers left Division I altogether.
+- Players did not mostly move up: 49% went to a team with a better record, and two thirds to one
+  within 20 points of winning percentage.
+- Transfers moved a little closer to home on average, 747 miles away before and 644 after.
+- Nearly three in four players first chose a school within 1,000 miles of home, which matters for recruiting too.
+
+[1] [Athletic Director U, Investigating College Basketball's Transfer Movement](https://athleticdirectoru.com/articles/investigating-college-basketballs-transfer-movement/)
+
+Add both to the calibration report when transfers are built.
 
 ## Player archetypes (not built)
 
@@ -305,6 +333,36 @@ pleasing one does not satisfy the rest. Also suggested: their generosity follows
 back, like a tournament trip or a new arena.
 
 Staff already carry a salary, so the first budget line exists.
+
+## Injuries (built)
+
+**Decided by the project owner:** injuries have different severities, some linger, a hurt player
+can play through some of them at a cost to his ratings, the manager decides whether he does, and
+the trainer advises.
+
+Built in `src/sim/injuries.ts`; rates and effects are in [features.md](features.md). Over a season
+every team follows its trainer. The page lets you bring in a midseason injury report and make each
+call yourself. Still to do: carrying these choices through a season you manage, and choosing to
+send someone back in during a game.
+
+## Conference moves (not built)
+
+**Decided by the project owner:** teams can move between conferences, but it does not happen often.
+Reshuffles come every 7-10 years, read as a wave in which several teams move at once, with little or
+no movement in between.
+
+- Moves are based on program performance and location (also the owner's decision).
+- Needs multi-season play first, and a place on the map for every school, which none has today.
+  Recruits' distance from home would use the same locations.
+- Conference size is not fixed in the schedule or tournament code, but an odd-sized conference has
+  to play a full double round robin, so a move that leaves one with 13 or more teams and an odd
+  count would need a schedule change. Conference strength would come from its members.
+
+## Names
+
+**Decided by the project owner:** no real tournament names in the game. Rounds are Play-In, First
+Round, Second Round, Regional Semifinal, Regional Final, National Semifinal and National
+Championship. Real names appear only in the calibration report, where it cites real data.
 
 ## Open questions
 

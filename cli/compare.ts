@@ -1,5 +1,5 @@
 /**
- * Measures what packages and coaching staffs change, and writes docs/features.md.
+ * Measures what packages, coaching staffs and injuries change, and writes docs/features.md.
  * Seasons are replayed with the same leagues and schedules, with and without each feature.
  *   npm run compare
  */
@@ -8,16 +8,19 @@ import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import {
   ACTIVE_STAFF_RATINGS, generateLeague, rankPackages, rosterStrength, simulateGame, simulateSeason,
-  STAFF_JOBS, STAFF_RATINGS, type Feature, type Packages, type Staff, type Team,
+  STAFF_JOBS, STAFF_RATINGS, type Condition, type Feature, type Packages, type Staff, type Team,
 } from '../src/sim/index.ts';
 import { merge, type Totals } from './aggregate.ts';
 
-const SEASONS = 24;
+const SEASONS = 16;
 const GAMES = 8000;
+/** About how many players appear for a team in a game, for the injury rate. */
+const PLAYERS_PER_GAME = 9.3;
 const VARIANTS: readonly (readonly [key: string, label: string, without: Feature[]])[] = [
   ['plain', 'Neither', ['packages', 'staff']],
   ['packages', 'Packages', ['staff']],
-  ['full', 'Packages and staff', []],
+  ['full', 'Packages and staff', ['injuries']],
+  ['injuries', 'With injuries too', []],
 ];
 
 /** Sets every staff rating to `base`, then the ones matching `raise` to `to`. */
@@ -70,6 +73,23 @@ function seasonJob(seed: string): Totals {
       const diff = s.ratings.net.get(g.home)! - s.ratings.net.get(g.away)! + (g.neutral ? 0 : s.ratings.homeEdge);
       if (diff > 0 !== g.homeScore > g.awayScore) add(`${key}:upsets`, 1);
     }
+    if (key === 'injuries') {
+      for (const i of s.injuries) {
+        add(`injury:${i.severity}`, 1);
+        add(i.practice ? 'injury:practice' : 'injury:game', 1);
+        if (i.days >= 10) add('injury:ten', 1);
+      }
+      const lost = new Map<string, number>();
+      for (const i of s.injuries) lost.set(i.teamId, (lost.get(i.teamId) ?? 0) + Math.min(i.days, Math.max(0, 154 - i.day)));
+      for (const team of league.teams) {
+        const r = team.staff.trainer.ratings;
+        const level = (r.prevention + r.diagnosis + r.rehab) / 3;
+        const group = level >= 57 ? 'good' : level <= 43 ? 'poor' : 'middle';
+        add(`lost:${group}`, lost.get(team.id) ?? 0);
+        add(`lostTeams:${group}`, 1);
+      }
+      add('injury:teamGames', 2 * s.games.length);
+    }
     return s.ratings.net;
   });
   // Change in each team's rating against how good its staff is.
@@ -91,7 +111,9 @@ function gamesJob(name: string): Totals {
     const base = ordinary[i % ordinary.length]!;
     let a: Team, b: Team;
     let mine: Partial<Packages> = {}, theirs: Partial<Packages> = {};
-    let without: Feature[] = [];
+    let without: Feature[] = ['injuries'];
+    let out: ReadonlySet<string> = new Set();
+    let conditions: ReadonlyMap<string, Condition> = new Map();
     const e = EXPERIMENTS[name];
     if (e) {
       a = withStaff(base, 'a', e.raise, e.to);
@@ -100,11 +122,16 @@ function gamesJob(name: string): Totals {
       a = { ...base, id: 'a' };
       b = { ...base, id: 'b' };
       const rank = rankPackages(base);
-      without = ['staff'];
-      if (name === 'offenseFit') { mine = { offense: rank.offense[0]! }; theirs = { offense: rank.offense.at(-1)! }; }
+      without = ['staff', 'injuries'];
+      const star = [...base.players].sort((x, y) => y.overall - x.overall)[0]!;
+      if (name === 'starOut') { b = { ...b, players: b.players.map((p) => ({ ...p, id: `b${p.id}` })) }; out = new Set([star.id]); }
+      else if (name === 'starHurt') {
+        b = { ...b, players: b.players.map((p) => ({ ...p, id: `b${p.id}` })) };
+        conditions = new Map([[star.id, { penalty: 5, risk: 1, injury: { teamId: 'a', playerId: star.id, name: star.name, severity: 'minor', kind: 'ankle sprain', days: 5, playThrough: true, penalty: 5, lingerDays: 0 } }]]);
+      } else if (name === 'offenseFit') { mine = { offense: rank.offense[0]! }; theirs = { offense: rank.offense.at(-1)! }; }
       else { mine = { defense: rank.defense[0]! }; theirs = { defense: rank.defense.at(-1)! }; }
     }
-    const g = simulateGame(a, b, { seed: `${name}${i}`, neutral: true, without, packages: { home: mine, away: theirs } });
+    const g = simulateGame(a, b, { seed: `${name}${i}`, neutral: true, without, out, conditions, packages: { home: mine, away: theirs } });
     t[`${name}:margin`]! += g.home.score - g.away.score;
     if (g.home.score > g.away.score) t[`${name}:wins`]!++;
   }
@@ -121,7 +148,7 @@ if (!isMainThread) {
 } else {
   const jobs: Job[] = [
     ...Array.from({ length: SEASONS }, (_, i) => ({ season: `compare-${i}` })),
-    ...[...Object.keys(EXPERIMENTS), 'offenseFit', 'defenseFit'].map((games) => ({ games })),
+    ...[...Object.keys(EXPERIMENTS), 'offenseFit', 'defenseFit', 'starOut', 'starHurt'].map((games) => ({ games })),
   ];
   const workers = availableParallelism();
   const parts = await Promise.all(Array.from({ length: workers }, (_, w) => new Promise<Totals>((resolve, reject) => {
@@ -137,14 +164,15 @@ if (!isMainThread) {
   const pct = (x: number): string => `${(100 * x).toFixed(1)}%`;
   const games = (name: string, label: string): string =>
     `| ${label} | ${signed(g(`${name}:margin`) / GAMES)} | ${pct(g(`${name}:wins`) / GAMES)} |`;
+  const teamSeasons = g('n');
   const n = g('n');
   const cov = g('xy') / n - (g('x') / n) * (g('y') / n);
   const varX = g('xx') / n - (g('x') / n) ** 2;
   const text = [
-    '# What packages and staff change', '',
-    `Written by \`npm run compare\`. The same ${SEASONS} leagues and schedules are played three times.`, '',
+    '# What packages, staff and injuries change', '',
+    `Written by \`npm run compare\`. The same ${SEASONS} leagues and schedules are played four times.`, '',
     '## Across the league', '',
-    `| | ${VARIANTS.map(([, label]) => label).join(' | ')} |`, '|---|---:|---:|---:|',
+    `| | ${VARIANTS.map(([, label]) => label).join(' | ')} |`, `|---|${'---:|'.repeat(VARIANTS.length)}`,
     line('Points per team', (k) => (perGame(k, 'pts') / 2).toFixed(1)),
     line('Possessions per team', (k) => perGame(k, 'poss').toFixed(1)),
     line('Spread between teams (standard deviation, per 100 possessions)', (k) => Math.sqrt(g(`${k}:sd2`) / g('seasons')).toFixed(1)),
@@ -158,8 +186,20 @@ if (!isMainThread) {
     '| Change | Margin | Wins |', '|---|---:|---:|',
     ...Object.entries(EXPERIMENTS).map(([name, e]) => games(name, `${e.label} instead of 50`)),
     games('offenseFit', 'Best-suited offense instead of the worst-suited'),
-    games('defenseFit', 'Best-suited defense instead of the worst-suited'), '',
-    'Recruiting, player development and trainer ratings, and the strength coach’s strength and athleticism, do nothing yet: they need recruiting, player growth, injuries and new player ratings.', '',
+    games('defenseFit', 'Best-suited defense instead of the worst-suited'),
+    games('starOut', 'Best player sits out'),
+    games('starHurt', 'Best player plays hurt, 5 points off every skill'), '',
+    '## Injuries', '',
+    '| | Real | Simulated |', '|---|---:|---:|',
+    `| Time-loss injuries in games, per 1,000 player-games [1] | 8.9 | ${((1000 * g('injury:game')) / (g('injury:teamGames') * PLAYERS_PER_GAME)).toFixed(1)} |`,
+    `| Game rate against practice rate, per player per day on the floor [2] | 2.1 times | set to match |`,
+    `| Cost 10 days or more [3] | 25% | ${pct(g('injury:ten') / (g('injury:game') + g('injury:practice')))} |`, '',
+    `A team averages ${((g('injury:game') + g('injury:practice')) / teamSeasons).toFixed(1)} injuries a season: ${(['minor', 'moderate', 'serious', 'season'] as const).map((k) => `${(g(`injury:${k}`) / teamSeasons).toFixed(1)} ${k === 'season' ? 'season-ending' : k}`).join(', ')}. Players lose ${(g('lost:good') / g('lostTeams:good')).toFixed(0)} days a season on teams with a good athletic trainer (57 or better) and ${(g('lost:poor') / g('lostTeams:poor')).toFixed(0)} with a poor one (43 or worse).`, '',
+    'These numbers come from search results, not the papers themselves, which are blocked from the machine this was built on. The split between severities beyond the 10-day figure, the ratings hit, and how often injuries linger are my own estimates.', '',
+    '1. [The First Decade of Web-Based Sports Injury Surveillance: boys’ and men’s basketball, Journal of Athletic Training 53(11), 2018](https://cdr.lib.unc.edu/downloads/x920g754x), 2004-05 to 2013-14.',
+    '2. [Epidemiology of Injuries in NCAA Men’s Basketball: 2014-2015 Through 2018-2019, Journal of Athletic Training](https://pubmed.ncbi.nlm.nih.gov/34280288/), 2014-15 to 2018-19.',
+    '3. [Descriptive Epidemiology of Collegiate Men’s Basketball Injuries, 1988-1989 Through 2003-2004](https://pmc.ncbi.nlm.nih.gov/articles/PMC1941286), 1988-89 to 2003-04, through a secondary summary.', '',
+    'Recruiting and player development ratings, and the strength coach’s strength and athleticism, do nothing yet: they need recruiting, player growth and new player ratings.', '',
   ].join('\n');
   writeFileSync('docs/features.md', text);
   console.log(text);

@@ -26,12 +26,13 @@ export const STAFF_LABELS: Record<StaffJob, string> = {
 
 /**
  * Ratings the engine uses today. The rest wait for features that do not exist yet:
- * recruiting, player growth, injuries, and strength and athleticism ratings for players.
+ * recruiting, player growth, and strength and athleticism ratings for players.
  */
 export const ACTIVE_STAFF_RATINGS: ReadonlySet<string> = new Set([
   'offense.playDesign', 'offense.shootingInstruction', 'offense.adjustments',
   'defense.scheme', 'defense.opponentPrep', 'defense.adjustments',
   'strength.conditioning',
+  'trainer.prevention', 'trainer.diagnosis', 'trainer.rehab',
 ]);
 
 const STAFF_TUNING = {

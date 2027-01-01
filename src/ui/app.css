@@ -49,6 +49,13 @@ legend { font-weight: 600; padding: 0 .3rem; }
 fieldset label { display: block; margin-bottom: .5rem; }
 fieldset p, .packages > p { margin: .3rem 0 0; color: var(--muted); font-size: .9rem; }
 .packages > div, .staffs { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: .6rem; }
+.report { list-style: none; margin: 0; padding: 0; }
+.report li { padding: .5rem 0; border-top: 1px solid var(--line); }
+.report li:first-child { border-top: 0; }
+.report .options { margin-top: .4rem; }
+.report label { display: inline-flex; gap: .35rem; align-items: center; min-height: 2.5rem; margin: 0 1rem 0 0; }
+.report input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
+.packages .options { display: flex; margin-top: .6rem; }
 .packages, .seed, form .error { grid-column: 1 / -1; margin: 0; }
 .seed div { display: flex; gap: .5rem; align-items: end; margin-top: .6rem; }
 .seed label { flex: 0 1 18rem; }

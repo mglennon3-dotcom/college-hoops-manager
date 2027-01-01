@@ -15,6 +15,16 @@ test('the sim uses only exactly reproducible operations', () => {
   }
 });
 
+test('the game does not use real tournament branding', () => {
+  for (const dir of ['../src/sim/', '../src/ui/']) {
+    const url = new URL(dir, import.meta.url);
+    for (const file of readdirSync(url)) {
+      const text = readFileSync(new URL(file, url), 'utf8');
+      expect(text.match(/Sweet (16|Sixteen)|Elite (8|Eight)|Final Four|First Four|March Madness|Big Dance/i)?.[0], file).toBeUndefined();
+    }
+  }
+});
+
 test('exp and ln match the built-ins closely', () => {
   for (let x = -20; x <= 20; x += 0.37) {
     expect(Math.abs(exp(x) / Math.exp(x) - 1)).toBeLessThan(1e-13);

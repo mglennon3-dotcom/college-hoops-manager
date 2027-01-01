@@ -1,9 +1,11 @@
 <script lang="ts">
   import {
-    DEFENSES, ENGINE_VERSION, generateLeague, matchup, OFFENSES, simulateGame,
-    type DefenseId, type GameResult, type OffenseId, type Packages, type Side, type Team,
+    DEFENSES, ENGINE_VERSION, generateLeague, matchup, OFFENSES, midseasonReport, simulateGame, trainerAdvice,
+    type Condition, type DefenseId, type GameResult, type OffenseId, type Packages, type Side, type Team,
   } from '../sim/index.ts';
   import Box from './Box.svelte';
+  import GameInjuries from './GameInjuries.svelte';
+  import InjuryReport from './InjuryReport.svelte';
   import PackagePicker from './PackagePicker.svelte';
   import Plays from './Plays.svelte';
   import Staff from './Staff.svelte';
@@ -28,6 +30,8 @@
   let homeDefense = $state<DefenseId | ''>(linked?.homePackages.defense ?? '');
   let awayOffense = $state<OffenseId | ''>(linked?.awayPackages.offense ?? '');
   let awayDefense = $state<DefenseId | ''>(linked?.awayPackages.defense ?? '');
+  let report = $state(linked?.report ?? '');
+  let decisions = $state<Record<string, boolean>>(linked?.decisions ?? {});
   let notice = $state(
     hadQuery && !linked ? 'That link doesn’t name a game we can play. Pick two teams below.'
       : linked && linked.version !== ENGINE_VERSION
@@ -54,10 +58,24 @@
   const homeTeam = $derived(played && teams.get(played.matchup.home)!);
   const awayTeam = $derived(played && teams.get(played.matchup.away)!);
 
+  /** Who sits and who plays hurt, from the report, the manager's calls and otherwise the trainer. */
+  function availability(m: Matchup): { out: Set<string>; conditions: Map<string, Condition> } {
+    const today = { out: new Set<string>(), conditions: new Map<string, Condition>() };
+    if (!m.report) return today;
+    for (const id of [m.home, m.away]) {
+      const team = teams.get(id)!;
+      const a = midseasonReport(team, m.report).availability(team, 0, (t, p, status, day) =>
+        m.decisions[p.id] ?? trainerAdvice(t, p, status, day).play);
+      for (const x of a.out) today.out.add(x);
+      for (const [x, c] of a.conditions) today.conditions.set(x, c);
+    }
+    return today;
+  }
+
   function run(m: Matchup): { matchup: Matchup; result: GameResult } {
     const result = simulateGame(teams.get(m.home)!, teams.get(m.away)!, {
       seed: m.seed, neutral: m.neutral, log: true,
-      packages: { home: m.homePackages, away: m.awayPackages },
+      packages: { home: m.homePackages, away: m.awayPackages }, ...availability(m),
     });
     return { matchup: m, result };
   }
@@ -65,7 +83,7 @@
   function play(newSeed: string): void {
     if (same) return;
     seed = cleanSeed(newSeed) || String(Math.floor(Math.random() * 1e9));
-    const game = { home, away, seed, neutral, version: ENGINE_VERSION, homePackages, awayPackages };
+    const game = { home, away, seed, neutral, version: ENGINE_VERSION, homePackages, awayPackages, report, decisions: { ...decisions } };
     played = run(game);
     notice = '';
     copied = '';
@@ -82,7 +100,14 @@
     homeDefense = m.homePackages.defense ?? '';
     awayOffense = m.awayPackages.offense ?? '';
     awayDefense = m.awayPackages.defense ?? '';
+    report = m.report;
+    decisions = m.decisions;
     played = run(m);
+  }
+
+  function newReport(): void {
+    report = String(Math.floor(Math.random() * 1e6));
+    decisions = {};
   }
 
   function usual(): void {
@@ -142,6 +167,20 @@
       </div>
       {#if !same}{#each edges as edge (edge)}<p>{edge}</p>{/each}{/if}
     </details>
+    <details class="packages" open={!!report}>
+      <summary>Injury report</summary>
+      {#if report && !same}
+        <div>
+          {#each [away, home] as id (id)}<InjuryReport team={teams.get(id)!} {report} bind:decisions />{/each}
+        </div>
+      {:else}
+        <p>Both teams are healthy.</p>
+      {/if}
+      <div class="options">
+        <button type="button" onclick={newReport}>{report ? 'New injury report' : 'Bring in midseason injuries'}</button>
+        {#if report}<button type="button" onclick={() => { report = ''; decisions = {}; }}>Everyone healthy</button>{/if}
+      </div>
+    </details>
     <details class="seed">
       <summary>Replay a seed</summary>
       <div>
@@ -184,6 +223,7 @@
       </p>
     </section>
 
+    <GameInjuries result={r} teams={[awayTeam, homeTeam]} {periodName} />
     {#each sides as [side, team] (side)}<Box box={r[side]} {team} />{/each}
     <Staff teams={[awayTeam, homeTeam]} />
     <TeamStats result={r} home={homeTeam} away={awayTeam} />

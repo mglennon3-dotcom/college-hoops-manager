@@ -8,7 +8,7 @@ import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
 import { Worker } from 'node:worker_threads';
 import { merge, TOURNAMENTS_PER_SEASON, type Totals } from './aggregate.ts';
-import { FIRST_ROUND, SECOND_ROUND, SOURCES, TARGETS, type SourceId, type Target } from './targets.ts';
+import { CHAMPIONS, FIRST_ROUND, ROUND_REACHED, SECOND_ROUND, SEED_GROUPS, SOURCES, TARGETS, type SourceId, type Target } from './targets.ts';
 
 const { values: args } = parseArgs({
   options: {
@@ -126,6 +126,25 @@ function write(t: Totals): { text: string; misses: number } {
     out.push(`| No. ${seed} | ${pct(w / (w + l))} (${w}–${l}) | ${pct(rate)} (${sw}–${sl}) | ${pct(lo, 0)}–${pct(hi, 0)} | ${verdict(rate >= lo && rate <= hi, `No. ${seed} seed in the second round`)} |`);
   }
 
+  out.push('', '### Who gets to the later rounds', '', 'Share of the places in each round held by each group of seeds.', '',
+    `| Round and seeds ${cite(['ROUNDS'])} | Real | Simulated | Allowed | |`, '|---|---:|---:|---:|---|');
+  for (const [round, inGame, counts] of ROUND_REACHED) {
+    const real = counts.reduce((a, b) => a + b, 0);
+    const places = Array.from({ length: 16 }, (_, i) => g(`reach:${inGame}:${i + 1}`));
+    const all = places.reduce((a, b) => a + b, 0);
+    SEED_GROUPS.forEach(([label, from, to], i) => {
+      const rate = places.slice(from - 1, to).reduce((a, b) => a + b, 0) / all;
+      const [lo, hi] = interval(counts[i]!, real);
+      out.push(`| ${round}, ${label} | ${pct(counts[i]! / real, 0)} | ${pct(rate, 0)} | ${pct(lo, 0)}–${pct(hi, 0)} | ${verdict(rate >= lo && rate <= hi, `${label} seeds in the ${round}`)} |`);
+    });
+  }
+  out.push('', '### Champions', '', `| Champion ${cite(['CHAMPS'])} | Real | Simulated | Allowed | |`, '|---|---:|---:|---:|---|');
+  for (const [label, seeds, titles] of CHAMPIONS) {
+    const rate = seeds.reduce((a, s) => a + g(`champion:${s}`), 0) / g('tournaments');
+    const [lo, hi] = interval(titles, 40);
+    out.push(`| ${label} | ${pct(titles / 40, 0)} (${titles} of 40) | ${pct(rate, 0)} | ${pct(lo, 0)}–${pct(hi, 0)} | ${verdict(rate >= lo && rate <= hi, `${label} champions`)} |`);
+  }
+
   const seen = (prefix: string): number[] => Object.keys(t).filter((k) => k.startsWith(`${prefix}:`)).map((k) => Number(k.split(':')[1]));
   const highest = Math.max(...seen('bestNet'));
   const lowest = Math.min(...seen('worstNet'));
@@ -154,8 +173,8 @@ function write(t: Totals): { text: string; misses: number } {
     '# Calibration report', '',
     `Written by \`npm run calibrate -- --seasons ${seasons} --seed ${args.seed}\`. Each season uses a newly generated league of ${g('teams') / g('seasons')} teams: ${g('seasons')} seasons, ${g('games').toLocaleString('en-US')} games. The engine was tuned against these same numbers, so a pass shows a good fit, not an independent prediction.`, '',
     misses
-      ? `**${misses} of ${TARGETS.length + FIRST_ROUND.length + SECOND_ROUND.length} checks miss:** ${missed.join('; ')}.`
-      : `All ${TARGETS.length + FIRST_ROUND.length + SECOND_ROUND.length} checks are inside their allowed range.`,
+      ? `**${misses} of ${TARGETS.length + FIRST_ROUND.length + SECOND_ROUND.length + CHAMPIONS.length + ROUND_REACHED.length * SEED_GROUPS.length} checks miss:** ${missed.join('; ')}.`
+      : `All ${TARGETS.length + FIRST_ROUND.length + SECOND_ROUND.length + CHAMPIONS.length + ROUND_REACHED.length * SEED_GROUPS.length} checks are inside their allowed range.`,
     ...out, ...spread, ...colour,
     '', '## Sources', '',
     'Most of these sites are blocked from the machine this was built on. “Search index only” means the number came from a web search’s copy of the page and was not checked on the page itself. “Derived” means arithmetic on the sourced numbers.', '',

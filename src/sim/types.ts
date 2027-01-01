@@ -23,6 +23,8 @@ export interface Ratings {
   drawFoul: number;
   discipline: number;
   stamina: number;
+  /** How well the player avoids injury. */
+  durability: number;
   /** How much of the offense runs through the player. */
   usage: number;
   /** How readily the player shoots threes. */
@@ -139,6 +141,40 @@ export interface TeamBox {
   players: PlayerLine[];
 }
 
+/** A knock costs minutes; the others cost about a week, weeks, a month or two, or the season. */
+export type InjurySeverity = 'knock' | 'minor' | 'moderate' | 'serious' | 'season';
+
+export interface Injury {
+  teamId: string;
+  playerId: string;
+  name: string;
+  severity: InjurySeverity;
+  /** For example "ankle sprain". */
+  kind: string;
+  /** Days before the player is over it. 0 for a knock. */
+  days: number;
+  /** Can be played through before it has healed. */
+  playThrough: boolean;
+  /** Rating points lost while playing hurt. */
+  penalty: number;
+  /** Days after returning in which it is likely to flare up. */
+  lingerDays: number;
+}
+
+/** What a player carries into a game. */
+export interface Condition {
+  injury: Injury;
+  /** Points off every skill. */
+  penalty: number;
+  /** How many times likelier he is to be hurt. */
+  risk: number;
+}
+
+export interface GameInjury extends Injury {
+  period: number;
+  clock: number;
+}
+
 export type Side = 'home' | 'away';
 
 export interface GameEvent {
@@ -148,7 +184,7 @@ export interface GameEvent {
   side: Side;
   kind:
     | 'made2' | 'made3' | 'miss2' | 'miss3' | 'madeFt' | 'missFt'
-    | 'offReb' | 'defReb' | 'turnover' | 'foul' | 'offFoul';
+    | 'offReb' | 'defReb' | 'turnover' | 'foul' | 'offFoul' | 'injury';
   playerId: string;
   /** Assister on a make, blocker on a miss, stealer on a turnover. */
   otherId?: string;
@@ -161,5 +197,6 @@ export interface GameResult {
   overtimes: number;
   home: TeamBox;
   away: TeamBox;
+  injuries: GameInjury[];
   events?: GameEvent[];
 }

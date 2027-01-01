@@ -4,6 +4,7 @@ import { fromQuery, toQuery } from '../src/ui/link.ts';
 const ids = new Set(['a', 'b-c']);
 const game = { home: 'a', away: 'b-c', seed: 'x & y=1', neutral: true, version: 3,
   homePackages: { offense: 'fiveOut', defense: 'zone131' }, awayPackages: {},
+  report: 'r1', decisions: { 'a-1': true, 'a-2': true, 'b-c-3': false },
 } as const;
 
 test('a link round-trips', () => {

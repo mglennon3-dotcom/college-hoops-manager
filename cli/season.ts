@@ -36,5 +36,5 @@ for (const g of [...season.tournament.games].sort((x, y) => order(x.round) - ord
 console.log(`\nChampion: ${name(season.tournament.champion)}`);
 
 function order(r: string): number {
-  return ['First Four', 'Round of 64', 'Round of 32', 'Sweet 16', 'Elite 8', 'Final Four', 'Championship'].indexOf(r);
+  return ['Play-In', 'First Round', 'Second Round', 'Regional Semifinal', 'Regional Final', 'National Semifinal', 'National Championship'].indexOf(r);
 }

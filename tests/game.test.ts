@@ -98,10 +98,10 @@ describe('determinism', () => {
   test('known seeds keep their results', () => {
     expect([0, 1, 2, 3].map((i) => `${games[i]!.away.score}-${games[i]!.home.score}`)).toMatchInlineSnapshot(`
       [
-        "90-82",
-        "71-99",
-        "56-76",
-        "93-89",
+        "81-62",
+        "57-85",
+        "42-78",
+        "92-94",
       ]
     `);
   });

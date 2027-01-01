@@ -6,12 +6,18 @@ export interface Fixture {
   home: string;
   away: string;
   neutral: boolean;
+  /** Days since the season opened. */
+  day: number;
   kind: 'nonconference' | 'conference';
 }
 
 export const SCHEDULE_TUNING = {
   gamesPerTeam: 31,
   maxConferenceGames: 20,
+  /** Conference play starts on this day and has a round every few days. */
+  conferenceDay: 58,
+  conferenceGap: 3.5,
+  nonconferenceGap: 4,
   /** Share of non-conference rounds where stronger programs host weaker ones. */
   buyGameShare: 0.8,
   neutralShare: 0.1,
@@ -41,8 +47,12 @@ function conferenceFixtures(rng: Rng, ids: readonly string[]): Fixture[] {
   const single = roundRobin(rng.shuffle([...ids]));
   const rounds = [...single, ...single.map((r) => r.map(([h, a]): [string, string] => [a, h]))];
   const games = ids.length % 2 ? rounds.length : Math.min(rounds.length, SCHEDULE_TUNING.maxConferenceGames);
-  return rounds.slice(0, games).flat()
-    .map(([home, away]) => ({ home, away, neutral: false, kind: 'conference' as const }));
+  // Every league finishes together, just before the conference tournaments.
+  const last = SCHEDULE_TUNING.conferenceDay + (SCHEDULE_TUNING.maxConferenceGames - 1) * SCHEDULE_TUNING.conferenceGap;
+  return rounds.slice(0, games).flatMap((round, r) => round.map(([home, away]) => ({
+    home, away, neutral: false, kind: 'conference' as const,
+    day: Math.round(last - (games - 1 - r) * SCHEDULE_TUNING.conferenceGap),
+  })));
 }
 
 export function buildSchedule(league: League, seed: string): Fixture[] {
@@ -61,10 +71,11 @@ export function buildSchedule(league: League, seed: string): Fixture[] {
     played.add(key(home, away));
     spend(home.id);
     spend(away.id);
-    nonconference.push({ home: home.id, away: away.id, neutral, kind: 'nonconference' });
+    nonconference.push({ home: home.id, away: away.id, neutral, day, kind: 'nonconference' });
   };
 
-  for (let round = 0; round < 60; round++) {
+  let day = 0;
+  for (let round = 0; round < 60; round++, day += SCHEDULE_TUNING.nonconferenceGap) {
     const open = league.teams.filter((t) => need.get(t.id)! > 0);
     if (open.length < 2) break;
     if (rng.chance(SCHEDULE_TUNING.buyGameShare)) {
@@ -94,5 +105,9 @@ export function buildSchedule(league: League, seed: string): Fixture[] {
       }
     }
   }
-  return [...nonconference, ...conference];
+  // Late rounds only fill gaps, so squeeze them in before conference play.
+  const end = SCHEDULE_TUNING.conferenceDay - 2;
+  const stretch = Math.min(1, end / Math.max(1, ...nonconference.map((g) => g.day)));
+  for (const g of nonconference) g.day = Math.round(g.day * stretch);
+  return [...nonconference, ...conference].sort((a, b) => a.day - b.day);
 }

@@ -58,6 +58,16 @@ export const SOURCES = {
     url: 'https://www.teamrankings.com/ncaa-basketball/stat/average-scoring-margin',
     read: 'read directly',
   },
+  CHAMPS: {
+    title: 'Bracket Research, Seeds of NCAA Tournament Champions (40 champions, 1985–2025)',
+    url: 'https://bracketresearch.com/seeds-of-ncaa-tournament-champions/',
+    read: 'read directly',
+  },
+  ROUNDS: {
+    title: 'Bracket Research, Seed History by Round (1985–2025; the Elite 8 covers 39 of the 40 tournaments). Its second-round counts disagree slightly with source “Seed pairing results”, so only later rounds are used',
+    url: 'https://bracketresearch.com/seed-history-by-round/',
+    read: 'read directly',
+  },
   TRT: {
     title: 'TeamRankings team stat tables, 2024-25 (points, possessions, three-point rate, shooting, free throw, offensive rebounding and turnover percentages, assists, fouls); spreads worked out from all 364 teams',
     url: 'https://www.teamrankings.com/ncaa-basketball/stat/possessions-per-game?date=2025-04-08',
@@ -153,6 +163,25 @@ export const TARGETS: readonly Target[] = [
 /** Better seed's wins and losses in the first round, 1985-2026. */
 export const FIRST_ROUND: readonly (readonly [seed: number, wins: number, losses: number])[] = [
   [1, 162, 2], [2, 153, 11], [3, 141, 23], [4, 131, 33], [5, 106, 58], [6, 100, 64], [7, 101, 63], [8, 77, 87],
+];
+
+/**
+ * How many teams of each seed group reached each round, 1985-2025. The real names appear only
+ * here and in the report; the game has its own, given second.
+ */
+export const SEED_GROUPS: readonly (readonly [label: string, from: number, to: number])[] = [
+  ['No. 1', 1, 1], ['No. 2', 2, 2], ['No. 3–4', 3, 4], ['No. 5 or lower', 5, 16],
+];
+export const ROUND_REACHED: readonly (readonly [real: string, inGame: string, counts: readonly number[]])[] = [
+  ['Sweet 16', 'Regional Semifinal', [136, 103, 162, 246]],
+  ['Elite 8', 'Regional Final', [104, 71, 65, 72]],
+  ['Final Four', 'National Semifinal', [67, 32, 33, 32]],
+  ['Title game', 'National Championship', [41, 13, 15, 11]],
+];
+
+/** Champions from 1985 to 2025, 40 in all, by seed. */
+export const CHAMPIONS: readonly (readonly [label: string, seeds: readonly number[], titles: number])[] = [
+  ['No. 1 seed', [1], 26], ['No. 2 or 3 seed', [2, 3], 9], ['No. 4 seed or lower', [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], 5],
 ];
 
 /** Second-round record of the top four seeds, 1985-2026, from the same tables. */

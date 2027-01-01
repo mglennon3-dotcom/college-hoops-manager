@@ -107,11 +107,12 @@ function addTournament(t: Totals, cup: Tournament): void {
   add(`champion:${champion.seed}`);
   for (const g of cup.games) {
     const winner = g.winner === g.a.teamId ? g.a : g.b;
-    if (g.round === 'Final Four') add(`finalFour:${g.a.seed}`), add(`finalFour:${g.b.seed}`);
+    for (const e of [g.a, g.b]) add(`reach:${g.round}:${e.seed}`);
+    if (g.round === 'National Semifinal') add(`finalFour:${g.a.seed}`), add(`finalFour:${g.b.seed}`);
     if (g.a.seed === g.b.seed) continue;
     const top = Math.min(g.a.seed, g.b.seed);
-    if (g.round === 'Round of 64') add(`r64:${top}:${winner.seed === top ? 'w' : 'l'}`);
-    if (g.round === 'Round of 32') {
+    if (g.round === 'First Round') add(`r64:${top}:${winner.seed === top ? 'w' : 'l'}`);
+    if (g.round === 'Second Round') {
       for (const e of [g.a, g.b]) if (e.seed <= 4) add(`r32:${e.seed}:${e === winner ? 'w' : 'l'}`);
     }
   }

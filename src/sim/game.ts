@@ -1,3 +1,4 @@
+import { INJURY_TUNING, injuryRisk, rollInjury } from './injuries.ts';
 import { clamp, exp, logistic } from './mathx.ts';
 import {
   defenseFit, DEFENSES, lineupTraits, matchup, offenseFit, OFFENSES, PLAIN_DEFENSE, PLAIN_OFFENSE,
@@ -7,7 +8,7 @@ import { Rng } from './rng.ts';
 import { MENS_RULES, type Rules } from './rules.ts';
 import { TUNING as T } from './tuning.ts';
 import type {
-  GameEvent, GameResult, Packages, Player, PlayerLine, Side, StatLine, Team, TeamBox,
+  Condition, GameEvent, GameInjury, GameResult, Packages, Player, PlayerLine, Side, StatLine, Team, TeamBox,
 } from './types.ts';
 
 export interface GameOptions {
@@ -18,12 +19,16 @@ export interface GameOptions {
   log?: boolean;
   /** Packages for this game. Anything left out is what the team usually runs. */
   packages?: Partial<Record<Side, Partial<Packages>>>;
+  /** Ids of players who cannot play. */
+  out?: ReadonlySet<string>;
+  /** Players who start the game hurt, by id. */
+  conditions?: ReadonlyMap<string, Condition>;
   /** Features to leave out, to measure what they change. */
   without?: readonly Feature[] | undefined;
 }
 
 /** Parts of the engine that can be switched off. */
-export type Feature = 'packages' | 'staff';
+export type Feature = 'packages' | 'staff' | 'injuries';
 
 type Shot = 'rim' | 'mid' | 'three';
 type Start = 'dead' | 'defReb' | 'steal' | 'offReb';
@@ -34,6 +39,13 @@ interface Live {
   line: PlayerLine;
   energy: number;
   onFloor: boolean;
+  /** Cannot play again in this game. */
+  out: boolean;
+  /** Seconds into the game when a player with a knock can return. */
+  backAt: number;
+  condition: Condition | undefined;
+  /** Chance of injury per second on the floor. */
+  risk: number;
   value: number;
   rim: number; mid: number; three: number; ft: number;
   handle: number; pass: number; steal: number; block: number;
@@ -97,8 +109,9 @@ function toCoaching({ staff: s }: Team): Coaching {
   };
 }
 
-function toLive(p: Player, conditioning: number): Live {
+function toLive(p: Player, conditioning: number, risk: number, out: boolean, condition?: Condition): Live {
   const r = p.ratings;
+  const dev = (rating: number): number => (rating - (condition?.penalty ?? 0) - 50) / 10;
   return {
     p,
     line: {
@@ -107,13 +120,18 @@ function toLive(p: Player, conditioning: number): Live {
     },
     energy: 1,
     onFloor: false,
+    out,
+    backAt: 0,
+    risk: risk * (condition?.risk ?? 1),
+    condition,
     value: dev(p.overall),
     rim: dev(r.rim), mid: dev(r.mid), three: dev(r.three), ft: dev(r.ft),
     handle: dev(r.handle), pass: dev(r.pass), steal: dev(r.steal), block: dev(r.block),
     perimeterD: dev(r.perimeterD), interiorD: dev(r.interiorD),
     offReb: dev(r.offReb), defReb: dev(r.defReb),
     drawFoul: dev(r.drawFoul), discipline: dev(r.discipline),
-    usage: dev(r.usage), threeTendency: dev(r.threeTendency),
+    // Hurt or not, the offense and his habits stay the same.
+    usage: (r.usage - 50) / 10, threeTendency: (r.threeTendency - 50) / 10,
     drain: T.drainPerSecond * (1 - 0.12 * clamp(dev(r.stamina), -3, 3)) * (1 - T.staff.conditioning * conditioning),
   };
 }
@@ -121,7 +139,8 @@ function toLive(p: Player, conditioning: number): Live {
 const packagesFor = (team: Team, side: Side, opts: GameOptions): Packages => ({ ...team.packages, ...opts.packages?.[side] });
 
 function toSquad(team: Team, side: Side, neutral: boolean, opts: GameOptions): Squad {
-  const staff = opts.without?.includes('staff') ? AVERAGE_STAFF : toCoaching(team);
+  const useStaff = !opts.without?.includes('staff');
+  const staff = useStaff ? toCoaching(team) : AVERAGE_STAFF;
   const plain = opts.without?.includes('packages') ?? false;
   const run = packagesFor(team, side, opts);
   return {
@@ -131,7 +150,12 @@ function toSquad(team: Team, side: Side, neutral: boolean, opts: GameOptions): S
       teamId: team.id, score: 0, byPeriod: [], possessions: 0,
       totals: emptyStats(), players: [],
     },
-    roster: team.players.map((p) => toLive(p, staff.conditioning)),
+    roster: team.players.map((p) => toLive(
+      p, staff.conditioning,
+      INJURY_TUNING.perSecond * (1 + INJURY_TUNING.knocksPerInjury) * injuryRisk(p, useStaff ? team.staff : null),
+      opts.out?.has(p.id) ?? false,
+      opts.conditions?.get(p.id),
+    )),
     floor: [],
     teamFouls: 0,
     offense: plain ? PLAIN_OFFENSE : OFFENSES[run.offense],
@@ -152,6 +176,11 @@ class Game {
   private readonly events: GameEvent[] | undefined;
   private readonly seed: string;
   private readonly neutral: boolean;
+  /** Its own stream, so a game without injuries is the same game up to the first one. */
+  private readonly injuryRng: Rng | undefined;
+  private readonly useStaff: boolean;
+  private readonly injuries: GameInjury[] = [];
+  private elapsed = 0;
   private period = 0;
   private clock = 0;
   private nextMedia = 0;
@@ -161,6 +190,8 @@ class Game {
     this.seed = opts.seed;
     this.neutral = opts.neutral ?? false;
     this.rng = new Rng(opts.seed);
+    this.injuryRng = opts.without?.includes('injuries') ? undefined : new Rng(`injuries|${opts.seed}`);
+    this.useStaff = !opts.without?.includes('staff');
     this.rules = opts.rules ?? MENS_RULES;
     this.home = toSquad(home, 'home', this.neutral, opts);
     this.away = toSquad(away, 'away', this.neutral, opts);
@@ -193,6 +224,7 @@ class Game {
     }
     const result: GameResult = {
       seed: this.seed, neutral: this.neutral, overtimes, home: this.home.box, away: this.away.box,
+      injuries: this.injuries,
     };
     if (this.events) result.events = this.events;
     return result;
@@ -606,6 +638,7 @@ class Game {
 
   private advance(seconds: number): void {
     this.clock -= seconds;
+    this.elapsed += seconds;
     for (const s of [this.home, this.away]) {
       const effort = seconds * s.offense.energy * s.defense.energy;
       for (const l of s.roster) {
@@ -615,6 +648,34 @@ class Game {
         } else {
           l.energy = Math.min(1, l.energy + T.restPerSecond * seconds);
         }
+      }
+    }
+    this.checkInjuries(seconds);
+  }
+
+  /** Checks the ten on the floor for injuries, and replaces anyone hurt at once. */
+  private checkInjuries(seconds: number): void {
+    const rng = this.injuryRng;
+    if (!rng) return;
+    let total = 0;
+    for (const s of [this.home, this.away]) for (const l of s.floor) total += l.risk;
+    let roll = rng.next() / seconds;
+    if (roll >= total) return;
+    for (const s of [this.home, this.away]) {
+      for (const l of s.floor) {
+        roll -= l.risk;
+        if (roll >= 0) continue;
+        const injury = rollInjury(rng, s.team, l.p, { knocks: true, useStaff: this.useStaff, existing: l.condition?.injury });
+        if (injury.severity === 'knock') {
+          const [lo, hi] = INJURY_TUNING.knockMinutes;
+          l.backAt = this.elapsed + 60 * rng.int(lo, hi);
+        } else {
+          l.out = true;
+        }
+        this.injuries.push({ ...injury, period: this.period, clock: this.clock });
+        this.record(s, 'injury', l);
+        this.setLineup(s);
+        return;
       }
     }
   }
@@ -668,8 +729,14 @@ class Game {
   private setLineup(s: Squad, pinned?: Live): void {
     const pool: { l: Live; w: number }[] = [];
     for (const l of s.roster) {
-      if (l.line.pf >= this.rules.foulLimit) continue;
+      if (l.out || l.line.pf >= this.rules.foulLimit || l.backAt > this.elapsed) continue;
       pool.push({ l, w: l === pinned ? 1e6 : this.wanted(s, l) });
+    }
+    // With almost nobody left, a player with a knock comes back early.
+    if (pool.length < 5) {
+      for (const l of s.roster) {
+        if (!l.out && l.line.pf < this.rules.foulLimit && l.backAt > this.elapsed) pool.push({ l, w: -10 });
+      }
     }
     pool.sort((a, b) => b.w - a.w);
     const five: Live[] = [];

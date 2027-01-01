@@ -5,6 +5,9 @@ export {
 } from './packages.ts';
 export { simulateGame, type Feature, type GameOptions } from './game.ts';
 export { generateLeague, rosterStrength } from './league.ts';
+export {
+  cautiousCoach, followTrainer, HealthReport, trainerAdvice, INJURY_TUNING, midseasonReport, type Availability, type HealthStatus, type PlayHurt,
+} from './injuries.ts';
 export { powerRatings, type PowerRatings } from './ratings.ts';
 export { Rng } from './rng.ts';
 export { MENS_RULES, type Rules } from './rules.ts';
@@ -14,4 +17,4 @@ export type { FieldEntry, Tournament, TournamentGame } from './tournament.ts';
 export * from './types.ts';
 
 /** Bump whenever a change would make an old seed play out differently. Shared links carry it. */
-export const ENGINE_VERSION = 2;
+export const ENGINE_VERSION = 3;

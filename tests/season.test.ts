@@ -38,7 +38,7 @@ test('the same seed replays the same season', () => {
 test('any game can be replayed from its record', () => {
   const team = new Map(league.teams.map((t) => [t.id, t]));
   for (const g of season.games.filter((_, i) => i % 300 === 0)) {
-    const r = simulateGame(team.get(g.home)!, team.get(g.away)!, { seed: g.seed, neutral: g.neutral });
+    const r = simulateGame(team.get(g.home)!, team.get(g.away)!, { seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions) });
     expect([r.home.score, r.away.score]).toEqual([g.homeScore, g.awayScore]);
   }
 });
@@ -53,9 +53,9 @@ describe('national tournament', () => {
     const rounds: Record<string, number> = {};
     for (const g of t.games) rounds[g.round] = (rounds[g.round] ?? 0) + 1;
     expect(rounds).toEqual({
-      'First Four': 4, 'Round of 64': 32, 'Round of 32': 16, 'Sweet 16': 8, 'Elite 8': 4, 'Final Four': 2, Championship: 1,
+      'Play-In': 4, 'First Round': 32, 'Second Round': 16, 'Regional Semifinal': 8, 'Regional Final': 4, 'National Semifinal': 2, 'National Championship': 1,
     });
-    for (const g of t.games.filter((x) => x.round === 'Round of 64')) expect(g.a.seed + g.b.seed).toBe(17);
+    for (const g of t.games.filter((x) => x.round === 'First Round')) expect(g.a.seed + g.b.seed).toBe(17);
     // One loss each, except the champion.
     const losers = t.games.map((g) => (g.winner === g.a.teamId ? g.b : g.a).teamId);
     expect(new Set(losers).size).toBe(67);
