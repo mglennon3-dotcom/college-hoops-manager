@@ -157,5 +157,6 @@ function render() {
   (keep ? document.getElementById(keep) : sel && document.querySelector(sel))?.focus({ preventScroll: true });
   const nav = document.querySelector("nav.tabs");
   if (nav) { nav.scrollLeft = old ?? 0; const cur = nav.querySelector("[aria-current]"); if (cur && (cur.offsetLeft < nav.scrollLeft || cur.offsetLeft + cur.offsetWidth > nav.scrollLeft + nav.clientWidth)) nav.scrollLeft = cur.offsetLeft - 16; }
-  if (list) document.querySelector(".pick-list").scrollTop = list;
+  const now = document.querySelector(".pick-list");
+  if (list && now) now.scrollTop = list;
 }
