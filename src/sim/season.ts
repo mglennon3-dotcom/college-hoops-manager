@@ -1,4 +1,4 @@
-import { simulateGame } from './game.ts';
+import { simulateGame, type GameOptions } from './game.ts';
 import { powerRatings, type PowerRatings } from './ratings.ts';
 import { Rng } from './rng.ts';
 import { MENS_RULES, type Rules } from './rules.ts';
@@ -46,6 +46,8 @@ export interface SeasonResult {
 export interface SeasonOptions {
   seed: string;
   rules?: Rules;
+  /** Features to leave out, to measure what they change. */
+  without?: GameOptions['without'];
   /** Called after every game with the full box score, which is not kept. */
   onGame?: (result: GameResult, record: GameRecord) => void;
 }
@@ -61,7 +63,7 @@ export function simulateSeason(league: League, opts: SeasonOptions): SeasonResul
 
   const play = (kind: GameKind, home: string, away: string, neutral: boolean): string => {
     const seed = `${opts.seed}|g${games.length}`;
-    const result = simulateGame(teams.get(home)!, teams.get(away)!, { seed, neutral, rules });
+    const result = simulateGame(teams.get(home)!, teams.get(away)!, { seed, neutral, rules, without: opts.without });
     const record: GameRecord = {
       seed, kind, home, away, neutral,
       homeScore: result.home.score, awayScore: result.away.score, overtimes: result.overtimes,

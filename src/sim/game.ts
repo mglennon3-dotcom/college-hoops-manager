@@ -1,9 +1,13 @@
 import { clamp, exp, logistic } from './mathx.ts';
+import {
+  defenseFit, DEFENSES, lineupTraits, matchup, offenseFit, OFFENSES, PLAIN_DEFENSE, PLAIN_OFFENSE,
+  type DefensePackage, type OffensePackage,
+} from './packages.ts';
 import { Rng } from './rng.ts';
 import { MENS_RULES, type Rules } from './rules.ts';
 import { TUNING as T } from './tuning.ts';
 import type {
-  GameEvent, GameResult, Player, PlayerLine, Side, StatLine, Team, TeamBox,
+  GameEvent, GameResult, Packages, Player, PlayerLine, Side, StatLine, Team, TeamBox,
 } from './types.ts';
 
 export interface GameOptions {
@@ -12,7 +16,14 @@ export interface GameOptions {
   rules?: Rules;
   /** Record a play-by-play. Off by default because season simulation does not need it. */
   log?: boolean;
+  /** Packages for this game. Anything left out is what the team usually runs. */
+  packages?: Partial<Record<Side, Partial<Packages>>>;
+  /** Features to leave out, to measure what they change. */
+  without?: readonly Feature[] | undefined;
 }
+
+/** Parts of the engine that can be switched off. */
+export type Feature = 'packages' | 'staff';
 
 type Shot = 'rim' | 'mid' | 'three';
 type Start = 'dead' | 'defReb' | 'steal' | 'offReb';
@@ -40,6 +51,25 @@ interface Squad {
   teamFouls: number;
   /** +1 at home, -1 away, 0 on a neutral floor. */
   venue: number;
+  offense: OffensePackage;
+  defense: DefensePackage;
+  /** How well the five on the floor suit each, in deviations. */
+  offenseFit: number;
+  defenseFit: number;
+  /** Matchup of this offense with the other defense: 1 good, -1 bad. */
+  matchup: number;
+  /** Staff ratings in deviations. */
+  staff: Coaching;
+}
+
+interface Coaching {
+  playDesign: number;
+  shooting: number;
+  offenseAdjust: number;
+  scheme: number;
+  prep: number;
+  defenseAdjust: number;
+  conditioning: number;
 }
 
 const dev = (r: number): number => (r - 50) / 10;
@@ -51,7 +81,23 @@ function emptyStats(): StatLine {
   };
 }
 
-function toLive(p: Player): Live {
+const AVERAGE_STAFF: Coaching = {
+  playDesign: 0, shooting: 0, offenseAdjust: 0, scheme: 0, prep: 0, defenseAdjust: 0, conditioning: 0,
+};
+
+function toCoaching({ staff: s }: Team): Coaching {
+  return {
+    playDesign: dev(s.offense.ratings.playDesign),
+    shooting: dev(s.offense.ratings.shootingInstruction),
+    offenseAdjust: dev(s.offense.ratings.adjustments),
+    scheme: dev(s.defense.ratings.scheme),
+    prep: dev(s.defense.ratings.opponentPrep),
+    defenseAdjust: dev(s.defense.ratings.adjustments),
+    conditioning: dev(s.strength.ratings.conditioning),
+  };
+}
+
+function toLive(p: Player, conditioning: number): Live {
   const r = p.ratings;
   return {
     p,
@@ -68,11 +114,16 @@ function toLive(p: Player): Live {
     offReb: dev(r.offReb), defReb: dev(r.defReb),
     drawFoul: dev(r.drawFoul), discipline: dev(r.discipline),
     usage: dev(r.usage), threeTendency: dev(r.threeTendency),
-    drain: T.drainPerSecond * (1 - 0.12 * clamp(dev(r.stamina), -3, 3)),
+    drain: T.drainPerSecond * (1 - 0.12 * clamp(dev(r.stamina), -3, 3)) * (1 - T.staff.conditioning * conditioning),
   };
 }
 
-function toSquad(team: Team, side: Side, neutral: boolean): Squad {
+const packagesFor = (team: Team, side: Side, opts: GameOptions): Packages => ({ ...team.packages, ...opts.packages?.[side] });
+
+function toSquad(team: Team, side: Side, neutral: boolean, opts: GameOptions): Squad {
+  const staff = opts.without?.includes('staff') ? AVERAGE_STAFF : toCoaching(team);
+  const plain = opts.without?.includes('packages') ?? false;
+  const run = packagesFor(team, side, opts);
   return {
     side,
     team,
@@ -80,9 +131,15 @@ function toSquad(team: Team, side: Side, neutral: boolean): Squad {
       teamId: team.id, score: 0, byPeriod: [], possessions: 0,
       totals: emptyStats(), players: [],
     },
-    roster: team.players.map(toLive),
+    roster: team.players.map((p) => toLive(p, staff.conditioning)),
     floor: [],
     teamFouls: 0,
+    offense: plain ? PLAIN_OFFENSE : OFFENSES[run.offense],
+    defense: plain ? PLAIN_DEFENSE : DEFENSES[run.defense],
+    offenseFit: 0,
+    defenseFit: 0,
+    matchup: 0,
+    staff,
     venue: neutral ? 0 : side === 'home' ? 1 : -1,
   };
 }
@@ -105,8 +162,13 @@ class Game {
     this.neutral = opts.neutral ?? false;
     this.rng = new Rng(opts.seed);
     this.rules = opts.rules ?? MENS_RULES;
-    this.home = toSquad(home, 'home', this.neutral);
-    this.away = toSquad(away, 'away', this.neutral);
+    this.home = toSquad(home, 'home', this.neutral, opts);
+    this.away = toSquad(away, 'away', this.neutral, opts);
+    if (!opts.without?.includes('packages')) {
+      const h = packagesFor(home, 'home', opts), a = packagesFor(away, 'away', opts);
+      this.home.matchup = matchup(h.offense, a.defense);
+      this.away.matchup = matchup(a.offense, h.defense);
+    }
     this.events = opts.log ? [] : undefined;
   }
 
@@ -183,9 +245,9 @@ class Game {
       }
 
       const fastBreak = start !== 'offReb' && this.rng.chance(
-        start === 'steal' ? T.transitionChance.steal
+        (start === 'steal' ? T.transitionChance.steal
           : start === 'defReb' ? T.transitionChance.defReb
-          : T.transitionChance.other,
+          : T.transitionChance.other) * off.offense.fastBreaks * def.defense.fastBreaks,
       );
       const limit = Math.min(shotClock, this.rules.shotClock);
       const used = this.timeUsed(off, def, start, fastBreak, limit);
@@ -210,6 +272,7 @@ class Game {
           + (start === 'offReb' ? T.turnoverSecondChance : 0)
           + T.turnoverSkill * (pressure - handling)
           + T.turnoverPressureStyle * def.team.style.pressure
+          + off.offense.turnovers + def.defense.turnovers
           - T.homeEdge * 0.4 * off.venue,
         );
         if (this.rng.chance(pTurnover)) return this.turnover(off, def);
@@ -219,7 +282,7 @@ class Game {
           -T.foulSkill * this.mean(def, 'discipline')
           + T.turnoverPressureStyle * def.team.style.pressure
           - T.homeFoulEdge * def.venue,
-        );
+        ) * def.defense.fouls;
         if (this.rng.chance(pFloor)) {
           const victim = this.pickShooter(off);
           const outcome = this.nonShootingFoul(off, def, victim, this.pickFouler(def));
@@ -255,7 +318,8 @@ class Game {
     if (fastBreak) return clamp(Math.round(this.rng.normal(T.transitionSeconds, 1.5)), 2, 9);
     let mean = start === 'offReb'
       ? T.secondChanceSeconds
-      : T.possessionSeconds - T.paceSeconds * (off.team.style.pace * 1.3 + def.team.style.pace * 0.7);
+      : T.possessionSeconds - T.paceSeconds * (off.team.style.pace * 1.3 + def.team.style.pace * 0.7)
+        + off.offense.seconds + def.defense.seconds;
     let spread = start === 'offReb' ? 4.5 : T.possessionSpread;
     if (last && c < 240) {
       if (lead < -3 * (c / 60) || (lead < 0 && c < 60)) { mean *= lead >= -3 && c > 20 ? 0.75 : 0.5; spread *= 0.6; }
@@ -280,6 +344,7 @@ class Game {
     let type: Shot;
     const pThree = logistic(
       T.threeShare + 0.62 * shooter.threeTendency + T.threeStyle * off.team.style.threes
+      + off.offense.threes + def.defense.threes
       + (chasing ? 0.7 : 0) + (needThree ? 2.6 : 0) + (ctx.heave ? 1 : 0)
       - (ctx.secondChance ? 0.45 : 0) - (ctx.fastBreak ? 0.45 : 0),
     );
@@ -287,7 +352,7 @@ class Game {
     else {
       const pRim = ctx.fastBreak ? 0.9 : logistic(
         0.3 + (T.rimShareOfTwos - 0.57) * 4
-        + 0.35 * (shooter.rim - shooter.mid) + (ctx.secondChance ? 0.7 : 0) - (ctx.late ? 0.6 : 0),
+        + 0.35 * (shooter.rim - shooter.mid) + off.offense.rim + (ctx.secondChance ? 0.7 : 0) - (ctx.late ? 0.6 : 0),
       );
       type = this.rng.chance(pRim) ? 'rim' : 'mid';
     }
@@ -308,13 +373,15 @@ class Game {
       - (ctx.late ? T.lateClockPenalty : 0)
       - (ctx.heave ? T.heavePenalty : 0)
       - (forTheWin ? T.lastShotPenalty : 0)
+      + this.packageEdge(off, def, type)
+      + this.coaching(off, def, type)
       + T.homeEdge * off.venue
       - T.leadDrag * clamp(lead, -T.leadDragCap, T.leadDragCap),
     );
 
     const pFoul = T.shootingFoul[type] * exp(
       T.foulSkill * (shooter.drawFoul - defender.discipline) + T.homeFoulEdge * off.venue,
-    ) * (ctx.heave ? 0.3 : 1) * (forTheWin ? T.lastShotFouls : 1);
+    ) * off.offense.foulsDrawn * def.defense.fouls * (ctx.heave ? 0.3 : 1) * (forTheWin ? T.lastShotFouls : 1);
     if (this.rng.chance(pFoul)) {
       const good = this.rng.chance(pMake * T.andOne);
       if (good) this.scoreShot(off, def, shooter, type, this.pickAssister(off, shooter, type));
@@ -341,6 +408,24 @@ class Game {
     return this.rebound(off, def, 0);
   }
 
+  /** What the two packages add to this shot, before the shot mix they already changed. */
+  private packageEdge(off: Squad, def: Squad, type: Shot): number {
+    const d = def.defense;
+    return off.offense.balance - d.balance
+      + T.packages.matchup * off.matchup
+      + T.packages.fit * (off.offenseFit - def.defenseFit)
+      + (type === 'rim' ? d.rimMakes : type === 'three' ? d.threeMakes : 0);
+  }
+
+  /** What the two staffs add to this shot. */
+  private coaching(off: Squad, def: Squad, type: Shot): number {
+    const o = off.staff, d = def.staff, S = T.staff;
+    const secondHalf = this.period > this.rules.periods / 2;
+    return S.playDesign * o.playDesign - S.scheme * d.scheme
+      + (type === 'rim' ? 0 : S.shootingInstruction[type] * o.shooting)
+      + (secondHalf ? S.adjustments * (o.offenseAdjust - d.defenseAdjust) : -S.opponentPrep * d.prep);
+  }
+
   private scoreShot(off: Squad, def: Squad, shooter: Live, type: Shot, assister: Live | undefined): void {
     const s = shooter.line;
     s.fga++; s.fgm++;
@@ -365,13 +450,13 @@ class Game {
   }
 
   private pickAssister(off: Squad, shooter: Live, type: Shot): Live | undefined {
-    const p = clamp(T.assist[type] * (1 + 0.1 * this.mean(off, 'pass')), 0, 0.95);
+    const p = clamp(T.assist[type] * off.offense.assists * (1 + 0.1 * this.mean(off, 'pass')), 0, 0.95);
     if (!this.rng.chance(p) || off.floor.length < 2) return undefined;
     return this.weighted(off.floor, (l) => (l === shooter ? 0 : exp(T.assisterSkill * l.pass)));
   }
 
   private freeThrows(off: Squad, def: Squad, shooter: Live, shots: number, oneAndOne: boolean): Start {
-    const p = logistic(T.ftMake + T.ftSkill * shooter.ft);
+    const p = logistic(T.ftMake + T.ftSkill * shooter.ft + T.staff.shootingInstruction.ft * off.staff.shooting);
     for (let i = 0; i < shots; i++) {
       const good = this.rng.chance(p);
       shooter.line.fta++;
@@ -393,7 +478,8 @@ class Game {
     const pOff = logistic(
       T.offReb + shift
       + T.rebSkill * (this.mean(off, 'offReb') - this.mean(def, 'defReb')) * 1.6
-      + T.crashStyle * off.team.style.crashBoards,
+      + T.crashStyle * off.team.style.crashBoards
+      + off.offense.offReb + def.defense.offReb,
     );
     const offensive = this.rng.chance(pOff);
     const side = offensive ? off : def;
@@ -476,7 +562,7 @@ class Game {
   }
 
   private pickShooter(off: Squad): Live {
-    return this.weighted(off.floor, (l) => exp(T.usageSkill * l.usage));
+    return this.weighted(off.floor, (l) => exp(T.usageSkill * off.offense.stars * l.usage));
   }
 
   /** The offense gets the ball to its best free-throw shooters when it expects a foul. */
@@ -521,10 +607,11 @@ class Game {
   private advance(seconds: number): void {
     this.clock -= seconds;
     for (const s of [this.home, this.away]) {
+      const effort = seconds * s.offense.energy * s.defense.energy;
       for (const l of s.roster) {
         if (l.onFloor) {
           l.line.seconds += seconds;
-          l.energy = Math.max(0.2, l.energy - l.drain * seconds);
+          l.energy = Math.max(0.2, l.energy - l.drain * effort);
         } else {
           l.energy = Math.min(1, l.energy + T.restPerSecond * seconds);
         }
@@ -608,6 +695,9 @@ class Game {
     for (const l of five) l.onFloor = true;
     five.sort((a, b) => a.p.position - b.p.position || a.p.heightInches - b.p.heightInches);
     s.floor = five;
+    const traits = lineupTraits(five);
+    s.offenseFit = offenseFit(traits, s.offense);
+    s.defenseFit = defenseFit(traits, s.defense);
   }
 
   private record(s: Squad, kind: GameEvent['kind'], who: Live, other?: Live): void {

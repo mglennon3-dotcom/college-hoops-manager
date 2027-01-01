@@ -1,9 +1,12 @@
 <script lang="ts">
   import {
-    ENGINE_VERSION, generateLeague, simulateGame, type GameResult, type Side, type Team,
+    DEFENSES, ENGINE_VERSION, generateLeague, matchup, OFFENSES, simulateGame,
+    type DefenseId, type GameResult, type OffenseId, type Packages, type Side, type Team,
   } from '../sim/index.ts';
   import Box from './Box.svelte';
+  import PackagePicker from './PackagePicker.svelte';
   import Plays from './Plays.svelte';
+  import Staff from './Staff.svelte';
   import TeamPicker from './TeamPicker.svelte';
   import TeamStats from './TeamStats.svelte';
   import { cleanSeed, fromQuery, toQuery, type Matchup } from './link.ts';
@@ -21,6 +24,10 @@
   let away = $state(linked?.away ?? league.conferences[0]!.teamIds[1]!);
   let seed = $state(linked?.seed ?? '');
   let neutral = $state(linked?.neutral ?? false);
+  let homeOffense = $state<OffenseId | ''>(linked?.homePackages.offense ?? '');
+  let homeDefense = $state<DefenseId | ''>(linked?.homePackages.defense ?? '');
+  let awayOffense = $state<OffenseId | ''>(linked?.awayPackages.offense ?? '');
+  let awayDefense = $state<DefenseId | ''>(linked?.awayPackages.defense ?? '');
   let notice = $state(
     hadQuery && !linked ? 'That link doesn’t name a game we can play. Pick two teams below.'
       : linked && linked.version !== ENGINE_VERSION
@@ -31,25 +38,38 @@
   let copied = $state('');
 
   const same = $derived(home === away);
+  const chosen = (offense: OffenseId | '', defense: DefenseId | ''): Partial<Packages> =>
+    ({ ...(offense && { offense }), ...(defense && { defense }) });
+  const homePackages = $derived(chosen(homeOffense, homeDefense));
+  const awayPackages = $derived(chosen(awayOffense, awayDefense));
+  const edges = $derived(([[away, awayPackages, home, homePackages], [home, homePackages, away, awayPackages]] as const)
+    .map(([us, mine, them, theirs]) => {
+      const team = teams.get(us)!;
+      const offense = mine.offense ?? team.packages.offense;
+      const defense = theirs.defense ?? teams.get(them)!.packages.defense;
+      const verdict = ['a bad matchup', 'an even matchup', 'a good matchup'][matchup(offense, defense) + 1]!;
+      return `${team.school}’s ${OFFENSES[offense].name} against ${DEFENSES[defense].name}: ${verdict}.`;
+    }));
   const r = $derived(played?.result);
   const homeTeam = $derived(played && teams.get(played.matchup.home)!);
   const awayTeam = $derived(played && teams.get(played.matchup.away)!);
 
-  function run(matchup: Matchup): { matchup: Matchup; result: GameResult } {
-    const result = simulateGame(teams.get(matchup.home)!, teams.get(matchup.away)!, {
-      seed: matchup.seed, neutral: matchup.neutral, log: true,
+  function run(m: Matchup): { matchup: Matchup; result: GameResult } {
+    const result = simulateGame(teams.get(m.home)!, teams.get(m.away)!, {
+      seed: m.seed, neutral: m.neutral, log: true,
+      packages: { home: m.homePackages, away: m.awayPackages },
     });
-    return { matchup, result };
+    return { matchup: m, result };
   }
 
   function play(newSeed: string): void {
     if (same) return;
     seed = cleanSeed(newSeed) || String(Math.floor(Math.random() * 1e9));
-    const matchup = { home, away, seed, neutral, version: ENGINE_VERSION };
-    played = run(matchup);
+    const game = { home, away, seed, neutral, version: ENGINE_VERSION, homePackages, awayPackages };
+    played = run(game);
     notice = '';
     copied = '';
-    history.pushState(null, '', toQuery(matchup));
+    history.pushState(null, '', toQuery(game));
   }
 
   function onpopstate(): void {
@@ -58,16 +78,28 @@
     copied = '';
     if (!m) { played = null; return; }
     ({ home, away, seed, neutral } = m);
+    homeOffense = m.homePackages.offense ?? '';
+    homeDefense = m.homePackages.defense ?? '';
+    awayOffense = m.awayPackages.offense ?? '';
+    awayDefense = m.awayPackages.defense ?? '';
     played = run(m);
   }
 
+  function usual(): void {
+    homeOffense = awayOffense = '';
+    homeDefense = awayDefense = '';
+  }
+
   function shuffle(): void {
+    usual();
     home = randomId();
     do away = randomId(); while (away === home);
   }
 
   function swap(): void {
     [home, away] = [away, home];
+    [homeOffense, awayOffense] = [awayOffense, homeOffense];
+    [homeDefense, awayDefense] = [awayDefense, homeDefense];
   }
 
   async function copyLink(): Promise<void> {
@@ -102,13 +134,21 @@
     <div class="go">
       <button type="submit" class="primary" disabled={same}>Play game</button>
     </div>
+    <details class="packages">
+      <summary>Offense and defense</summary>
+      <div>
+        <PackagePicker team={teams.get(away)!} bind:offense={awayOffense} bind:defense={awayDefense} />
+        <PackagePicker team={teams.get(home)!} bind:offense={homeOffense} bind:defense={homeDefense} />
+      </div>
+      {#if !same}{#each edges as edge (edge)}<p>{edge}</p>{/each}{/if}
+    </details>
     <details class="seed">
       <summary>Replay a seed</summary>
       <div>
         <label>Seed <input type="text" bind:value={seed} maxlength="40" autocomplete="off" /></label>
         <button type="button" disabled={same || !seed.trim()} onclick={() => play(seed)}>Play this seed</button>
       </div>
-      <p>The same teams, floor and seed always give the same game.</p>
+      <p>The same teams, packages, floor and seed always give the same game.</p>
     </details>
     {#if same}<p class="error" role="alert">Pick two different teams.</p>{/if}
   </form>
@@ -145,6 +185,7 @@
     </section>
 
     {#each sides as [side, team] (side)}<Box box={r[side]} {team} />{/each}
+    <Staff teams={[awayTeam, homeTeam]} />
     <TeamStats result={r} home={homeTeam} away={awayTeam} />
     <Plays result={r} home={homeTeam} away={awayTeam} {periodName} />
   {/if}

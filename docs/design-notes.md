@@ -1,6 +1,9 @@
 # Design notes
 
-Decisions and constraints for milestones that are not built yet.
+Decisions and constraints for features, most of them not built yet.
+
+**Build order, set by the project owner:** packages, then staff, then facilities. Academics and
+finances are on the list too. Recruiting waits for now.
 
 ## Recruiting (not built)
 
@@ -57,7 +60,14 @@ An archetype should shift the ratings and tendencies the engine already uses, ar
 position shapes in `src/sim/league.ts`, and be neutral in overall quality. The engine itself
 needs no change. Re-run the calibration afterwards, since the league's shot mix will move.
 
-## Offensive and defensive packages (not built)
+## Offensive and defensive packages (built)
+
+Built in `src/sim/packages.ts`; measured in [packages.md](packages.md) and
+[features.md](features.md). Every team has a usual offense and defense, and the page lets you
+change them for a game. Still to do: archetypes do not exist, so fit is judged from the ratings of
+the five on the floor, and there is no separate chemistry or spacing effect yet.
+
+Original plan:
 
 Today a team only has four coaching tendencies (`Style`: pace, threes, crashing the boards,
 pressure). **Decided by the project owner:** teams run offensive and defensive packages, each
@@ -218,7 +228,12 @@ These overlap with existing ratings (a high block rating already implies athleti
 decide whether each one feeds the existing skills or acts in the engine directly, and avoid
 counting it twice. Re-run the calibration and bump `ENGINE_VERSION` afterwards.
 
-## Coaching staff (not built)
+## Coaching staff (partly built)
+
+Every team has the six people, with ratings, experience and salary. The coordinators' ratings and
+the strength coach's conditioning affect games; [features.md](features.md) shows by how much. The
+other ratings wait for recruiting, player growth, injuries and new player ratings. Hiring and
+firing are not built.
 
 **Decided by the project owner:** the staff has these six jobs, and its scouting ability sets
 how accurate potential estimates are.
@@ -245,6 +260,51 @@ scale as players:
 | Athletic trainer | Injury prevention, diagnosis, rehab |
 
 Experience and salary are facts about everyone rather than ratings.
+
+## Facilities (not built)
+
+**Decided by the project owner:** facilities are part of the game. Suggested, awaiting their edits:
+
+| Facility | Effect | Can work today? |
+|---|---|---|
+| Arena | Home-court edge, ticket income | Home edge yes, income needs finances |
+| Practice facility | Player development | Needs player growth |
+| Weight room | Strength and conditioning | Conditioning yes |
+| Medical center | Injuries | Needs injuries |
+| All of them | Recruiting appeal | Needs recruiting |
+
+The average arena must leave the league's home-court edge where the calibration has it.
+
+## Academics (not built)
+
+**Decided by the project owner:** each school has one academic rating covering both its level and
+how much it values academics. Recruits who care about school lean toward higher-rated ones, and a
+demanding school may find it harder to keep players eligible. Little changes until recruiting
+exists.
+
+## Finances (not built)
+
+**Decided by the project owner:** finances are part of the game. Suggested, awaiting their edits:
+
+- Money in: ticket sales, TV and conference payouts, tournament money, donors and boosters,
+  sponsorships and merchandise.
+- Money out: staff salaries, building and upkeep of facilities, NIL, recruiting and scouting,
+  travel, and payouts to smaller schools for home games.
+- Winning, arena size and fan interest drive income. The school sets a budget and expectations
+  each season.
+
+**Decided by the project owner:** fan interest comes and goes with how the team is performing,
+and signing a big-time recruit gives it a bump. The bump should fade if results do not follow.
+
+**Decided by the project owner:** boosters fund some things, such as facilities, NIL and staff
+salaries. They come and go over time, and a small school can sometimes find a very rich and
+generous one. Handling those relationships is part of the manager's job. Suggested: each booster
+has a relationship level that moves with winning, kept promises and attention. Each booster has
+their own requirements, so one may want wins and another a new arena or a say in scheduling, and
+pleasing one does not satisfy the rest. Also suggested: their generosity follows winning and fan interest, and some want something
+back, like a tournament trip or a new arena.
+
+Staff already carry a salary, so the first budget line exists.
 
 ## Open questions
 

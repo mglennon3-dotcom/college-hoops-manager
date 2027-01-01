@@ -17,6 +17,7 @@ export function seasonTotals(seed: string): Totals {
   const add = (k: string, v = 1): void => { t[k] = (t[k] ?? 0) + v; };
   const league = generateLeague(seed);
   const scorers = new Map<string, { pts: number; games: number }>();
+  const byTeam = new Map(league.teams.map((x) => [x.id, { games: 0, margin: 0, poss: 0, orbChances: 0, stats: {} as Totals }]));
   const result = simulateSeason(league, {
     seed,
     onGame: (g, rec) => {
@@ -28,14 +29,20 @@ export function seasonTotals(seed: string): Totals {
       if (abs <= 3) add('within3');
       if (abs >= 20) add('blowouts');
       for (const s of [g.home, g.away]) {
+        const x = byTeam.get(s.teamId)!;
+        x.games++;
+        x.margin += s === g.home ? margin : -margin;
+        x.poss += s.possessions;
+        x.orbChances += s.totals.orb + (s === g.home ? g.away : g.home).totals.drb;
+        merge(x.stats, { ...s.totals });
         add('poss', s.possessions);
         for (const [k, v] of Object.entries(s.totals)) add(k, v);
         for (const p of s.players) {
           if (!p.seconds) continue;
-          const x = scorers.get(p.playerId) ?? { pts: 0, games: 0 };
-          x.pts += p.pts;
-          x.games++;
-          scorers.set(p.playerId, x);
+          const sc = scorers.get(p.playerId) ?? { pts: 0, games: 0 };
+          sc.pts += p.pts;
+          sc.games++;
+          scorers.set(p.playerId, sc);
           if (p.pf >= 5) add('foulOuts');
           if (p.pts >= 30) add('thirties');
           if (p.seconds >= 600) add('tenMinutePlayers');
@@ -55,6 +62,24 @@ export function seasonTotals(seed: string): Totals {
   });
   add('seasons');
   add('teams', league.teams.length);
+
+  const season = [...byTeam.values()].map((x) => {
+    const per = (k: string, by = x.games): number => x.stats[k]! / by;
+    return {
+      margin: x.margin / x.games, pts: per('pts'), poss: x.poss / x.games,
+      pts2: 2 * (per('fgm') - per('tpm')), pts3: 3 * per('tpm'),
+      threeRate: per('tpa', x.stats.fga), fgPct: per('fgm', x.stats.fga), threePct: per('tpm', x.stats.tpa),
+      ftPct: per('ftm', x.stats.fta), orbPct: per('orb', x.orbChances), tovPct: per('tov', x.poss),
+      ast: per('ast'), pf: per('pf'),
+    };
+  });
+  for (const key of Object.keys(season[0]!) as (keyof (typeof season)[0])[]) {
+    const list = season.map((x) => x[key]);
+    const mean = list.reduce((a, b) => a + b, 0) / list.length;
+    add(`${key}Sd`, Math.sqrt(list.reduce((a, b) => a + (b - mean) ** 2, 0) / list.length));
+  }
+  add('bestMargin', Math.max(...season.map((x) => x.margin)));
+  add('worstMargin', Math.min(...season.map((x) => x.margin)));
 
   const net = [...result.ratings.net.values()].sort((a, b) => b - a);
   add('best', net[0]!);

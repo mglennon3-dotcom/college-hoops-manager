@@ -1,3 +1,5 @@
+import type { DefenseId, OffenseId } from './packages.ts';
+
 /** All of these are plain JSON-safe data, so a later save system can store them directly. */
 
 /** 1 = point guard, 2 = shooting guard, 3 = small forward, 4 = power forward, 5 = center. */
@@ -47,6 +49,33 @@ export interface Style {
   pressure: number;
 }
 
+export type StaffJob = 'offense' | 'defense' | 'recruiting' | 'development' | 'strength' | 'trainer';
+
+export interface StaffMember<R extends string> {
+  id: string;
+  name: string;
+  ratings: Record<R, number>;
+  /** Years in coaching. */
+  experience: number;
+  /** Dollars a year. */
+  salary: number;
+}
+
+/** One person per job. Each job has its own ratings, on the same 1-99 scale as players. */
+export interface Staff {
+  offense: StaffMember<'playDesign' | 'shootingInstruction' | 'adjustments'>;
+  defense: StaffMember<'scheme' | 'opponentPrep' | 'adjustments'>;
+  recruiting: StaffMember<'talentEvaluation' | 'potentialEvaluation' | 'persuasion'>;
+  development: StaffMember<'skillTeaching' | 'youngPlayers' | 'positionTraining'>;
+  strength: StaffMember<'strength' | 'athleticism' | 'conditioning'>;
+  trainer: StaffMember<'prevention' | 'diagnosis' | 'rehab'>;
+}
+
+export interface Packages {
+  offense: OffenseId;
+  defense: DefenseId;
+}
+
 export interface Team {
   id: string;
   school: string;
@@ -55,6 +84,9 @@ export interface Team {
   color: string;
   conferenceId: string;
   style: Style;
+  /** What the team runs unless a game says otherwise. */
+  packages: Packages;
+  staff: Staff;
   players: Player[];
 }
 

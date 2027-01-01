@@ -53,13 +53,33 @@ export const SOURCES = {
     url: 'https://en.wikipedia.org/wiki/NCAA_Division_I_men%27s_basketball_tournament#Seed_pairing_results',
     read: 'read directly',
   },
+  TRM: {
+    title: 'TeamRankings, Average Scoring Margin (every team; 2023-24, 2024-25 and 2025-26)',
+    url: 'https://www.teamrankings.com/ncaa-basketball/stat/average-scoring-margin',
+    read: 'read directly',
+  },
+  TRT: {
+    title: 'TeamRankings team stat tables, 2024-25 (points, possessions, three-point rate, shooting, free throw, offensive rebounding and turnover percentages, assists, fouls); spreads worked out from all 364 teams',
+    url: 'https://www.teamrankings.com/ncaa-basketball/stat/possessions-per-game?date=2025-04-08',
+    read: 'read directly',
+  },
+  TR2: {
+    title: 'TeamRankings, Points from 2 Pointers (every team, 2024-25)',
+    url: 'https://www.teamrankings.com/ncaa-basketball/stat/points-from-2-pointers?date=2025-04-08',
+    read: 'read directly',
+  },
+  TR3: {
+    title: 'TeamRankings, Points from 3 Pointers (every team, 2024-25)',
+    url: 'https://www.teamrankings.com/ncaa-basketball/stat/points-from-3-pointers?date=2025-04-08',
+    read: 'read directly',
+  },
 } as const;
 export type SourceId = keyof typeof SOURCES;
 
 export interface Target {
   key: string;
   label: string;
-  group: 'Pace and scoring' | 'Shooting' | 'Possession battle' | 'Per team, per game' | 'Venue and closeness';
+  group: 'Pace and scoring' | 'Shooting' | 'Possession battle' | 'Per team, per game' | 'Venue and closeness' | 'Differences between teams';
   value: number;
   tolerance: number;
   /** Decimal places to print. */
@@ -85,6 +105,9 @@ export const TARGETS: readonly Target[] = [
   { key: 'pts', label: 'Points per team', group: 'Pace and scoring', value: sr.pts, tolerance: 1.5, digits: 1, sources: ['SR'] },
   { key: 'ppp', label: 'Points per possession', group: 'Pace and scoring', value: sr.pts / possessions, tolerance: 0.02, digits: 3, derived: true, sources: ['SR', 'WILL'] },
 
+  { key: 'pts2', label: 'Points from two-pointers', group: 'Pace and scoring', value: 35.95, tolerance: 1, digits: 1, sources: ['TR2'] },
+  { key: 'pts3', label: 'Points from three-pointers', group: 'Pace and scoring', value: 22.91, tolerance: 1, digits: 1, sources: ['TR3'] },
+
   { key: 'fgPct', label: 'Field goal %', group: 'Shooting', value: sr.fgm / sr.fga, tolerance: 0.01, digits: 1, percent: true, sources: ['SR'] },
   { key: 'twoPct', label: 'Two-point %', group: 'Shooting', value: (sr.fgm - tpm) / (sr.fga - sr.tpa), tolerance: 0.012, digits: 1, percent: true, derived: true, sources: ['SR'] },
   { key: 'threePct', label: 'Three-point %', group: 'Shooting', value: sr.tpPct, tolerance: 0.01, digits: 1, percent: true, sources: ['SR'] },
@@ -107,6 +130,24 @@ export const TARGETS: readonly Target[] = [
   { key: 'otPct', label: 'Games reaching overtime', group: 'Venue and closeness', value: 0.05, tolerance: 0.01, digits: 1, percent: true, sources: ['OT', 'OT538'], note: 'midpoint of 4.1% (2025-26 to mid-January) and about 6% (long run)' },
   { key: 'within3', label: 'Games decided by 3 or fewer', group: 'Venue and closeness', value: 1 / 6, tolerance: 0.025, digits: 1, percent: true, sources: ['MOV'], note: 'weak source: one blog, 2018' },
   { key: 'medianMargin', label: 'Median winning margin', group: 'Venue and closeness', value: 11, tolerance: 1, digits: 0, sources: ['MOV'], note: 'weak source: one blog, 2018' },
+
+  // Averages of 2023-24, 2024-25 and 2025-26: spread 6.44, 6.49, 6.70; best 18.0, 20.5, 18.1; worst 22.3, 29.8, 20.5.
+  { key: 'marginSd', label: 'Spread in season scoring margin', group: 'Differences between teams', value: 6.54, tolerance: 0.5, digits: 2, sources: ['TRM'], note: 'standard deviation across all teams, average of three seasons' },
+  { key: 'bestMargin', label: 'Best season scoring margin', group: 'Differences between teams', value: 18.9, tolerance: 3, digits: 1, sources: ['TRM'], note: 'average of three seasons; highest was +20.5' },
+  { key: 'worstMargin', label: 'Worst season scoring margin', group: 'Differences between teams', value: -24.2, tolerance: 4, digits: 1, sources: ['TRM'], note: 'average of three seasons; lowest was −29.8' },
+  // Standard deviations across the 364 teams. Allowed: 20% either way.
+  { key: 'pts2Sd', label: 'Points from twos, spread', group: 'Differences between teams', value: 3.74, tolerance: 0.748, digits: 2, sources: ['TR2'] },
+  { key: 'pts3Sd', label: 'Points from threes, spread', group: 'Differences between teams', value: 4.04, tolerance: 0.808, digits: 2, sources: ['TR3'] },
+  { key: 'ptsSd', label: 'Points, spread', group: 'Differences between teams', value: 5.21, tolerance: 1.042, digits: 2, sources: ['TRT'] },
+  { key: 'possSd', label: 'Possessions, spread', group: 'Differences between teams', value: 2.51, tolerance: 0.502, digits: 2, sources: ['TRT'] },
+  { key: 'threeRateSd', label: 'Share of shots that are threes, spread', group: 'Differences between teams', value: 0.0541, tolerance: 0.0108, digits: 1, percent: true, sources: ['TRT'] },
+  { key: 'fgPctSd', label: 'Field goal %, spread', group: 'Differences between teams', value: 0.0242, tolerance: 0.0048, digits: 1, percent: true, sources: ['TRT'] },
+  { key: 'threePctSd', label: 'Three-point %, spread', group: 'Differences between teams', value: 0.0243, tolerance: 0.0049, digits: 1, percent: true, sources: ['TRT'] },
+  { key: 'ftPctSd', label: 'Free throw %, spread', group: 'Differences between teams', value: 0.0376, tolerance: 0.0075, digits: 1, percent: true, sources: ['TRT'] },
+  { key: 'orbPctSd', label: 'Offensive rebound %, spread', group: 'Differences between teams', value: 0.0445, tolerance: 0.0089, digits: 1, percent: true, sources: ['TRT'] },
+  { key: 'tovPctSd', label: 'Turnovers per possession, spread', group: 'Differences between teams', value: 0.0191, tolerance: 0.0038, digits: 1, percent: true, sources: ['TRT'] },
+  { key: 'astSd', label: 'Assists, spread', group: 'Differences between teams', value: 1.87, tolerance: 0.374, digits: 2, sources: ['TRT'] },
+  { key: 'pfSd', label: 'Personal fouls, spread', group: 'Differences between teams', value: 1.6, tolerance: 0.32, digits: 2, sources: ['TRT'] },
 ];
 
 /** Better seed's wins and losses in the first round, 1985-2026. */

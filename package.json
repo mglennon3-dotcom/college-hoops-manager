@@ -14,6 +14,8 @@
     "check": "tsc -p tsconfig.sim.json && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "game": "node cli/game.ts",
     "season": "node cli/season.ts",
+    "compare": "node cli/compare.ts",
+    "packages": "node cli/packages.ts",
     "calibrate": "node cli/calibrate.ts"
   },
   "devDependencies": {

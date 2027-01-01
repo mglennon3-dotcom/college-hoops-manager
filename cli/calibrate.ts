@@ -61,6 +61,9 @@ function measured(t: Totals): Record<string, number> {
     confHomeMargin: g('confMargin') / g('confGames'), confHomeWin: g('confHomeWins') / g('confGames'),
     homeWin: g('homeWins') / g('homeGames'), otPct: g('ot') / g('games'),
     within3: g('within3') / g('games'), medianMargin,
+    pts2: 2 * (perGame('fgm') - perGame('tpm')), pts3: 3 * perGame('tpm'),
+    bestMargin: g('bestMargin') / g('seasons'), worstMargin: g('worstMargin') / g('seasons'),
+    ...Object.fromEntries(Object.keys(t).filter((k) => k.endsWith('Sd')).map((k) => [k, g(k) / g('seasons')])),
   };
 }
 
@@ -75,7 +78,7 @@ function interval(wins: number, n: number): [number, number] {
 function write(t: Totals): { text: string; misses: number } {
   const g = (k: string): number => t[k] ?? 0;
   const pct = (x: number, d = 1): string => `${(100 * x).toFixed(d)}%`;
-  const num = (target: Target, x: number): string => (target.percent ? pct(x, target.digits) : x.toFixed(target.digits));
+  const num = (target: Target, x: number): string => (target.percent ? pct(x, target.digits) : x.toFixed(target.digits).replace('-', '−'));
   const order: SourceId[] = [];
   const cite = (ids: readonly SourceId[]): string => ids.map((id) => {
     if (!order.includes(id)) order.push(id);
@@ -128,7 +131,7 @@ function write(t: Totals): { text: string; misses: number } {
   const lowest = Math.min(...seen('worstNet'));
   const spread = [
     '', '### Spread between teams', '',
-    'Opponent-adjusted points per 100 possessions against an average team. I found only record values, not a typical season’s best and worst, so these have no pass mark.', '',
+    'Opponent-adjusted points per 100 possessions against an average team. I found only record values for this measure, so it has no pass mark; the checks under “Differences between teams” use scoring margin instead.', '',
     '| | Real | Simulated, average season | Simulated, most extreme season |', '|---|---|---:|---:|',
     `| Best team | +39.6, among the highest ever ${cite(['DUKE'])} | +${perSeason('best').toFixed(1)} | +${highest} |`,
     `| Worst team | −46.1, the lowest ever ${cite(['GRAM'])} | ${perSeason('worst').toFixed(1).replace('-', '−')} | −${-lowest} |`,

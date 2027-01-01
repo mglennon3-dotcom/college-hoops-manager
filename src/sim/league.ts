@@ -2,7 +2,9 @@ import { clamp, exp, ln } from './mathx.ts';
 import {
   COLORS, FIRST_NAMES, LAST_NAMES, NICKNAMES, PLACE_ENDS, PLACE_STARTS, SCHOOL_FORMS,
 } from './names.ts';
+import { choosePackages } from './packages.ts';
 import { Rng } from './rng.ts';
+import { makeStaff } from './staff.ts';
 import type { Conference, League, Player, Position, Ratings, Team } from './types.ts';
 
 /**
@@ -52,16 +54,23 @@ export const CONFERENCE_PLANS: readonly ConferencePlan[] = [
 
 export const LEAGUE_TUNING = {
   /** Spread of team quality inside a conference, points per 100 possessions. */
-  teamSpread: 5.4,
+  teamSpread: 4.7,
   /** Extra one-sided spread, so most leagues have a program or two well clear of the rest. */
-  standoutSpread: 5.2,
+  standoutSpread: 5,
+  /** Some programs are stuck far below their league. */
+  strugglerChance: 0.09,
+  strugglerSpread: 7,
+  strugglerLimit: 16,
   /** Quality above the line flattens out and can never gain more than the room above it. */
   eliteLine: 26,
   eliteRoom: 10,
   /** Conferences weaker than this play their tournament on the better seed's floor. */
   campusTournamentBelow: 1,
-  /** Points per 100 possessions bought by one deviation (10 rating points) across the roster. */
-  pointsPerDeviation: 30,
+  /**
+   * Points per 100 possessions for one deviation (10 rating points) across the roster. Players
+   * alone are worth about 33; the rest is the better staff a stronger program tends to have.
+   */
+  pointsPerDeviation: 36,
   skillNoise: 0.62,
   rosterNoise: 0.22,
 } as const;
@@ -199,6 +208,10 @@ function makeAbbr(school: string, used: Set<string>): string {
 /** Builds a whole fictional Division I. The same seed always builds the same one. */
 export function generateLeague(seed: string): League {
   const rng = new Rng(`league|${seed}`);
+  // Its own stream, so staff changes never reshuffle schools and players.
+  const strugglerRng = new Rng(`strugglers|${seed}`);
+  const packageRng = new Rng(`packages|${seed}`);
+  const staffRng = new Rng(`staff|${seed}`);
   const places = new Set<string>();
   const abbrs = new Set<string>();
   const teams: Team[] = [];
@@ -212,20 +225,28 @@ export function generateLeague(seed: string): League {
       const school = makeSchoolName(rng, places);
       const id = slug(school);
       const raw = plan.strength + rng.normal(0, LEAGUE_TUNING.teamSpread)
-        + LEAGUE_TUNING.standoutSpread * (-ln(1 - rng.next()) - 1);
+        + LEAGUE_TUNING.standoutSpread * (-ln(1 - rng.next()) - 1)
+        - (strugglerRng.chance(LEAGUE_TUNING.strugglerChance) ? Math.min(LEAGUE_TUNING.strugglerLimit, LEAGUE_TUNING.strugglerSpread * -ln(1 - strugglerRng.next())) : 0);
       const over = Math.max(0, raw - LEAGUE_TUNING.eliteLine);
       const quality = raw - over + LEAGUE_TUNING.eliteRoom * (1 - exp(-over / LEAGUE_TUNING.eliteRoom));
+      // Drawn in this order so a league seed keeps its schools and players.
+      const abbr = makeAbbr(school, abbrs);
+      const color = rng.pick(COLORS);
+      const style = {
+        pace: rng.normal(), threes: rng.normal(), crashBoards: rng.normal(), pressure: rng.normal(),
+      };
+      const players = makeRoster(rng, id, quality);
       teams.push({
         id,
         school,
         nickname: nicknames[i]!,
-        abbr: makeAbbr(school, abbrs),
-        color: rng.pick(COLORS),
+        abbr,
+        color,
         conferenceId: conference.id,
-        style: {
-          pace: rng.normal(), threes: rng.normal(), crashBoards: rng.normal(), pressure: rng.normal(),
-        },
-        players: makeRoster(rng, id, quality),
+        style,
+        staff: makeStaff(staffRng, id, quality),
+        packages: choosePackages(players, () => packageRng.normal(0, 0.2)),
+        players,
       });
       conference.teamIds.push(id);
     }

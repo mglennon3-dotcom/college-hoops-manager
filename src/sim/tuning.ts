@@ -8,7 +8,7 @@ export const TUNING = {
   // Clock
   possessionSeconds: 17.2,
   possessionSpread: 6.6,
-  paceSeconds: 1.15,
+  paceSeconds: 0.55,
   secondChanceSeconds: 7,
   transitionChance: { steal: 0.5, defReb: 0.16, other: 0.02 },
   transitionSeconds: 5,
@@ -16,7 +16,7 @@ export const TUNING = {
   // Turnovers, per chance with the ball
   turnover: -1.72,
   turnoverSecondChance: -0.75,
-  turnoverSkill: 0.17,
+  turnoverSkill: 0.24,
   turnoverPressureStyle: 0.06,
   stealShare: 0.575,
   offensiveFoulShare: 0.15,
@@ -25,12 +25,12 @@ export const TUNING = {
   floorFoul: 0.104,
 
   // Shot selection
-  threeShare: -0.5,
-  threeStyle: 0.2,
+  threeShare: -0.655,
+  threeStyle: 0.09,
   rimShareOfTwos: 0.57,
 
   // Making shots
-  make: { rim: 0.59, mid: -0.41, three: -0.685 },
+  make: { rim: 0.545, mid: -0.45, three: -0.705 },
   shooterSkill: { rim: 0.19, mid: 0.2, three: 0.2 },
   defenderSkill: { rim: 0.17, mid: 0.13, three: 0.1 },
   passingSkill: 0.06,
@@ -52,7 +52,7 @@ export const TUNING = {
   blockSkill: 0.45,
 
   // Shooting fouls
-  shootingFoul: { rim: 0.228, mid: 0.07, three: 0.017 },
+  shootingFoul: { rim: 0.226, mid: 0.07, three: 0.017 },
   foulSkill: 0.12,
   homeFoulEdge: 0.03,
   /** Made-shot chance multiplier when fouled in the act. */
@@ -70,7 +70,7 @@ export const TUNING = {
   rebounderSkill: 0.5,
 
   // Assists on made shots
-  assist: { rim: 0.44, mid: 0.31, three: 0.79 },
+  assist: { rim: 0.43, mid: 0.305, three: 0.775 },
   assisterSkill: 0.55,
 
   // Who shoots
@@ -82,6 +82,26 @@ export const TUNING = {
   mediaTimeoutRest: 0.05,
   halftimeRest: 0.3,
   fatigueCost: 1.3,
+
+  packages: {
+    /** Shot logit for a good matchup, and against a bad one. */
+    matchup: 0.05,
+    /** Shot logit per deviation of lineup fit. */
+    fit: 0.08,
+  },
+
+  // Staff, per deviation of the rating. Shot terms are in logits.
+  staff: {
+    playDesign: 0.018,
+    shootingInstruction: { mid: 0.016, three: 0.016, ft: 0.04 },
+    scheme: 0.02,
+    /** Works until the opponent adjusts: first half only. */
+    opponentPrep: 0.02,
+    /** Second half and overtime only. */
+    adjustments: 0.02,
+    /** Share of energy drain saved. */
+    conditioning: 0.06,
+  },
 
   // Substitutions
   energyWeight: 5.5,

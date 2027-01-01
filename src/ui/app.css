@@ -19,7 +19,7 @@ h1 { font-size: 1.6rem; line-height: 1.2; margin: 0; }
 h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
 h3 { font-size: 1rem; margin: 1rem 0 .25rem; }
 header p { margin: .25rem 0 1.25rem; color: var(--muted); }
-section, form, .plays {
+section, form, .plays, .staff {
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
   padding: 1rem; margin: 0 0 1rem;
 }
@@ -44,7 +44,12 @@ button.primary {
 .check { display: inline-flex; gap: .4rem; align-items: center; min-height: 2.75rem; margin-right: .5rem; }
 .check input { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
 .go { text-align: right; }
-.seed, form .error { grid-column: 1 / -1; margin: 0; }
+fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 0; padding: .75rem; min-width: 0; }
+legend { font-weight: 600; padding: 0 .3rem; }
+fieldset label { display: block; margin-bottom: .5rem; }
+fieldset p, .packages > p { margin: .3rem 0 0; color: var(--muted); font-size: .9rem; }
+.packages > div, .staffs { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: .6rem; }
+.packages, .seed, form .error { grid-column: 1 / -1; margin: 0; }
 .seed div { display: flex; gap: .5rem; align-items: end; margin-top: .6rem; }
 .seed label { flex: 0 1 18rem; }
 .seed p { margin: .4rem 0 0; color: var(--muted); font-size: .9rem; }
@@ -85,14 +90,19 @@ h2 i, .score i {
 .team-stats tbody th { font-weight: 400; padding-left: 0; }
 .team-stats tr:last-child > * { border-bottom: 0; }
 
-.plays summary { font-weight: 700; }
+.plays summary, .staff summary { font-weight: 700; }
+.staff p { margin: 0; color: var(--muted); font-size: .9rem; }
+.staff h4 { margin: .9rem 0 0; font-size: .95rem; }
+.staff dl { margin: .2rem 0 0; font-size: .92rem; }
+.staff dl div { display: flex; justify-content: space-between; gap: 1rem; }
+.staff dd { margin: 0; font-variant-numeric: tabular-nums; }
 .plays ol { list-style: none; margin: 0; padding: 0; font-size: .92rem; }
 .plays li { display: grid; grid-template-columns: 3rem 3.2rem 1fr auto; gap: .5rem; padding: .15rem 0; }
 .plays .clock, .plays .abbr { color: var(--muted); font-variant-numeric: tabular-nums; }
 .plays .scoring .what, .plays .tally { font-weight: 600; }
 
 @media (max-width: 38rem) {
-  form { grid-template-columns: 1fr; }
+  form, .packages > div { grid-template-columns: 1fr; }
   .go button { width: 100%; }
   .score .full { display: none; }
   .score .short { display: inline; }

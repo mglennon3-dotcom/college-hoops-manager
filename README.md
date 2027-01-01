@@ -4,8 +4,8 @@ A men's college basketball management game for the browser. Every school, confer
 player is invented. There is no server: everything runs on the player's own machine.
 
 **So far:** a possession-by-possession game simulation, a fictional league of 360 teams in 32
-conferences, full seasons ending in a 68-team tournament, and a page that plays any two teams
-and shows the box score. Recruiting, the transfer portal and the rest come later; decisions
+conferences, offensive and defensive packages, coaching staffs, full seasons ending in a 68-team
+tournament, and a page that plays any two teams and shows the box score. Recruiting, the transfer portal and the rest come later; decisions
 already made about them are in [docs/design-notes.md](docs/design-notes.md).
 
 ## Run it
@@ -19,6 +19,8 @@ npm test            # tests
 npm run check       # type checks
 npm run game        # one game in the terminal (-- --home ID --away ID --seed 7)
 npm run season      # one season in the terminal (-- --seed 3)
+npm run packages    # how every offense does against every defense; writes docs/packages.md
+npm run compare     # what packages and staff change; writes docs/features.md
 npm run calibrate   # 100 seasons against real numbers, a minute or two; writes docs/calibration.md
 ```
 
