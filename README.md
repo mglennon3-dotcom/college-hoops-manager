@@ -10,7 +10,7 @@ Coach a game live from the bench (subs, timeouts, packages, style, fouling on pu
 
 Fans come or stay away depending on results, and your arena sets how much playing at home helps.
 
-**Not in yet:** recruiting, transfers, NIL, player growth, facilities and finances.
+**Not in yet:** recruiting, transfers, NIL, player growth, the other facilities and finances.
 Rosters stay the same from season to season for now. Decisions already made about all of these are in
 [docs/design-notes.md](docs/design-notes.md).
 
