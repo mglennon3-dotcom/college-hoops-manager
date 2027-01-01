@@ -118,7 +118,7 @@ function compareHtml() {
 }
 function staffHtml() {
   const col = side => `<div><h3>${esc(gameTeam(G.m[side]).school)}</h3>${STAFF_JOBS.map(j => coachHtml(gameTeam(G.m[side]), j)).join("")}</div>`;
-  return fold("staff", "Coaching staffs", `<p class="small muted">Ratings run from 1 to 99, and 50 is average. Ratings marked * don’t affect games yet.</p><div class="grid2 keep">${col("away")}${col("home")}</div>`, "card");
+  return fold("staff", "Coaching staffs", `<p class="small muted">Ratings run from 1 to 99, and 50 is average. Ratings marked * don’t do anything yet.</p><div class="grid2 keep">${col("away")}${col("home")}</div>`, "card");
 }
 function playText(e, names) {
   const who = esc(names.get(e.playerId)), by = e.otherId ? esc(names.get(e.otherId)) : "";

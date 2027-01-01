@@ -73,7 +73,7 @@ function programHtml(p) {
     <p class="small muted">${styleWord(st.pace, "Slow pace", "Average pace", "Fast pace")}, ${styleWord(st.threes, "few threes", "a normal share of threes", "many threes")}, ${styleWord(st.crashBoards, "gets back instead of crashing the boards", "balanced on the boards", "crashes the boards")}, ${styleWord(st.pressure, "soft pressure", "normal pressure", "heavy pressure")}. The roster best suits ${OFFENSES[best.offense[0]].name} and ${DEFENSES[best.defense[0]].name}.</p>
     <h3>Facilities</h3>${arenaFacts(t.arena, t.arena.support)}${roomFacts(t)}
     <h3>Roster</h3>${ratingsTable(t, UI.group)}
-    <h3>Staff</h3><div class="grid2">${STAFF_JOBS.map(j => coachHtml(t, j)).join("")}</div><p class="small muted">Ratings marked * don’t affect games yet.</p>
+    <h3>Staff</h3><div class="grid2">${STAFF_JOBS.map(j => coachHtml(t, j)).join("")}</div><p class="small muted">Ratings marked * don’t do anything yet.</p>
     <p class="small muted">Academics, finances and location will join this page as they’re added to the game.</p></section>`;
 }
 const coachHtml = (t, job) => { const c = t.staff[job]; return `<div class="coach"><p class="eyebrow">${STAFF_LABELS[job]}</p><p><b>${esc(c.name)}</b> <span class="small muted">${plural(c.experience, "year")}, $${Math.round(c.salary / 1000)}k</span></p><dl>${
@@ -198,7 +198,7 @@ const VIEWS = {
     return `${card("Your team", tbl([["Stat"], ["You"], ["Rank"]], TEAM_STATS.map(([k, name, f, high]) => [name, f(us[k]), where(k, high)])), `<span class="small muted">Rank among ${all.length} teams, ${plural(games, "game")}</span>`)}
       <h2 class="sec">National leaders</h2><div class="grid3">${lead(g("pts"), "Points", v => fx(v))}${lead(x => (x.orb + x.drb) / x.gp, "Rebounds", v => fx(v))}${lead(g("ast"), "Assists", v => fx(v))}${lead(g("stl"), "Steals", v => fx(v))}${lead(g("blk"), "Blocks", v => fx(v))}${lead(x => x.sec / 60 / x.gp, "Minutes", v => fx(v))}</div>`;
   },
-  staff() { const t = careerTeam(C); return card("Coaching staff", `<div class="grid2">${STAFF_JOBS.map(j => coachHtml(t, j)).join("")}</div><p class="small muted">Ratings run from 1 to 99, and 50 is average. Ratings marked * don’t affect games yet. Hiring and firing aren’t in the game yet.</p>`); },
+  staff() { const t = careerTeam(C); return card("Coaching staff", `<div class="grid2">${STAFF_JOBS.map(j => coachHtml(t, j)).join("")}</div><p class="small muted">Ratings run from 1 to 99, and 50 is average. Ratings marked * don’t do anything yet. Hiring and firing aren’t in the game yet.</p>`); },
   facilities() {
     const x = arenaState(C), a = x.arena, s = C.season, now = s.crowds[C.teamId], p = a.project, f = arenaForecast(a, x.interest);
     const rank = now && 1 + C.league.teams.filter(t => averageCrowd(s, t.id) > averageCrowd(s, C.teamId)).length;
@@ -386,6 +386,6 @@ function bracketHtml(cup) {
 function seasonOver() {
   const cup = myCup(C), s = C.season, conf = careerTeam(C).conferenceId, champ = team(s.cups.national.champion);
   return card("Season over", `<p class="big">${rec(C.teamId)}</p><p>${ordinal(s.standings[conf].indexOf(C.teamId) + 1)} in the ${esc(confOf(careerTeam(C)).name)}${s.cups[conf].champion === C.teamId ? ", and conference tournament champions" : ""}. ${cup ? `${esc(cup.name)}: ${cupResult(cup, C.teamId).toLowerCase()}.` : "No postseason tournament."}</p>
-    <p>${teamBtn(champ)} won the national title.</p><p class="small muted">Recruiting, transfers and player growth aren’t in the game yet, so everyone returns with the same ratings next season.</p><button class="btn primary" data-a="nextseason">Start ${seasonLabel(C.startYear + 1)}</button>`);
+    <p>${teamBtn(champ)} won the national title.</p><p class="small muted">Seniors graduate over the summer, everyone else has an offseason to improve, and your staff signs a new class. The summer report will be in your inbox.</p><button class="btn primary" data-a="nextseason">Start ${seasonLabel(C.startYear + 1)}</button>`);
 }
 const historyCard = () => card("Past seasons", tbl([["Season"], ["Record"], ["Conf."], ["Finish"], ["REP", "Program reputation that season"], ["Postseason", "", "l small"], ["National champion", "", "l small"]], C.history.map(h => [seasonLabel(h.year), `${h.wins}-${h.losses}`, `${h.confWins}-${h.confLosses}`, `${ordinal(h.place)}${h.confChampion ? ", won tournament" : ""}`, h.reputation ?? "–", h.tournament ? `${h.tournament.name}, No. ${h.tournament.seed} seed: ${h.tournament.result.toLowerCase()}` : "None", esc(team(h.champion).school)])));
