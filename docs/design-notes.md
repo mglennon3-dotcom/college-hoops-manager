@@ -163,7 +163,7 @@ manager set the best lineup for scoring, defense or another goal.
 - Let the manager save lineups and say when each is used.
 
 One-tap lineups. **Decided by the project owner:** best overall, best potential, best
-three-point shooters, best defensive ratings, best chemistry. Suggested, awaiting their edits:
+three-point shooters, best defensive ratings, best chemistry,
 best rebounding, ball security, best free throw shooters (to protect a late lead), fastest,
 biggest, small ball, freshest legs, closing lineup.
 
