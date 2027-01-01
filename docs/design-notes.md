@@ -175,7 +175,7 @@ biggest, small ball, freshest legs, closing lineup.
 ## Playing out of position (not built)
 
 **Decided by the project owner:** players can move between positions, based on size, speed and
-athleticism. Suggested additions, awaiting their edits:
+athleticism, and also on:
 
 - Wingspan, and strength for holding up in the post
 - Ball handling and passing, for moving down to guard
@@ -183,7 +183,7 @@ athleticism. Suggested additions, awaiting their edits:
 - Which positions the player can defend
 - Experience, so learning a new spot takes time and practice
 
-Suggested shape: each player has a natural position and a comfort level at the other four, with
+Also agreed: each player has a natural position and a comfort level at the other four, with
 a ratings penalty when out of place.
 
 - Players only have height today. Speed, athleticism, strength and wingspan would be new
