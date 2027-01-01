@@ -203,6 +203,13 @@ adding strength, athleticism and versatility. Plan:
 | Versatility | Playing other positions, switching on defense |
 | Speed | Transition, staying in front of guards; needed for position changes and the "fastest" lineup |
 
+Also needed by features already agreed: hidden potential and development speed (busts and late
+bloomers), wingspan, and a comfort level at each position that grows with experience.
+Archetype, package fit and chemistry can be worked out from ratings instead.
+
+Raised but not agreed: basketball IQ, for running packages well, and durability, if the game
+has injuries.
+
 These overlap with existing ratings (a high block rating already implies athleticism), so
 decide whether each one feeds the existing skills or acts in the engine directly, and avoid
 counting it twice. Re-run the calibration and bump `ENGINE_VERSION` afterwards.
