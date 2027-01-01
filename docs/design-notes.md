@@ -232,6 +232,10 @@ how accurate potential estimates are.
 | Strength coach | Strength, athleticism, stamina |
 | Athletic trainer | Injury risk and recovery |
 
+Suggested staff ratings, awaiting the owner's edits: a main 1–99 rating for the person's own job
+(offense, defense, scouting, development, strength training or medical), plus teaching,
+recruiting appeal, experience and salary.
+
 ## Open questions
 
 - Whether "roster chaos" (transfer portal, NIL budgets, keeping a team together each spring)
