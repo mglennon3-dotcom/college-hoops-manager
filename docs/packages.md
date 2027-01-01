@@ -1,6 +1,6 @@
 # Packages
 
-Written by `npm run packages` from 120,000 games between identical ordinary teams. Each number is how many more or fewer points per 100 possessions the offense scores than the league’s usual 107.1. One point per 100 is about 0.7 points a game. Differences under about 0.5 in a single cell are noise.
+Written by `node tools/packages.js` from 120,000 games between identical ordinary teams. Each number is how many more or fewer points per 100 possessions the offense scores than the league’s usual 107.1. One point per 100 is about 0.7 points a game. Differences under about 0.5 in a single cell are noise.
 
 **▲** marks a matchup designed to favor the offense, **▼** the defense.
 

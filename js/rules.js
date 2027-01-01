@@ -1,0 +1,111 @@
+"use strict";
+/* The rules of the sport, then the numbers that shape play. The engine hard-codes neither. */
+
+/** NCAA men's rules: two 20-minute halves, one-and-one at 7 team fouls, two shots at 10. */
+const MENS_RULES = {
+  periods: 2,
+  periodSeconds: 20 * 60,
+  overtimeSeconds: 5 * 60,
+  shotClock: 30,
+  shotClockReset: 20,
+  foulLimit: 5,
+  oneAndOneAt: 7,
+  doubleBonusAt: 10,
+  foulsCarryToOvertime: true,
+  mediaTimeoutsAt: [16 * 60, 12 * 60, 8 * 60, 4 * 60],
+};
+
+/**
+ * Every number that shapes how games play out, kept apart from the rules of the
+ * sport (above) and from the engine (engine.js). `node tools/calibrate.js` shows what a
+ * change here does. Shot and foul terms are in logits; rating effects are per
+ * deviation (10 rating points).
+ */
+const TUNING = {
+  // Clock
+  possessionSeconds: 17.2,
+  possessionSpread: 6.6,
+  paceSeconds: 0.55,
+  secondChanceSeconds: 7,
+  transitionChance: { steal: 0.5, defReb: 0.16, other: 0.02 },
+  transitionSeconds: 5,
+  // Turnovers, per chance with the ball
+  turnover: -1.72,
+  turnoverSecondChance: -0.75,
+  turnoverSkill: 0.24,
+  turnoverPressureStyle: 0.06,
+  stealShare: 0.575,
+  offensiveFoulShare: 0.15,
+  // Non-shooting fouls by the defense, per chance
+  floorFoul: 0.104,
+  // Shot selection
+  threeShare: -0.655,
+  threeStyle: 0.09,
+  rimShareOfTwos: 0.57,
+  // Making shots
+  make: { rim: 0.545, mid: -0.45, three: -0.705 },
+  shooterSkill: { rim: 0.19, mid: 0.2, three: 0.2 },
+  defenderSkill: { rim: 0.17, mid: 0.13, three: 0.1 },
+  passingSkill: 0.06,
+  transitionBonus: 0.35,
+  secondChanceBonus: 0.05,
+  lateClockPenalty: 0.28,
+  heavePenalty: 1.6,
+  homeEdge: 0.057,
+  /** Leaders ease off and trailers press: shot logit per point of lead. */
+  leadDrag: 0.011,
+  leadDragCap: 25,
+  /** Tied in the closing seconds: a set defense and a swallowed whistle. */
+  lastShotPenalty: 0.45,
+  lastShotFouls: 0.5,
+  // Blocks
+  block: { rim: 0.13, mid: 0.05, three: 0.007 },
+  blockSkill: 0.45,
+  // Shooting fouls
+  shootingFoul: { rim: 0.226, mid: 0.07, three: 0.017 },
+  foulSkill: 0.12,
+  homeFoulEdge: 0.03,
+  /** Made-shot chance multiplier when fouled in the act. */
+  andOne: 0.42,
+  // Free throws
+  ftMake: 0.9,
+  ftSkill: 0.42,
+  // Rebounds
+  offReb: -0.79,
+  rebSkill: 0.3,
+  crashStyle: 0.08,
+  offRebOnFreeThrow: -0.95,
+  rebounderSkill: 0.5,
+  // Assists on made shots
+  assist: { rim: 0.43, mid: 0.305, three: 0.775 },
+  assisterSkill: 0.55,
+  // Who shoots
+  usageSkill: 0.35,
+  // Fatigue
+  drainPerSecond: 0.00062,
+  restPerSecond: 0.0016,
+  mediaTimeoutRest: 0.05,
+  halftimeRest: 0.3,
+  fatigueCost: 1.3,
+  packages: {
+    /** Shot logit for a good matchup, and against a bad one. */
+    matchup: 0.05,
+    /** Shot logit per deviation of lineup fit. */
+    fit: 0.08,
+  },
+  // Staff, per deviation of the rating. Shot terms are in logits.
+  staff: {
+    playDesign: 0.018,
+    shootingInstruction: { mid: 0.016, three: 0.016, ft: 0.04 },
+    scheme: 0.02,
+    /** Works until the opponent adjusts: first half only. */
+    opponentPrep: 0.02,
+    /** Second half and overtime only. */
+    adjustments: 0.02,
+    /** Share of energy drain saved. */
+    conditioning: 0.06,
+  },
+  // Substitutions
+  energyWeight: 5.5,
+  stayOnFloor: 0.3,
+};

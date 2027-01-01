@@ -1,6 +1,6 @@
 # Calibration report
 
-Written by `npm run calibrate -- --seasons 100 --seed calibration`. Each season uses a newly generated league of 360 teams: 100 seasons, 597,411 games. The engine was tuned against these same numbers, so a pass shows a good fit, not an independent prediction.
+Written by `node tools/calibrate.js --seasons 100 --seed calibration`. Each season uses a newly generated league of 360 teams: 100 seasons, 597,411 games. The engine was tuned against these same numbers, so a pass shows a good fit, not an independent prediction.
 
 **4 of 70 checks miss:** Games decided by 3 or fewer; No. 1 seed in the second round; No. 1 seeds in the Elite 8; No. 5 or lower seeds in the Elite 8.
 

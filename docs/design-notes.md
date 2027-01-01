@@ -2,6 +2,32 @@
 
 Decisions and constraints for features, most of them not built yet.
 
+## Foundations
+
+**Decided by the project owner:**
+
+- **Built like their other games.** Plain HTML, CSS and JavaScript; no build step, framework, npm
+  packages or GitHub Actions. GitHub Pages serves the main branch directly ("Deploy from a branch"),
+  so a push to main is a release: only push a page that works.
+- **Plays like [Touchline Manager](https://github.com/mglennon3-dotcom/touchline-manager).** The player
+  is the head coach: they set the rotation and tactics, and make the recruiting, portal and NIL calls
+  themselves. Touchline is the model for structure, navigation, look, the list of careers, and saves
+  (IndexedDB with export and import), adapted to college basketball.
+
+Suggested next: pick a school and play a season as its coach. Not yet agreed where it goes in the order below.
+
+## Playing a season (not built)
+
+**Decided by the project owner:** the player can manage a game as it is played, or simulate games
+and periods of time.
+
+- Live: substitutions, switching packages and timeouts while the game plays.
+- Simulated: one game, or a stretch such as a week, a month or the rest of the season.
+- Suggested: a longer simulation stops when something needs the coach, such as an injury to a key
+  player.
+- The engine plays a whole game in one go today. Live coaching needs it to pause at stoppages and
+  take orders, and a replay then has to store those orders along with the seed.
+
 **Build order, set by the project owner:** packages, staff and injuries (done), then facilities
 starting with the arena, then momentum and surprise seasons, then the new player ratings and
 archetypes. Academics and finances are on the list too. Recruiting waits for now.
@@ -85,12 +111,12 @@ a suggestion; Point Forward at PF is their change (it stays at SF too).
 | C | Rim Protector, Post Scorer, Stretch Big, Glass Cleaner |
 
 An archetype should shift the ratings and tendencies the engine already uses, around the
-position shapes in `src/sim/league.ts`, and be neutral in overall quality. The engine itself
+position shapes in `js/league.js`, and be neutral in overall quality. The engine itself
 needs no change. Re-run the calibration afterwards, since the league's shot mix will move.
 
 ## Offensive and defensive packages (built)
 
-Built in `src/sim/packages.ts`; measured in [packages.md](packages.md) and
+Built in `js/packages.js`; measured in [packages.md](packages.md) and
 [features.md](features.md). Every team has a usual offense and defense, and the page lets you
 change them for a game. Still to do: archetypes do not exist, so fit is judged from the ratings of
 the five on the floor, and there is no separate chemistry or spacing effect yet.
@@ -235,7 +261,7 @@ a ratings penalty when out of place.
 
 ## New player ratings (not built, planned for the next build)
 
-Today there are 17 ratings; see `Ratings` in `src/sim/types.ts`. The project owner asked about
+Today there are 17 ratings; see the list at the top of `js/util.js`. The project owner asked about
 adding strength, athleticism and versatility. Plan:
 
 | Rating | What it would affect |
@@ -340,7 +366,7 @@ Staff already carry a salary, so the first budget line exists.
 can play through some of them at a cost to his ratings, the manager decides whether he does, and
 the trainer advises.
 
-Built in `src/sim/injuries.ts`; rates and effects are in [features.md](features.md). Over a season
+Built in `js/injuries.js`; rates and effects are in [features.md](features.md). Over a season
 every team follows its trainer. The page lets you bring in a midseason injury report and make each
 call yourself. Still to do: carrying these choices through a season you manage, and choosing to
 send someone back in during a game.
@@ -385,7 +411,7 @@ Championship. Real names appear only in the calibration report, where it cites r
 ## What later features can rely on
 
 - League, team and player objects are plain JSON, so saves can store them as they are.
-- `src/sim` is pure: same inputs and seed, same result. A save only needs the seeds.
+- The sim (every script before `js/link.js`) is pure: same inputs and seed, same result. A save only needs the seeds.
 - `ENGINE_VERSION` must be bumped when a change alters how an old seed plays out.
 - Rosters are plain arrays of players with a class year, so the portal and recruiting can
   change them without touching the engine.

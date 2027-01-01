@@ -1,6 +1,6 @@
 # What packages, staff and injuries change
 
-Written by `npm run compare`. The same 16 leagues and schedules are played four times.
+Written by `node tools/compare.js`. The same 16 leagues and schedules are played four times.
 
 ## Across the league
 
