@@ -138,6 +138,7 @@ const CHANGES = {
   cup: (_, el) => { UI.cup = el.value; },
   stopinj: (_, el) => { C.stopForInjuries = el.checked; keepSaved(); },
   package: (kind, el) => { C.packages[kind] = el.value; keepSaved(); },
+  captain: (_, el) => { C.captain = el.value || null; keepSaved(); },
   time: (id, el) => { C.orders.time[id] = +el.value; keepSaved(); },
   starter: (id, el) => {
     const s = C.orders.starters;

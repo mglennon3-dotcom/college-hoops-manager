@@ -307,7 +307,7 @@ Archetype, package fit and chemistry can be worked out from ratings instead.
 Agreed by the project owner: basketball IQ, for running packages well, and durability. Durability
 only matters with injuries, so injuries are part of the plan unless they say otherwise.
 
-**Decided by the project owner:** there is also a leadership rating. Captain types help a team keep
+**Decided by the project owner:** there is also a leadership rating (built). Captain types help a team keep
 good momentum going and pull out of a slump faster, so it is built together with momentum.
 
 These overlap with existing ratings (a high block rating already implies athleticism), so
@@ -422,7 +422,7 @@ every team follows its trainer. The page lets you bring in a midseason injury re
 call yourself. Still to do: carrying these choices through a season you manage, and choosing to
 send someone back in during a game.
 
-## Momentum and surprise seasons (not built)
+## Momentum and surprise seasons (built)
 
 **Decided by the project owner:** there is a momentum factor, and in some years some teams
 underperform or overperform. Two separate pieces:
@@ -430,9 +430,23 @@ underperform or overperform. Two separate pieces:
 - A hidden swing for the whole season that lifts or lowers a team against its talent.
 - Momentum that builds or fades with recent results.
 
+Built in `js/form.js`. The season swing has a spread of 1.7 points per 100 possessions and is never shown; the
+game only shows how far a team has moved from its preseason rank. Momentum runs 1-99: a win counts by how
+unlikely it was, a fifth of it fades each game, and 10 points of it are worth 0.6 points per 100 possessions.
+The coach names a captain (the staff picks one otherwise). Good leaders slow the fading of a hot run and
+speed up the end of a slump, fully only when they play 20 minutes. Over a season a captain rated 80 was worth about 0.3 wins
+more than one rated 20. These sizes are my estimates: one NBA study of 2007-2009 found momentum beyond team quality
+(Journal of Quantitative Analysis in Sports 7(3), 2011), and others found none.
+
+**Clutch (built).** Decided by the project owner: a hidden rating for players who can take over the end of games.
+It counts only in the last five minutes, or overtime, of a game within five points, where it changes how often
+a player gets the ball and how well he shoots, free throws included. About 1 in 45 players rates 70 or more, whatever his
+other ratings. No page shows it. The LATE and L-FG columns under Advanced stats, and news when someone scores eight or more
+late in a close win, are how a coach finds out.
+
 Agreed: keep both modest so talent still wins out most years. They widen the gap between teams and add
 upsets, so re-run the calibration: the spread in season scoring margin and the No. 1 seed checks are
-the ones most likely to move. Today a team's strength is fixed for the season apart from injuries.
+the ones most likely to move.
 
 ## Conference moves (not built)
 

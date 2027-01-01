@@ -23,7 +23,7 @@ function toCoaching({ staff: s }) {
 }
 /** In toLive, dev() also allows for an injury; this one doesn't. */
 const dev50 = (rating) => (rating - 50) / 10;
-function toLive(p, conditioning, weight, risk, out, condition) {
+function toLive(p, clutch, conditioning, weight, risk, out, condition) {
   const r = p.ratings;
   const dev = (rating) => (rating - (condition?.penalty ?? 0) - 50) / 10;
   return {
@@ -31,7 +31,10 @@ function toLive(p, conditioning, weight, risk, out, condition) {
     line: {
       playerId: p.id, name: p.name, position: p.position,
       started: false, seconds: 0, plusMinus: 0, ...emptyStats(),
+      /** At the end of a close game. */
+      late: { pts: 0, fgm: 0, fga: 0 },
     },
+    clutch,
     energy: 1,
     onFloor: false,
     out,
@@ -64,7 +67,9 @@ function toSquad(team, side, neutral, opts) {
       teamId: team.id, score: 0, byPeriod: [], possessions: 0,
       totals: emptyStats(), players: [],
     },
-    roster: team.players.map((p) => toLive(p, staff.conditioning, rooms.weight, INJURY_TUNING.perSecond * (1 + INJURY_TUNING.knocksPerInjury) * injuryRisk(p, useStaff ? team.staff : null, rooms.weight), opts.out?.has(p.id) ?? false, opts.conditions?.get(p.id))),
+    roster: team.players.map((p) => toLive(p, opts.clutch ? dev(p.hidden.clutch) : 0, staff.conditioning, rooms.weight, INJURY_TUNING.perSecond * (1 + INJURY_TUNING.knocksPerInjury) * injuryRisk(p, useStaff ? team.staff : null, rooms.weight), opts.out?.has(p.id) ?? false, opts.conditions?.get(p.id))),
+    /** Points per 100 possessions above or below the roster, from js/form.js. */
+    form: opts.form?.[side === 'home' ? 0 : 1] ?? 0,
     rooms,
     floor: [],
     run,
@@ -434,6 +439,8 @@ class Game {
       - TUNING.orders.starCost * (off.orders.stars ?? 0)
       + this.coaching(off, def, type)
       + TUNING.homeEdge * off.venue
+      + (this.isLate() ? TUNING.clutch.shot * shooter.clutch : 0)
+      + TUNING.formShot * (off.form - def.form)
       - TUNING.leadDrag * clamp(lead, -TUNING.leadDragCap, TUNING.leadDragCap));
     const pFoul = TUNING.shootingFoul[type] * exp(TUNING.foulSkill * (shooter.drawFoul - defender.discipline) + TUNING.homeFoulEdge * off.venue) * off.offense.foulsDrawn * def.defense.fouls * (ctx.heave ? 0.3 : 1) * (forTheWin ? TUNING.lastShotFouls : 1);
     if (this.rng.chance(pFoul)) {
@@ -479,6 +486,10 @@ class Game {
     const s = shooter.line;
     s.fga++;
     s.fgm++;
+    if (this.isLate()) {
+      s.late.fga++;
+      s.late.fgm++;
+    }
     if (type === 'three') {
       s.tpa++;
       s.tpm++;
@@ -490,11 +501,15 @@ class Game {
   }
   missShot(off, shooter, isThree, blocker) {
     shooter.line.fga++;
+    if (this.isLate())
+      shooter.line.late.fga++;
     if (isThree)
       shooter.line.tpa++;
     this.record(off, isThree ? 'miss3' : 'miss2', shooter, blocker);
   }
   addPoints(off, def, scorer, points) {
+    if (this.isLate())
+      scorer.line.late.pts += points;
     scorer.line.pts += points;
     off.box.score += points;
     off.box.byPeriod[this.period - 1] += points;
@@ -510,7 +525,8 @@ class Game {
     return this.weighted(off.floor, (l) => (l === shooter ? 0 : exp(TUNING.assisterSkill * l.pass)));
   }
   freeThrows(off, def, shooter, shots, oneAndOne) {
-    const p = logistic(TUNING.ftMake + TUNING.ftSkill * shooter.ft + TUNING.staff.shootingInstruction.ft * off.staff.shooting);
+    const p = logistic(TUNING.ftMake + TUNING.ftSkill * shooter.ft + TUNING.staff.shootingInstruction.ft * off.staff.shooting
+      + (this.isLate() ? TUNING.clutch.ft * shooter.clutch : 0));
     for (let i = 0; i < shots; i++) {
       const good = this.rng.chance(p);
       shooter.line.fta++;
@@ -629,8 +645,14 @@ class Game {
         return list[i];
     return list[0];
   }
+  /** The last five minutes, or overtime, of a game within five points. */
+  isLate() {
+    return this.period >= this.rules.periods && this.clock <= TUNING.clutch.seconds
+      && Math.abs(this.home.box.score - this.away.box.score) <= TUNING.clutch.margin;
+  }
   pickShooter(off) {
-    return this.weighted(off.floor, (l) => exp(TUNING.usageSkill * off.offense.stars * (1 + TUNING.orders.starFocus * (off.orders.stars ?? 0)) * l.usage));
+    const ball = this.isLate() ? TUNING.clutch.ball : 0;
+    return this.weighted(off.floor, (l) => exp(ball * l.clutch + TUNING.usageSkill * off.offense.stars * (1 + TUNING.orders.starFocus * (off.orders.stars ?? 0)) * l.usage));
   }
   /** The offense gets the ball to its best free-throw shooters when it expects a foul. */
   pickFouledHandler(off) {

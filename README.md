@@ -10,6 +10,9 @@ Coach a game live from the bench (subs, timeouts, packages, style, fouling on pu
 
 Fans come or stay away depending on results, and your arena sets how much playing at home helps.
 
+Some teams surprise every year. Winning when you shouldn't builds momentum, and a good captain keeps it going.
+A few players have a hidden gift for the end of close games; watch the late-game stats to find them.
+
 **Not in yet:** recruiting, transfers, NIL, player growth, a practice facility and finances.
 Rosters stay the same from season to season for now. Decisions already made about all of these are in
 [docs/design-notes.md](docs/design-notes.md).
@@ -42,6 +45,7 @@ GitHub Pages serves the main branch as it is, so pushing to main publishes.
 | `js/league.js` | Builds the league |
 | `js/engine.js` | Plays a game |
 | `js/arena.js` | Arenas, crowds, weight rooms, medical centers and building work |
+| `js/form.js` | Season surprises, momentum and captains |
 | `js/season.js` | Ratings, schedule, tournaments, and a season that plays a day at a time |
 | `js/link.js` | Links that replay an exhibition game |
 | `js/career.js` | Careers: choosing a program, orders, simming, lineups, stats, save versions |

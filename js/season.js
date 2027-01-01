@@ -338,7 +338,7 @@ const STAT_KEYS = ['pts', 'fgm', 'fga', 'tpm', 'tpa', 'ftm', 'fta', 'orb', 'drb'
 
 /** simulateGame's options for a game in the records, so any game can be shown again. */
 const replayOptions = (g) => ({
-  seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions), packages: g.packages, orders: g.orders, edge: g.edge, rooms: g.rooms,
+  seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions), packages: g.packages, orders: g.orders, edge: g.edge, rooms: g.rooms, form: g.form, clutch: g.clutch,
 });
 
 /**
@@ -354,6 +354,7 @@ const replayOptions = (g) => ({
  *   state.cups      every tournament so far, by id
  *   state.interest  team id -> fan interest, 1-99
  *   state.crowds    team id -> {games, total, seats, full} at home
+ *   state.swing, state.momentum  see js/form.js
  *   state.selection ratings when the national field was picked, or null
  */
 class Season {
@@ -374,6 +375,7 @@ class Season {
       seed, day: 0, nextId: 0, done: false, fixtures: [], games: [], lastDay: {}, cases: {}, cups: {}, standings: null, selection: null,
       records: Object.fromEntries(league.teams.map((t) => [t.id, { wins: 0, losses: 0, confWins: 0, confLosses: 0 }])),
       stats: {}, teamStats: {}, ready: false, crowds: {},
+      swing: seasonSwings(league, seed), momentum: {},
       interest: interest ?? Object.fromEntries(league.teams.map((t) => [t.id, t.arena.support])),
     };
   }
@@ -406,6 +408,8 @@ class Season {
     return {
       id: f.id, seed, kind: f.kind, home: f.home, away: f.away, day: f.day, neutral: f.neutral,
       rooms: [home, away].map((t) => { const r = this.rooms(t); return [r.weight ?? 50, r.medical ?? 50]; }),
+      ...(!this.opts.without?.includes('form') && { form: [f.home, f.away].map((id) => Math.round(1000 * teamForm(s, id)) / 1000) }),
+      ...(!this.opts.without?.includes('form') && { clutch: true }),
       out: [...now.out], conditions: [...now.conditions],
       ...(!f.neutral && gameCrowd(home, away, f, s.interest[f.home], seed)),
       ...(f.cup && { cup: f.cup, round: f.round }), ...(plan.packages && { packages: plan.packages }), ...(plan.orders && { orders: plan.orders }),
@@ -431,7 +435,8 @@ class Season {
     l.losses++;
     if (f.kind === 'conference') { w.confWins++; l.confLosses++; }
     this.keepStats(result);
-    this.keepFans(f, game, homeWon);
+    if (this.opts.heroes) this.opts.heroes(game, [...result.home.players, ...result.away.players].filter((p) => p.late.pts >= 8));
+    this.keepFans(f, game, homeWon, result);
     this.opts.onGame?.(result, game);
   }
   /** Practice injuries since each team's last game, then who sits and who plays hurt today. */
@@ -447,7 +452,7 @@ class Season {
     }
     return now;
   }
-  keepFans(f, game, homeWon) {
+  keepFans(f, game, homeWon, result) {
     const s = this.state, home = this.teams.get(f.home), away = this.teams.get(f.away);
     if (!f.neutral) {
       const x = (s.crowds[f.home] ??= { games: 0, total: 0, seats: 0, full: 0 }), seats = openSeats(home.arena);
@@ -456,6 +461,9 @@ class Season {
     }
     const points = 0.69 * LEAGUE_TUNING.pointsPerDeviation / 10 * (this.strength.get(f.home) - this.strength.get(f.away)) + (f.neutral ? 0 : 3);
     const expected = logistic(points / 6);
+    const captain = this.opts.captain ?? usualCaptain;
+    for (const [t, box, won, p] of [[home, result.home, homeWon, expected], [away, result.away, !homeWon, 1 - expected]])
+      s.momentum[t.id] = moveMomentum(s.momentum[t.id] ?? 50, won, p, captainPull(t, captain(t), box));
     s.interest[f.home] = moveInterest(s.interest[f.home], home.arena.support, homeWon, expected, !!f.cup);
     s.interest[f.away] = moveInterest(s.interest[f.away], away.arena.support, !homeWon, 1 - expected, !!f.cup);
   }
@@ -472,6 +480,10 @@ class Season {
         if (p.started) x.gs++;
         x.sec += p.seconds;
         x.pm += p.plusMinus;
+        if (p.late.pts || p.late.fga) {
+          const l = (x.late ??= { pts: 0, fgm: 0, fga: 0 });
+          for (const k of Object.keys(l)) l[k] += p.late[k];
+        }
         for (const k of STAT_KEYS) x[k] += p[k];
       }
     }

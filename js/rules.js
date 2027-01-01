@@ -60,6 +60,8 @@ const TUNING = {
   lateClockPenalty: 0.28,
   heavePenalty: 1.6,
   homeEdge: 0.057,
+  /** Shot logit at each end for one point per 100 possessions of form. */
+  formShot: 0.018,
   /** Leaders ease off and trailers press: shot logit per point of lead. */
   leadDrag: 0.011,
   leadDragCap: 25,
@@ -77,6 +79,11 @@ const TUNING = {
   andOne: 0.42,
   /** Fouls a team must have left between its players before it will foul on its coach's order. */
   foulsToKeep: 34,
+  /**
+   * The end of a close game: the last period or overtime, this many seconds left and a margin this small.
+   * There a hidden clutch rating adds, per deviation, shot logit, free-throw logit and a call for the ball.
+   */
+  clutch: { seconds: 300, margin: 5, shot: 0.09, ft: 0.09, ball: 0.22 },
   // Free throws
   ftMake: 0.9,
   ftSkill: 0.42,

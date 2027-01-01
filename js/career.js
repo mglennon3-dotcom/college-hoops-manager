@@ -3,10 +3,10 @@
    No page access here, so tools/test can play whole careers.
 
    A career is plain data: {v, id, engine, coach, teamId, startYear, league, season (see Season), orders, packages,
-   decisions (player id -> {since, play}), stopForInjuries, news, history}. While you coach a game it also has
+   captain (a player id, or null for the staff's pick), decisions (player id -> {since, play}), stopForInjuries, news, history}. While you coach a game it also has
    live: {game, calls}, the game's id and every call made so far. The league is stored rather than
    rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
-const SAVE_VERSION = 3;
+const SAVE_VERSION = 4;
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
 const MIGRATIONS = {
   // Arenas and fan interest.
@@ -17,6 +17,8 @@ const MIGRATIONS = {
   },
   // Weight rooms and medical centers.
   2: c => { addFacilities(c.league); return { ...c, v: 3 }; },
+  // Leadership, momentum and clutch. A season already under way has no surprise in it.
+  3: c => { addClutch(addLeadership(c.league)); c.season.swing = {}; c.season.momentum = {}; return { ...c, v: 4, captain: null }; },
 };
 const NEWS_KEPT = 60;
 
@@ -35,7 +37,7 @@ function newCareer({ id, coach, teamId, league, startYear = 2026 }) {
     v: SAVE_VERSION, id, engine: ENGINE_VERSION, coach, teamId, startYear, league, season: Season.start(league, `${id}|${startYear}`),
     orders: { starters: [], time: {}, style: { pace: step(team.style.pace), threes: step(team.style.threes), crashBoards: step(team.style.crashBoards), pressure: step(team.style.pressure) },
       stars: 0, depth: 0, foulCaution: 0, foulUpThree: null },
-    packages: { ...team.packages }, decisions: {}, stopForInjuries: true, news: [], history: [],
+    packages: { ...team.packages }, captain: null, decisions: {}, stopForInjuries: true, news: [], history: [],
   };
 }
 /** Checks a save from disk or a file and brings it up to date. Throws with a reason a player can read. */
@@ -46,6 +48,8 @@ function loadCareer(data) {
   return data;
 }
 const careerTeam = c => c.league.teams.find(t => t.id === c.teamId);
+
+const captainOf = c => { const t = careerTeam(c); return t.players.some(p => p.id === c.captain) ? c.captain : usualCaptain(t); };
 
 /* ---------- playing ---------- */
 /** The Season that plays this career, wired to the coach's orders and decisions. */
@@ -58,6 +62,8 @@ function careerSeason(c, state = c.season) {
       if (c.live?.game === f.id) orders.calls = structuredClone(c.live.calls);
       return { packages: { [s]: { ...c.packages } }, orders: { [s]: foulUpThree === null ? orders : { ...orders, foulUpThree } } };
     },
+    captain: t => (t.id === c.teamId ? captainOf(c) : usualCaptain(t)),
+    heroes: (game, players) => { if (mine(c, game) && state === c.season) for (const p of players) heroNote(c, game, p); },
     playHurt: (team, p, status, day) => (team.id === c.teamId ? playsHurt(c, p, status, day) : followTrainer(team, p, status, day)),
   });
 }
@@ -79,6 +85,12 @@ function toGameDay(c) {
   openSeason(c);
   const season = careerSeason(c), day = nextGame(c)?.day;
   while (c.season.day < day) playCareerDay(c, season);
+}
+/** Word gets round when somebody takes over the end of a close game. */
+function heroNote(c, game, line) {
+  const us = careerTeam(c).players.some(p => p.id === line.playerId), won = (game.home === c.teamId) === (game.homeScore > game.awayScore);
+  if (us !== won) return;  // only when his side won
+  c.news.unshift({ day: game.day, text: `${line.name} took over late${us ? "" : " against you"}: ${line.late.pts} points at the end of a close game`, game: game.id, good: us });
 }
 /** The coach's call on a hurt player, or the trainer's if he hasn't made one for this injury. */
 function playsHurt(c, p, status, day) {
@@ -270,6 +282,11 @@ function rankings(c) {
     return { id: team.id, net: (8 * preseason + n * (net.get(team.id) ?? 0)) / (8 + n) };
   }).sort((a, b) => b.net - a.net);
 }
+/** Every team's rank before the season, from rosters alone, and how far it has moved: {id, before, now, moved}. */
+function surprises(c) {
+  const before = new Map(programList(c.league).map(p => [p.team.id, p.rank]));
+  return rankings(c).map((x, i) => ({ id: x.id, before: before.get(x.id), now: i + 1, moved: before.get(x.id) - i - 1 }));
+}
 /** Regular and advanced numbers for a player, or null if he hasn't played. Rates use team totals, as box scores allow. */
 function playerStats(season, player, teamId) {
   const x = season.stats[player.id], t = season.teamStats[teamId]; if (!x) return null;
@@ -277,6 +294,7 @@ function playerStats(season, player, teamId) {
   const share = min / (40 * games), used = s => s.fga + 0.44 * s.fta + s.tov, div = (a, b) => (b ? a / b : null);
   const floor = (min * 5) / (200 * games);  // about how much of the team's play he was on the floor for
   return {
+    late: x.late?.pts ?? 0, lateShots: x.late ? `${x.late.fgm}-${x.late.fga}` : "0-0",
     gp: x.gp, gs: x.gs, min: min / x.gp, pts: per("pts"), reb: (x.orb + x.drb) / x.gp, orb: per("orb"), ast: per("ast"), stl: per("stl"), blk: per("blk"), tov: per("tov"), pf: per("pf"),
     fg: div(x.fgm, x.fga), tp: div(x.tpm, x.tpa), ft: div(x.ftm, x.fta), pm: x.pm / x.gp, total: x,
     ts: div(x.pts, 2 * (x.fga + 0.44 * x.fta)), efg: div(x.fgm + 0.5 * x.tpm, x.fga), usg: div(used(x), used(t.us) * floor),
