@@ -75,6 +75,8 @@ const TUNING = {
   homeFoulEdge: 0.03,
   /** Made-shot chance multiplier when fouled in the act. */
   andOne: 0.42,
+  /** Fouls a team must have left between its players before it will foul on its coach's order. */
+  foulsToKeep: 34,
   // Free throws
   ftMake: 0.9,
   ftSkill: 0.42,

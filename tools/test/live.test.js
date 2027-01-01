@@ -60,7 +60,7 @@ describe("from the bench", () => {
     expect(used).toBe(3 + x.game.overtimes);
   });
   test("fouling on purpose all game can't empty the bench", () => {
-    for (let i = 0; i < 60; i++) { const x = open(`e${i}`); x.game.call("home", { orders: { foul: 1 } }); finish(x, g => expect(g.home.floor.length).toBeGreaterThan(3)); }  // the rules let a short-handed team play on
+    for (let i = 0; i < 60; i++) { const x = open(`e${i}`); x.game.call("home", { orders: { foul: 1 } }); finish(x, g => expect(g.home.floor).toHaveLength(5)); }
   });
 });
 

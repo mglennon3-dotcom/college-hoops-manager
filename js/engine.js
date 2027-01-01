@@ -585,9 +585,9 @@ class Game {
   shouldFoulOnPurpose(off, def) {
     // The coach's own call, when he has made one.
     if (typeof def.orders.foul === 'number') {
-      // Not when it would leave too few players: six must still have a foul to give.
-      const left = def.roster.filter((l) => !l.out && l.line.pf < this.rules.foulLimit - 1).length;
-      return def.orders.foul === 1 && this.clock >= 1 && left > 5;
+      // Not when the team is short of fouls: ordinary play needs the rest to finish with five.
+      const spare = def.roster.reduce((n, l) => n + (l.out ? 0 : Math.max(0, this.rules.foulLimit - l.line.pf)), 0);
+      return def.orders.foul === 1 && this.clock >= 1 && spare >= TUNING.foulsToKeep;
     }
     if (this.period < this.rules.periods)
       return false;
