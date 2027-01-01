@@ -36,6 +36,10 @@ recruits bust, and some two- and three-stars develop into very good players.
 - Worth adding to the calibration report once it exists: how each star level turns out after
   four years, so busts and late bloomers are neither missing nor routine.
 
+Suggested, awaiting the owner's edits: a recruiting board that sorts and filters by stars,
+position and archetype, with a page per recruit showing the staff's estimated ratings and
+potential. Show estimates as estimates (a range that narrows with scouting), not as exact values.
+
 ## Player archetypes (not built)
 
 **Decided by the project owner:** players have archetypes. The list below started as
