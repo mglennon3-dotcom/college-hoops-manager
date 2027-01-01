@@ -26,9 +26,9 @@ and periods of time.
   non-conference play, through conference play, to the conference tournament, or to the national
   tournament (read as stopping when it starts). The schedule already gives every game a day and a kind,
   so each of these is a stopping point.
-- **Also decided:** there are three end-of-season tournaments. Read as the main 68-team one plus two
-  smaller ones for good teams that miss it, all with invented names. Only the main one exists today;
-  the selection scores already rank every team, so the other two can fill from the same list.
+- **Also decided:** there are three end-of-season tournaments: the main 68-team one, and two smaller
+  ones of 16 teams each for the best teams that miss it, all with invented names. Only the main one
+  exists today; the selection scores already rank every team, so the next 32 can fill the other two.
 - Suggested: a longer simulation stops when something needs the coach, such as an injury to a key
   player.
 - The engine plays a whole game in one go today. Live coaching needs it to pause at stoppages and
