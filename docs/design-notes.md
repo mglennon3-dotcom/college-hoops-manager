@@ -191,6 +191,22 @@ a ratings penalty when out of place.
 - The engine treats a player's one position as fixed when it picks lineups and assigns
   defenders, so that logic would have to use the position being played instead.
 
+## New player ratings (not built, planned for the next build)
+
+Today there are 17 ratings; see `Ratings` in `src/sim/types.ts`. The project owner asked about
+adding strength, athleticism and versatility. Plan:
+
+| Rating | What it would affect |
+|---|---|
+| Strength | Post play, rebounding, holding position inside |
+| Athleticism | Finishing, blocks, transition |
+| Versatility | Playing other positions, switching on defense |
+| Speed | Transition, staying in front of guards; needed for position changes and the "fastest" lineup |
+
+These overlap with existing ratings (a high block rating already implies athleticism), so
+decide whether each one feeds the existing skills or acts in the engine directly, and avoid
+counting it twice. Re-run the calibration and bump `ENGINE_VERSION` afterwards.
+
 ## Open questions
 
 - Whether "roster chaos" (transfer portal, NIL budgets, keeping a team together each spring)
