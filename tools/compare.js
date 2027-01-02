@@ -152,7 +152,7 @@ function gamesJob(name) {
         theirs = { defense: rank.defense.at(-1) };
       }
     }
-    const g = simulateGame(a, b, { skills: true, spots: true, share: true, roles: true, seed: `${name}${i}`, neutral: true, without, out, conditions, rooms, packages: { home: mine, away: theirs } });
+    const g = simulateGame(a, b, { skills: true, spots: true, share: true, roles: true, tactics: true, tactics: true, seed: `${name}${i}`, neutral: true, without, out, conditions, rooms, packages: { home: mine, away: theirs } });
     t[`${name}:margin`] += g.home.score - g.away.score;
     if (g.home.score > g.away.score)
       t[`${name}:wins`]++;

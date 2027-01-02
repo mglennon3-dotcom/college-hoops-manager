@@ -15,7 +15,7 @@ function availabilityFor(m) {
 }
 function runGame(m) {
   G = { career: false, m, r: simulateGame(TEAMS.get(m.home), TEAMS.get(m.away), {
-    seed: m.seed, neutral: m.neutral, log: true, skills: true, spots: true, share: true, roles: true, clutch: true, packages: { home: m.homePackages, away: m.awayPackages }, ...availabilityFor(m),
+    seed: m.seed, neutral: m.neutral, log: true, skills: true, spots: true, share: true, roles: true, tactics: true, clutch: true, packages: { home: m.homePackages, away: m.awayPackages }, ...availabilityFor(m),
   }) };
 }
 function playGame(seed) {
@@ -90,8 +90,9 @@ const ACTIONS = {
   callhurt: v => { const [id, play] = v.split(":"); decideHurt(C, id, play === "1"); keepSaved(); },
   preset: id => { const five = pickFive(availablePlayers(C), LINEUP_PRESETS.find(p => p[0] === id)[3], lineupContext(C)); C.orders.starters = five.map(p => p.id); C.orders.spots = id === "anywhere" ? Object.fromEntries(five.map((p, k) => [p.id, k + 1])) : {}; keepSaved(); toast("Starters set"); },
   autolineup: () => { C.orders.starters = []; C.orders.spots = {}; C.orders.time = {}; keepSaved(); toast("The staff will pick the lineup"); },
-  style: v => { const [k, n] = v.split(":"); C.orders.style[k] = +n; keepSaved(); },
-  order: v => { const [k, n] = v.split(":"); C.orders[k] = +n; keepSaved(); },
+  style: v => { const [k, n] = v.split(":"); takeDials(); C.orders.style[k] = +n; keepSaved(); },
+  autodials: v => { C.orders.auto = v === "1"; keepSaved(); },
+  order: v => { const [k, n] = v.split(":"); if (k === "stars") takeDials(); C.orders[k] = +n; keepSaved(); },
   foul3: v => { C.orders.foulUpThree = v === "" ? null : +v; keepSaved(); },
   message: id => { const m = C.inbox.find(x => x.id === +id); UI.message = UI.message === m.id ? null : m.id; if (!m.read) { m.read = true; keepSaved(); } },
   openmessage: id => { ACTIONS.go("inbox"); UI.message = null; ACTIONS.message(id); },

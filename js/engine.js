@@ -99,6 +99,10 @@ function toSquad(team, side, neutral, opts) {
     matchup: 0,
     staff,
     style: { ...team.style, ...orders.style },
+    dials: { pace: 0, pressure: 0, crashBoards: 0, threes: 0, stars: 0 },
+    /** Rival coaches set their sliders for the matchup, and so does your staff if you let it. */
+    adjusts: !opts.orders?.[side] || !!orders.auto,
+    knows: opts.known?.[side === 'home' ? 0 : 1],
     orders,
     /** Calls made from the bench during the game, as [stop, call]. See Game.call. */
     calls: [...(orders.calls ?? [])],
@@ -147,6 +151,8 @@ class Game {
     this.share = opts.share ?? false;
     /** Player types count when it comes to who can handle the ball. */
     this.roles = opts.roles ?? false;
+    /** The sliders count by how they suit the two fives, and teams play a style better the more they know it. */
+    this.tactics = opts.tactics ?? false;
     this.events = opts.log ? [] : undefined;
     this.live = opts.live ?? false;
     this.done = false;
@@ -356,7 +362,7 @@ class Game {
         const pTurnover = logistic(TUNING.turnover
           + (start === 'offReb' ? TUNING.turnoverSecondChance : 0)
           + TUNING.turnoverSkill * (pressure - handling)
-          + TUNING.turnoverPressureStyle * def.style.pressure
+          + TUNING.turnoverPressureStyle * def.style.pressure + (this.tactics ? TUNING.tactics.base.turnover + TUNING.tactics.pressure * def.style.pressure * def.dials.pressure : 0)
           + off.offense.turnovers + def.defense.turnovers
           - TUNING.skills.iqTurnover * (this.average(off, 'iq') - this.average(def, 'iq'))
           - TUNING.homeEdge * 0.4 * off.venue);
@@ -436,7 +442,7 @@ class Game {
     const forTheWin = last && this.clock <= 6 && lead === 0;
     const chasing = last && this.clock < 150 && lead < -3;
     let type;
-    const pThree = logistic(TUNING.threeShare + 0.62 * shooter.threeTendency + TUNING.threeStyle * off.style.threes
+    const pThree = logistic(TUNING.threeShare + (this.tactics ? TUNING.tactics.threeHabit : 0.62) * shooter.threeTendency + TUNING.threeStyle * off.style.threes
       + off.offense.threes + def.defense.threes
       + (chasing ? 0.7 : 0) + (needThree ? 2.6 : 0) + (ctx.heave ? 1 : 0)
       - (ctx.secondChance ? 0.45 : 0) - (ctx.fastBreak ? 0.45 : 0));
@@ -464,6 +470,7 @@ class Game {
       - (forTheWin ? TUNING.lastShotPenalty : 0)
       + (type === 'rim' ? TUNING.pressureOpenings * def.style.pressure : 0)
       + this.packageEdge(off, def, type)
+      + (this.tactics ? this.tacticsEdge(off, def) : 0)
       - TUNING.orders.starCost * (off.orders.stars ?? 0)
       + this.coaching(off, def, type)
       + TUNING.homeEdge * off.venue
@@ -516,6 +523,24 @@ class Game {
       + TUNING.packages.matchup * off.matchup
       + TUNING.packages.fit * (off.offenseFit - def.defenseFit)
       + (type === 'rim' ? d.rimMakes : type === 'three' ? d.threeMakes : 0);
+  }
+  /** What the sliders, and knowing their styles, add to this shot. */
+  tacticsEdge(off, def) {
+    const T = TUNING.tactics, d = off.dials;
+    return T.base.shot + T.pace * off.style.pace * d.pace + T.stars * (off.orders.stars ?? 0) * d.stars + T.threes * off.style.threes * d.threes
+      + T.known * (this.known(off, 'offense') - this.known(def, 'defense')) / 100;
+  }
+  /** How well a side knows what it's running; an ordinary amount when nobody kept track. */
+  known(s, kind) { const k = s.knows; return !k ? KNOWING.usual : Array.isArray(k) ? k[kind === 'offense' ? 0 : 1] : k[kind][s.run[kind]] ?? KNOWING.fresh; }
+  /** How the sliders suit the ten on the floor. Before tip-off a coach who adjusts to the matchup moves his towards it. */
+  setDials() {
+    const a = this.home, b = this.away; if (a.floor.length !== 5 || b.floor.length !== 5) return;
+    for (const [us, them] of [[a, b], [b, a]]) {
+      us.dials = dialFits(us.floor, them.floor);
+      if (!us.adjusts) continue;
+      for (const k of DIAL_KEYS) { const at = k === 'stars' ? us.orders : us.style; at[k] = clamp((us.orders.auto ? 0 : at[k] ?? 0) + DIAL_LEAN[k] * us.dials[k], -2.5, 2.5); }
+      us.adjusts = false;
+    }
   }
   /** What the two staffs add to this shot. */
   coaching(off, def, type) {
@@ -590,7 +615,7 @@ class Game {
       return 'dead';
     const pOff = logistic(TUNING.offReb + shift
       + TUNING.rebSkill * (this.mean(off, 'offReb') - this.mean(def, 'defReb')) * 1.6
-      + TUNING.crashStyle * off.style.crashBoards
+      + TUNING.crashStyle * off.style.crashBoards + (this.tactics ? TUNING.tactics.base.boards + TUNING.tactics.crashBoards * off.style.crashBoards * off.dials.crashBoards : 0)
       + TUNING.skills.strengthBoards * (this.average(off, 'strength') - this.average(def, 'strength'))
       + off.offense.offReb + def.defense.offReb);
     const offensive = this.rng.chance(pOff);
@@ -925,6 +950,7 @@ class Game {
       s.offenseFit += c.offense + suitFit(s.floor, s.offense);
       s.defenseFit += c.defense + suitFit(s.floor, s.defense);
     }
+    if (this.tactics) this.setDials();
   }
   record(s, kind, who, other) {
     if (!this.events)

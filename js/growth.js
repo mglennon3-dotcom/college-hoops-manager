@@ -279,6 +279,7 @@ function summerRosters(league, season, year, focus = () => 'balanced', results =
     for (const [pos, want] of Object.entries(GROWTH.positions)) while (have(pos) < want && stay.length + arrived.length < size) add(pos);
     for (const p of arrived) quirk.set(p, 50 + 6 * rng.normal() + 10 * (ARCHETYPE_SHIFTS[p.position][p.archetype].usage ?? 0));
     team.players = [...stay, ...arrived];
+    if (season.known?.[team.id] ?? team.known) team.known = forgetPackages(season.known?.[team.id] ?? team.known, stay.reduce((t, p) => t + (season.stats[p.id]?.sec ?? 0), 0) / (games * 12000));
     for (const [p, u] of usageOf(team.players)) p.ratings.usage = clamp(Math.round(u + quirk.get(p)), 1, 99);
     freshmen.push(...arrived);
     report[team.id] = { reputation: [known.get(team.id), reputation(team)], left: left.map((p) => ({ name: p.name, position: p.position, overall: p.overall, stars: p.stars })), grew, arrived: arrived.map((p) => p.id) };

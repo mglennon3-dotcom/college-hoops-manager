@@ -14,7 +14,7 @@
    book (js/history.js), past (js/stories.js), job and tree (js/jobs.js), filed (the last season written into the history)}. While you coach a game it also has
    live: {game, calls}, the game's id and every call made so far. The league is stored rather than
    rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
-const SAVE_VERSION = 20;
+const SAVE_VERSION = 21;
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
 const MIGRATIONS = {
   // Arenas and fan interest.
@@ -95,6 +95,14 @@ const MIGRATIONS = {
   18: c => ({ ...c, v: 19, season: { ...c.season, events: c.season.events ?? [], wishes: null } }),
   // Players who left and recruits who said no, to meet again.
   19: c => ({ ...c, v: 20, past: [] }),
+  // How well teams know their offense and defense: what they've run all year. The staff adjusts your sliders until you touch them.
+  20: c => {
+    c.season.known = Object.fromEntries(c.league.teams.map(t => {
+      const run = t.id === c.teamId ? c.packages : t.packages, r = c.season.records[t.id]; let known = usualKnown({ packages: run });
+      for (let i = (r?.wins ?? 0) + (r?.losses ?? 0); i > 0; i--) known = learnPackages(t, run, known); return [t.id, known];
+    }));
+    return { ...c, v: 21, orders: { ...c.orders, auto: true } };
+  },
 };
 const NEWS_KEPT = 60;
 
@@ -110,7 +118,7 @@ function programList(league) {
 /** Orders and packages to start with at a school: its own style. */
 function freshOrders(team) {
   const step = v => clamp(Math.round(v), -2, 2), s = team.style;
-  return { orders: { starters: [], time: {}, style: { pace: step(s.pace), threes: step(s.threes), crashBoards: step(s.crashBoards), pressure: step(s.pressure) }, stars: 0, depth: 0, foulCaution: 0, foulUpThree: null }, packages: { ...team.packages } };
+  return { orders: { starters: [], time: {}, style: { pace: step(s.pace), threes: step(s.threes), crashBoards: step(s.crashBoards), pressure: step(s.pressure) }, stars: 0, depth: 0, foulCaution: 0, foulUpThree: null, auto: true }, packages: { ...team.packages } };
 }
 function newCareer({ id, coach, teamId, league, startYear = 2026 }) {
   const team = league.teams.find(t => t.id === teamId); league.coaches ??= {};
@@ -132,6 +140,8 @@ function loadCareer(data) {
   while (data.v < SAVE_VERSION) data = MIGRATIONS[data.v](data);
   return data;
 }
+/** What a team has learned of each offense and defense so far. */
+const knownNow = (c, t) => c.season.known?.[t.id] ?? t.known;
 const careerTeam = c => c.league.teams.find(t => t.id === c.teamId);
 
 const captainOf = c => { const t = careerTeam(c); return t.players.some(p => p.id === c.captain) ? c.captain : usualCaptain(t); };

@@ -321,25 +321,30 @@ Notes for building it:
 - The engine already reads skills from the lineup on the floor, so some fit exists today only
   through team averages (passing, help defense, rebounding). There is no spacing effect yet.
 
-## Team settings (not built)
+## Team settings (built, `js/tactics.js`)
 
-**Decided by the project owner:** teams have adjustable settings. They named the first
-three and approved the rest of this list.
+**Decided by the project owner:** teams have adjustable settings, tactics should matter more, and knowing a style helps.
 
-| Setting | Trade-off | In the engine today |
+Pace, defensive aggression, crashing the boards, three-point volume and leaning on stars each have a *fit*: which
+archetypes the two fives on the floor have decides which way the slider should go, and how much it's worth (about half a
+point a game for each step and each point of fit). Ratings don't count, so weak teams aren't marked down twice.
+Rotation depth and foul trouble only change who plays.
+
+| Against an even opponent (9,000 games each) | Margin | Wins |
 |---|---|---|
-| Pace | More possessions help the better team; fewer help the underdog | `Style.pace` |
-| Defensive aggression | More turnovers forced, more fouls | `Style.pressure` |
-| Crash the boards | More second chances; should cost transition defense | `Style.crashBoards`, but with no cost yet |
-| Three-point volume | More variance | `Style.threes` |
-| Star usage | Lean on the best scorers, who tire and get keyed on | Only through player usage ratings |
-| Rotation depth | Fresher legs against fewer minutes for the best players | Fixed in the substitution logic |
-| Foul trouble | Sit players early or trust them | Fixed in the substitution logic |
-| Double-team their star | Slows one player, opens shots for the rest | No |
-| Late game | For example, foul when up three | Fixed chance in the engine |
+| Every slider as far as it should go | +3.1 | 62% |
+| The staff sets them | −0.1 | 50% |
+| All in the middle | −1.5 | 44% |
+| Every slider the wrong way | −5.6 | 29% |
 
-Every setting needs a cost, so that no slider has one right answer. Settings should sit on top
-of packages: a package sets the style, a setting nudges it.
+Rival coaches move their own style toward the matchup, so the league's scoring stays where it was; `base` in rules.js takes
+back what that adds.
+
+**Knowing a style.** Every team knows each offense and defense from 20 (new) to 100. It learns 6% of what's left in every
+game it runs one, slowly forgets the others, and loses some each summer with the minutes that leave. A new offense and
+defense cost about four points a game at first, against a team that knows its own.
+
+Double-teaming their star is not built.
 
 ## Statistics (partly built)
 

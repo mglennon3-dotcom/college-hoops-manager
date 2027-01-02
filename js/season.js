@@ -362,7 +362,7 @@ const STAT_KEYS = ['pts', 'fgm', 'fga', 'tpm', 'tpa', 'ftm', 'fta', 'orb', 'drb'
 
 /** simulateGame's options for a game in the records, so any game can be shown again. */
 const replayOptions = (g) => ({
-  seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions), packages: g.packages, orders: g.orders, edge: g.edge, rooms: g.rooms, form: g.form, clutch: g.clutch, skills: g.skills, spots: g.spots, share: g.share, roles: g.roles,
+  seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions), packages: g.packages, orders: g.orders, edge: g.edge, rooms: g.rooms, form: g.form, clutch: g.clutch, skills: g.skills, spots: g.spots, share: g.share, roles: g.roles, tactics: g.tactics, known: g.known,
 });
 
 /**
@@ -379,6 +379,7 @@ const replayOptions = (g) => ({
  *   state.cups      every tournament so far, by id
  *   state.interest  team id -> fan interest, 1-99
  *   state.crowds    team id -> {games, total, seats, full} at home
+ *   state.known     team id -> how well it knows each offense and defense (js/tactics.js)
  *   state.swing, state.momentum  see js/form.js
  *   state.strength  every roster's strength on opening day
  *   state.growth    growth during the season (see js/growth.js)
@@ -452,6 +453,7 @@ class Season {
       ...(!this.opts.without?.includes('skills') && { skills: true }),
       ...(!this.opts.without?.includes('spots') && { spots: true }),
       ...(!this.opts.without?.includes('share') && { share: true }), roles: true,
+      ...(!this.opts.without?.includes('tactics') && { tactics: true, known: [[home, 'home'], [away, 'away']].map(([t, side]) => knownFor(t, { ...t.packages, ...plan.packages?.[side] }, !!plan.packages?.[side], s.known?.[t.id] ?? t.known)) }),
       out: [...now.out], conditions: [...now.conditions],
       ...(!f.neutral && gameCrowd(home, away, f, s.interest[f.home], seed, rivalPull(this.opts.heat?.(f.home, f.away) ?? 0, RIVALRY.crowd) * (this.opts.show?.(f, 'crowd') ?? 1))),
       ...(f.cup && { cup: f.cup, round: f.round }), ...(f.event && { event: f.event, round: f.round }), ...(plan.packages && { packages: plan.packages }), ...(plan.orders && { orders: plan.orders }),
@@ -469,6 +471,7 @@ class Season {
       homeScore: result.home.score, awayScore: result.away.score, overtimes: result.overtimes,
       possessions: (result.home.possessions + result.away.possessions) / 2,
     });
+    if (game.tactics) for (const [t, side] of [[home, 'home'], [away, 'away']]) (s.known ??= {})[t.id] = learnPackages(t, { ...t.packages, ...game.packages?.[side] }, s.known?.[t.id] ?? t.known);
     s.games.push(game);
     today.games.push(game);
     const homeWon = game.homeScore > game.awayScore;

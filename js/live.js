@@ -155,12 +155,12 @@ const LIVE_VIEWS = {
   },
   tactics() {
     const g = LIVE.game, s = mySquad(), them = g.other(s), o = s.orders, fits = packageFits(s.floor);
-    const pack = (kind, ids, all) => `<label class="f"><span class="eyebrow">${kind === "offense" ? "Offense" : "Defense"}</span><select id="live-${kind}" data-c="livepackage" data-v="${kind}">${opts(ids.map(id => [id, `${all[id].name} (fit ${fx(10 * fits[kind](id), 1).replace("-", "−")})`]), s.run[kind])}</select><span class="small muted">${all[s.run[kind]].idea}. ${energyWord(all[s.run[kind]].energy)} on the legs.</span></label>`;
+    const pack = (kind, ids, all) => `<label class="f"><span class="eyebrow">${kind === "offense" ? "Offense" : "Defense"}</span><select id="live-${kind}" data-c="livepackage" data-v="${kind}">${opts(ids.map(id => [id, `${all[id].name} (fit ${fx(10 * fits[kind](id), 1).replace("-", "−")}, knows it ${Math.round(knows(careerTeam(C), kind, id, knownNow(C, careerTeam(C))))})`]), s.run[kind])}</select><span class="small muted">${all[s.run[kind]].idea}. ${energyWord(all[s.run[kind]].energy)} on the legs.</span></label>`;
     const step = v => clamp(Math.round(v ?? 0), -2, 2);
-    return `${card("Packages", `<p class="small muted">Changes start with the next play and last for this game only. Fit is for the five on the floor now.</p><div class="grid2">${pack("offense", OFFENSE_IDS, OFFENSES)}${pack("defense", DEFENSE_IDS, DEFENSES)}</div>${matchupText(s.team, s.run, them.team, them.run)}`)}
+    return `${card("Packages", `<p class="small muted">Changes start with the next play and last for this game only. Fit is for the five on the floor now. Knows it is how well your team has learned it, out of 100.</p><div class="grid2">${pack("offense", OFFENSE_IDS, OFFENSES)}${pack("defense", DEFENSE_IDS, DEFENSES)}</div>${matchupText(s.team, s.run, them.team, them.run)}`)}
       ${card("Settings", `<div class="dials"><div class="dial"><div><b>Foul on purpose</b><p class="small muted">Stops the clock and sends them to the line. “Foul now” fouls every time they have the ball, until you change it or your team runs low on fouls to give.</p></div>${seg("livefoul", [["", "Staff decides"], ["1", "Foul now"], ["0", "Don’t foul"]], typeof o.foul === "number" ? String(o.foul) : "", "Foul on purpose")}</div>
         <div class="dial"><div><b>Up three in the last seconds</b><p class="small muted">Fouling gives up two free throws to take away the tying three.</p></div>${seg("livefoul3", [["", "Staff decides"], ["1", "Foul"], ["0", "Defend"]], typeof o.foulUpThree !== "number" ? "" : String(o.foulUpThree), "Up three late")}</div>
-        ${STYLE_DIALS.map(d => dial(d, step(s.style[d[0]]), "livestyle")).join("")}${ORDER_DIALS.map(d => dial(d, o[d[0]] ?? 0, "liveorder")).join("")}</div>`)}`;
+        ${STYLE_DIALS.map(d => dial(d, step(s.style[d[0]]), "livestyle", dialHint(d, s.style[d[0]], s.floor, them.floor))).join("")}${ORDER_DIALS.map(d => dial(d, step(o[d[0]]), "liveorder", d[0] === "stars" ? dialHint(d, o.stars ?? 0, s.floor, them.floor) : "")).join("")}</div>`)}`;
   },
   plays() {
     const g = LIVE.game, names = liveNames(), list = g.events.slice().reverse();

@@ -40,7 +40,7 @@ function viewCareers() {
     ${DB.db ? "" : '<p class="notice">This browser isn’t letting the game store anything, so careers will be lost when you close the page.</p>'}</main>`;
 }
 /** Shown on the opening screens, to tell which version this is. Goes up by one with every push to main. */
-const BUILD = 55;
+const BUILD = 56;
 const shellHead = (title, side) => `<header class="mast"><div class="wrap gut mast-in"><div class="ident"><img src="icon.svg" alt="" width="40" height="40"><div><h1>The Program</h1><p class="eyebrow">${title} · Build ${BUILD}</p></div></div>${side}</div></header>`;
 
 /* ---------- choosing a program ---------- */
@@ -227,19 +227,19 @@ const VIEWS = {
         return [`${playerBtn(p)}${ids.has(p.id) ? "" : ` ${outChip(p)}`}${yearLine(p)}`, `<input type="checkbox" data-c="starter" data-v="${p.id}" id="st-${p.id}" aria-label="Start ${esc(p.name)}" ${starters.includes(p.id) ? "checked" : ""}>`,
           `<select class="slim" data-c="time" data-v="${p.id}" id="tm-${p.id}" aria-label="Playing time for ${esc(p.name)}">${opts(times, C.orders.time[p.id] ?? 0)}</select>`, POSITION_NAMES[p.position], rate(p.overall), potentialHtml(p), yearHtml(p), ARCHETYPES[p.archetype].name, formHtml(p), x ? fx(x.min) : "–", x ? fx(x.pts) : "–"]; }))}<p class="small muted">Form compares his last five games with his season. Streaks come and go, so his ratings still say most about what he’ll do next.</p>
       <div class="row"><button class="btn" data-a="autolineup">Let the staff decide</button></div>`)}
-      ${(five.length === 5 ? five : auto) ? card("Lineup chemistry", `<p class="small muted">How ${five.length === 5 ? "your starters" : "the staff’s five"} go together and suit the style you run. This is about the type of player, not how good he is. Fit: <b>${fx(10 * schemeFit(five.length === 5 ? five : auto, C.packages, pins), 1).replace("-", "−")}</b> (above 0 is better than average)</p>${chemistryHtml(fiveSkills(five.length === 5 ? five : auto, pins), C.packages)}<div class="row" style="margin-top:10px"><button class="btn sm" data-a="go" data-v="tactics">Who fits each style</button></div>`) : ""}
+      ${(five.length === 5 ? five : auto) ? card("Lineup chemistry", `<p class="small muted">How ${five.length === 5 ? "your starters" : "the staff’s five"} go together and suit the style you run. This is about the type of player, not how good he is. Fit: <b>${fx(10 * schemeFit(five.length === 5 ? five : auto, C.packages, pins), 1).replace("-", "−")}</b> (above 0 is better than average)</p>${chemistryHtml(fiveSkills(five.length === 5 ? five : auto, pins), C.packages)}<div class="row" style="margin-top:10px"><button class="btn sm" data-a="go" data-v="tactics">How each style works</button></div>`) : ""}
       ${card("Compare lineups", `<p class="small muted">The best five for each job among players who can go, by average rating. Fit is how well a five go together and suit your offense and defense; above 0 is better than your average group.</p>${tbl([["Lineup"], ["Players", "", "l small"], ["OVR", "Overall"], ["3PT", "Three-point"], ["DEF", "Defense"], ["REB", "Rebounding"], ["HND", "Ball security"], ["HT", "Average height"], ["FIT", "Scheme fit"], ["", "", ""]], rows)}`)}`;
   },
   tactics() {
     const t = careerTeam(C), best = rankPackages(t), next = nextGame(C), o = C.orders, opp = next && team(next.home === t.id ? next.away : next.home);
-    const pack = (kind, ids, all) => `<label class="f"><span class="eyebrow">${kind === "offense" ? "Offense" : "Defense"}</span><select id="my-${kind}" data-c="package" data-v="${kind}">${opts(ids.map(id => [id, `${all[id].name}${best[kind][0] === id ? " (best fit)" : ""}`]), C.packages[kind])}</select><span class="small muted">${all[C.packages[kind]].idea}.</span></label>`;
-    const fits = (kind, ids, all, f) => tbl([[kind === "offense" ? "Offense" : "Defense"], ["Fit", "How your starters suit it"], ["Made for", "", "l small"], ["Energy", "How fast it tires your players", "small"], ["Good against", "", "l small"], ["Struggles against", "", "l small"]], [...ids].sort((a, b) => best[kind].indexOf(a) - best[kind].indexOf(b)).map(id => {
-      const r = [all[id].name, fx(10 * f(id), 1).replace("-", "−"), all[id].suits.map(a => ARCHETYPES[a].name).join(", "), energyWord(all[id].energy), ...(kind === "offense" ? [all[id].goodAgainst.map(d => DEFENSES[d].name).join(", "), all[id].badAgainst.map(d => DEFENSES[d].name).join(", ")]
+    const pack = (kind, ids, all) => `<label class="f"><span class="eyebrow">${kind === "offense" ? "Offense" : "Defense"}</span><select id="my-${kind}" data-c="package" data-v="${kind}">${opts(ids.map(id => [id, `${all[id].name}${best[kind][0] === id ? " (best fit)" : ""}, knows it ${Math.round(knows(t, kind, id, knownNow(C, t)))}`]), C.packages[kind])}</select><span class="small muted">${all[C.packages[kind]].idea}.</span>${knownLine(t, kind, C.packages[kind])}</label>`;
+    const fits = (kind, ids, all, f) => tbl([[kind === "offense" ? "Offense" : "Defense"], ["Fit", "How your starters suit it"], ["Knows", "How well your team knows it, out of 100"], ["Made for", "", "l small"], ["Energy", "How fast it tires your players", "small"], ["Good against", "", "l small"], ["Struggles against", "", "l small"]], [...ids].sort((a, b) => best[kind].indexOf(a) - best[kind].indexOf(b)).map(id => {
+      const r = [all[id].name, fx(10 * f(id), 1).replace("-", "−"), Math.round(knows(t, kind, id, knownNow(C, t))), all[id].suits.map(a => ARCHETYPES[a].name).join(", "), energyWord(all[id].energy), ...(kind === "offense" ? [all[id].goodAgainst.map(d => DEFENSES[d].name).join(", "), all[id].badAgainst.map(d => DEFENSES[d].name).join(", ")]
         : [OFFENSE_IDS.filter(x => matchup(x, id) < 0).map(x => OFFENSES[x].name).join(", ") || "–", OFFENSE_IDS.filter(x => matchup(x, id) > 0).map(x => OFFENSES[x].name).join(", ")])];
       if (C.packages[kind] === id) r.cls = "me"; return r; }));
-    const fits5 = packageFits(startingSkills(t.players));
-    return `${card("Packages", `<div class="grid2">${pack("offense", OFFENSE_IDS, OFFENSES)}${pack("defense", DEFENSE_IDS, DEFENSES)}</div>${opp ? matchupText(t, C.packages, opp, opp.packages) : ""}`)}
-      ${card("Settings", `<div class="dials">${STYLE_DIALS.map(d => dial(d, o.style[d[0]], "style")).join("")}${ORDER_DIALS.map(d => dial(d, o[d[0]], "order")).join("")}
+    const fits5 = packageFits(startingSkills(t.players)), match = nextMatchup(), staffs = o.auto ? staffDials() : null, at = k => (staffs ? staffs[k] : k === "stars" ? o.stars : o.style[k]), one = (d, a) => dial(d, Math.round(at(d[0])) || 0, a, match ? dialHint(d, at(d[0]), match.us, match.them, o.auto) : "");
+    return `${card("Packages", `<div class="grid2">${pack("offense", OFFENSE_IDS, OFFENSES)}${pack("defense", DEFENSE_IDS, DEFENSES)}</div>${opp ? matchupText(t, C.packages, opp, opp.packages) : ""}<p class="small muted">A team plays a style better the more it knows it. It learns in games, slowly forgets what it stops running, and loses some every summer with the players who leave.</p>`)}
+      ${card("Settings", `<p class="small muted">What each setting is worth depends on the types of players on both teams. ${opp ? `The advice is for your next game, against ${esc(opp.school)}.` : ""}</p>${seg("autodials", [["1", "Staff adjusts each game"], ["", "I set them"]], o.auto ? "1" : "", "Who sets the sliders")}${o.auto ? `<p class="small muted" style="margin-bottom:12px">Your staff sets the first five for each opponent, without going to extremes. Move one and you’re in charge of them.</p>` : ""}<div class="dials">${STYLE_DIALS.map(d => one(d, "style")).join("")}${ORDER_DIALS.map(d => (d[0] === "stars" ? one(d, "order") : dial(d, o[d[0]], "order"))).join("")}
         <div class="dial"><div><b>Up three in the last seconds</b><p class="small muted">Fouling gives up two free throws to take away the tying three.</p></div>${seg("foul3", [["", "Staff decides"], ["1", "Foul"], ["0", "Defend"]], o.foulUpThree === null ? "" : String(o.foulUpThree), "Up three late")}</div></div>`)}
       ${styleGuideHtml(t)}
       ${archetypeGuideHtml(t)}
@@ -330,7 +330,7 @@ const VIEWS = {
   },
 };
 /* A setting from −2 to 2, sent to action `a` as key:value. */
-const dial = ([key, name, low, high, cost], v, a) => `<div class="dial"><div><b>${name}</b><p class="small muted">${cost}</p></div><div class="seg" role="group" aria-label="${name}">${[-2, -1, 0, 1, 2].map(n => `<button data-a="${a}" data-v="${key}:${n}" aria-pressed="${n === v}" aria-label="${n < 0 ? low : n > 0 ? high : "Normal"}${Math.abs(n) === 2 ? ", a lot" : ""}">${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}</button>`).join("")}</div><p class="small muted ends"><span>${low}</span><span>${high}</span></p></div>`;
+const dial = ([key, name, low, high, cost], v, a, extra = "") => `<div class="dial"><div><b>${name}</b><p class="small muted">${cost}</p></div><div class="seg" role="group" aria-label="${name}">${[-2, -1, 0, 1, 2].map(n => `<button data-a="${a}" data-v="${key}:${n}" aria-pressed="${n === v}" aria-label="${n < 0 ? low : n > 0 ? high : "Normal"}${Math.abs(n) === 2 ? ", a lot" : ""}">${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}</button>`).join("")}</div><p class="small muted ends"><span>${low}</span><span>${high}</span></p>${extra}</div>`;
 /* ---------- arenas ---------- */
 const edgePoints = e => `${(3 * e).toFixed(1)} pts`;  // an ordinary home edge is worth about 3 points
 const crowdWord = e => (e >= 1.35 ? "Deafening" : e >= 1.1 ? "Loud" : e >= 0.9 ? "Lively" : "Quiet");
@@ -575,15 +575,67 @@ const STYLE_WHY = {
   press122: { pest: "hounds the ball up the floor", threeAndD: "cuts off the sideline behind him" },
   press221: { pest: "leads the traps", twoWay: "traps and still gets back", rimProtector: "covers for everyone when the press is broken" },
 };
+/* How each style gets its shots, or what it does to theirs. */
+const STYLE_HOW = {
+  motion: "Everybody passes, cuts and screens until somebody is open. Shots come from anywhere and anyone, and most of them are set up by a pass.",
+  pickAndRoll: "Your guard comes off a big man’s screen and reads the defense: pull up, drive, or hit the big man rolling to the rim. Two players create most of the offense.",
+  fiveOut: "All five stand outside the three-point line, so the paint is empty. You get open threes, and a clear lane when somebody drives.",
+  postUp: "Throw the ball to a big man on the block and let him score or draw a foul. Lots of shots at the rim and free throws, and few threes.",
+  dribbleDrive: "Guards attack the gaps one after another. You get to the rim and the line, and kick out for threes when the defense helps. Few mid-range shots.",
+  backdoor: "Hold the ball, pass through a big man up top, and cut behind anyone who overplays. You take your time for a layup or an open three.",
+  runAndGun: "Push the ball and shoot before the defense is set. More shots, more fast breaks, and more mistakes.",
+  man: "Everybody guards his own man. No big strength to lean on and no big hole to attack.",
+  packLine: "Four defenders sag toward the paint. Drives and post-ups run into help, and the threes are left open.",
+  zone23: "Two guard the top and three guard the baseline. It keeps big men near the rim and out of foul trouble, and gives up threes and offensive rebounds.",
+  zone131: "Long arms across the middle and traps in the corners. It forces bad passes, but leaves corner threes and the boards open.",
+  switch: "Trade men on every screen, so nobody comes open from three. The catch is mismatches inside.",
+  press122: "Pick them up full court without gambling. They use up the shot clock getting over half court.",
+  press221: "Trap them all over the court. You get steals and a fast game, and when they break it there’s a layup waiting.",
+};
+/* Shots out of 100 at the rim, from mid-range and from three, with that offense or against that defense: 2,500 simulated games each. */
+const SHOT_MIX = { motion: [41, 25, 34], pickAndRoll: [42, 24, 34], fiveOut: [38, 20, 42], postUp: [48, 23, 29], dribbleDrive: [44, 19, 37], backdoor: [40, 23, 37], runAndGun: [41, 23, 36],
+  man: [43, 23, 34], packLine: [39, 21, 40], zone23: [39, 20, 41], zone131: [40, 20, 40], switch: [45, 24, 31], press122: [43, 23, 34], press221: [44, 22, 34] };
+const mixHtml = (id, ours) => `<p class="eyebrow">${ours ? "Your shots" : "Shots they take"}</p><div class="mix" role="img" aria-label="${ours ? "Your shots" : "Their shots"}: ${SHOT_MIX[id].map((n, i) => `${n}% ${["at the rim", "mid-range", "threes"][i]}`).join(", ")}">${SHOT_MIX[id].map((n, i) => `<span style="flex:${n}"><b>${n}%</b> ${["rim", "mid", "three"][i]}</span>`).join("")}</div>`;
+/* The rest of what a style changes, from its numbers in packages.js. */
+function styleNotes(id, all) {
+  const x = all[id], ours = all === OFFENSES, say = (v, hi, more, lo, less) => (v >= hi ? more : v <= lo ? less : ""), list = ours
+    ? [say(x.seconds, 0.5, "slower game", -0.6, "faster game"), say(x.turnovers, 0.05, "more turnovers", -0.05, "fewer turnovers"), say(x.offReb, 0.05, "more offensive rebounds", -0.05, "fewer offensive rebounds"), say(x.foulsDrawn, 1.05, "more free throws", 0, ""), say(x.fastBreaks, 1.2, "more fast breaks", 0, ""), say(x.energy, 1.08, "tiring", 0.96, "easy on the legs")]
+    : [say(x.seconds, 0.5, "slows them down", -0.6, "speeds the game up"), say(x.turnovers, 0.1, "forces turnovers", -0.05, "forces few turnovers"), say(x.offReb, 0.1, "gives up offensive rebounds", -0.05, "strong on the boards"), say(x.fouls, 1.05, "more fouls", 0.9, "fewer fouls"), say(x.fastBreaks, 1.2, "more fast breaks both ways", 0, ""), say(x.energy, 1.08, "tiring", 0.95, "easy on the legs")];
+  const text = list.filter(Boolean).join(", "), names = (ids, from) => ids.map(i => from[i].name).join(", "), good = ours ? names(x.goodAgainst, DEFENSES) : names(OFFENSE_IDS.filter(o => matchup(o, id) < 0), OFFENSES), bad = ours ? names(x.badAgainst, DEFENSES) : names(OFFENSE_IDS.filter(o => matchup(o, id) > 0), OFFENSES);
+  return `${text ? `${text[0].toUpperCase()}${text.slice(1)}. ` : ""}${good ? `Good against ${good}. ` : ""}${bad ? `Struggles against ${bad}.` : ""}`;
+}
+/* How well a team knows a style, in words. */
+const knownWord = k => (k < 35 ? "New to it" : k < 55 ? "Still learning it" : k < 75 ? "Comfortable with it" : k < 90 ? "Knows it well" : "Second nature");
+const knownLine = (t, kind, id) => { const k = knows(t, kind, id, knownNow(C, t)), pts = TACTIC_POINTS.known * (k - KNOWING.usual) / 100; return `<span class="small"><span class="energy ${k < 55 ? "low" : k < 75 ? "mid" : ""}" aria-hidden="true"><i style="width:${k}%"></i></span>${knownWord(k)}: ${Math.round(k)} out of 100${Math.abs(pts) >= 0.25 ? ` <span class="${pts > 0 ? "good" : "bad"}">(${pts > 0 ? "+" : "−"}${fx(Math.abs(pts), 1)} points a game)</span>` : ""}</span>`; };
+/* The best player at each position: who will probably start. */
+const bestFive = t => [1, 2, 3, 4, 5].map(pos => t.players.filter(p => p.position === pos).sort((a, b) => b.overall - a.overall)[0]).filter(Boolean);
+/* Your starters and the next team's, for the sliders; null with no game to come. */
+function nextMatchup() {
+  const t = careerTeam(C), next = nextGame(C); if (!next) return null; const mine = C.orders.starters.map(id => t.players.find(p => p.id === id)).filter(Boolean);
+  return { us: mine.length === 5 ? mine : bestFive(t), them: bestFive(team(next.home === t.id ? next.away : next.home)) };
+}
+/* What your staff would set against the next team. */
+const staffDials = () => { const m = nextMatchup(), fits = m && dialFits(m.us, m.them); return Object.fromEntries(DIAL_KEYS.map(k => [k, fits ? DIAL_LEAN[k] * fits[k] : 0])); };
+/* You're setting them yourself from here, starting with what the staff had. */
+function takeDials() {
+  if (!C.orders.auto) return; const { stars, ...style } = Object.fromEntries(Object.entries(staffDials()).map(([k, v]) => [k, Math.round(v) || 0]));
+  Object.assign(C.orders, { auto: false, stars, style: { ...C.orders.style, ...style } });
+}
+/* Which way a slider should go in this matchup, why, and what the setting is worth. */
+function dialHint([k, , low, high], v, us, them, staff = false) {
+  const fit = dialFits(us, them)[k], up = fit > 0; if (Math.abs(fit) < 0.3) return '<p class="small muted">Doesn’t matter much in this matchup.</p>';
+  const pts = TACTIC_POINTS.dial * v * fit, why = dialReasons(k, us, them, up), because = [why.own.length ? `your ${andList(why.own)}` : "", why.theirs.length ? `their ${andList(why.theirs)}` : ""].filter(Boolean).join(", and ");
+  return `<p class="small"><b>${up ? high : low}</b> suits this matchup${because ? `: ${because}` : ""}. <span class="${Math.abs(pts) < 0.05 ? "muted" : pts > 0 ? "good" : "bad"}">${staff ? "Your staff’s setting" : "Your setting"}: ${Math.abs(pts) < 0.05 ? "even" : `${pts > 0 ? "+" : "−"}${fx(Math.abs(pts), 1)} points`}</span></p>`;
+}
 /* What a style asks of your lineup, from `fit` in packages.js. */
 const TRAIT_NAMES = { spacing: "three-point shooting", bigSpacing: "big men who shoot threes", post: "big men who score inside", drive: "guards and wings who finish and handle the ball", finishing: "finishing", playmaking: "guards who pass and handle the ball", passing: "passing",
   perimeter: "perimeter defense", interior: "interior defense", rimProtection: "big men who block shots", steals: "steals", defRebounding: "defensive rebounding", bigsOnPerimeter: "big men who can guard the perimeter", guardsInside: "guards who can defend inside" };
-const styleGuide = (t, id, all) => `<p class="small muted">${all[id].idea}. What helps most: ${andList(Object.entries(all[id].fit).sort((a, b) => b[1] - a[1]).map(([k]) => TRAIT_NAMES[k]))}.</p><ul class="fits">${all[id].suits.map(a => {
+const styleGuide = (t, id, all) => `<p>${STYLE_HOW[id]}</p>${mixHtml(id, all === OFFENSES)}<p class="small">${styleNotes(id, all)}</p><p class="small muted">What helps most: ${andList(Object.entries(all[id].fit).sort((a, b) => b[1] - a[1]).map(([k]) => TRAIT_NAMES[k]))}.</p><ul class="fits">${all[id].suits.map(a => {
   const mine = t.players.filter(p => p.archetype === a).sort((x, y) => y.overall - x.overall);
   return `<li><b>${ARCHETYPES[a].name}</b> ${STYLE_WHY[id][a]}.<br><small class="muted">${mine.length ? `You have: ${mine.map(p => `${playerBtn(p)} ${p.overall}`).join(", ")}` : "You don’t have one"}</small></li>`; }).join("")}</ul>`;
 function styleGuideHtml(t) {
   const now = (title, id, all) => `<div><h3 class="sub">${title}: ${all[id].name}</h3>${styleGuide(t, id, all)}</div>`, rest = (ids, all, mine) => ids.filter(id => id !== mine).map(id => fold(`style-${id}`, all[id].name, styleGuide(t, id, all))).join("");
-  return card("Who fits each style", `<div class="grid2">${now("Offense", C.packages.offense, OFFENSES)}${now("Defense", C.packages.defense, DEFENSES)}</div>
+  return card("How each style works, and who fits it", `<div class="grid2">${now("Offense", C.packages.offense, OFFENSES)}${now("Defense", C.packages.defense, DEFENSES)}</div>
     <div class="grid2"><div><h3 class="sub">Other offenses</h3>${rest(OFFENSE_IDS, OFFENSES, C.packages.offense)}</div><div><h3 class="sub">Other defenses</h3>${rest(DEFENSE_IDS, DEFENSES, C.packages.defense)}</div></div>`);
 }
 /* What makes each archetype: the ratings he is usually strongest and weakest in for his position. */

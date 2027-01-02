@@ -98,6 +98,13 @@ const TUNING = {
   skills: { base: -0.022, leadDrag: 0.006, strengthRim: 0.045, strengthBoards: 0.05, speedBreak: 0.18, speedRim: 0.03, athleticFinish: 0.1, iqShot: 0.03, iqTurnover: 0.06 },
   /** Players out of position make good teams better and thin ones worse; this takes that back. Only in games with positions (js/spots.js). */
   spots: { leadDrag: 0.001 },
+  /**
+   * The tactics sliders, for each step of a slider and each point of its fit (js/tactics.js): shot logit for pace, stars and
+   * threes, turnover logit for pressure and rebound logit for the boards. `known` is the shot logit between two styles known 100 apart.
+   * `threeHabit` is how much a player's own taste for threes counts (0.62 without sliders), now that coaches with shooters call for more.
+   * `base` takes back what coaches add across the league by choosing well. Only in games with `tactics`.
+   */
+  tactics: { pace: 0.04, stars: 0.04, threes: 0.04, pressure: 0.072, crashBoards: 0.17, known: 0.23, threeHabit: 0.44, base: { shot: -0.034, turnover: -0.026, boards: -0.087 } },
   // Free throws
   ftMake: 0.9,
   ftSkill: 0.42,
