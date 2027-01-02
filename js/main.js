@@ -78,6 +78,7 @@ const ACTIONS = {
   homeview: v => { UI.homeView = v; },
   bookview: v => { UI.book.view = v; },
   opendraft: () => { UI.book.view = "draft"; UI.book.year = null; ACTIONS.go("history"); },
+  who: id => { const k = peopleIndex().kind.get(id); if (k) visit(k, id); else toast("The game has no record of him any more"); },
   player: id => visit("player", id), team: id => visit("team", id), box: id => visit("box", +id),
   back: () => { Object.assign(UI, UI.stack.pop() ?? { page: "home" }); setTimeout(() => scrollTo(0, UI.y ?? 0), 0); },
   menu: () => { UI.menu = !UI.menu; },

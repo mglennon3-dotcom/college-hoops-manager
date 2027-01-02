@@ -19,7 +19,7 @@ test('the sim uses only exactly reproducible operations and never touches the pa
 test('the page loads the sim files in the same order as the tools', () => {
   const html = readFileSync(join(__dirname, '../../index.html'), 'utf8');
   const scripts = [...html.matchAll(/<script src="js\/(\w+)\.js">/g)].map((m) => m[1]);
-  expect(scripts).toEqual([...SIM_FILES, 'link', 'career', 'talks', 'money', 'boosters', 'recruiting', 'hiring', 'history', 'gameday', 'jobs', 'scheduling', 'stories', 'save', 'ui', 'pages', 'recruitpages', 'live', 'main']);
+  expect(scripts).toEqual([...SIM_FILES, 'link', 'career', 'talks', 'money', 'boosters', 'recruiting', 'hiring', 'history', 'gameday', 'jobs', 'scheduling', 'stories', 'save', 'ui', 'pages', 'recruitpages', 'links', 'live', 'main']);
 });
 test('the game does not use real tournament branding', () => {
   for (const file of readdirSync(join(__dirname, '../../js'))) {

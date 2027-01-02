@@ -25,7 +25,7 @@ function winningShot(c, g) {
 function shotDay(c, g) {
   const x = winningShot(c, g); if (!x) return; const ours = x.team === c.teamId, t = schoolOf(c, x.team), p = t.players.find((y) => y.id === x.player); if (!p) return;
   const text = `${p.name} hit a ${x.three ? 'three' : 'shot'} ${x.clock < 1 ? 'at the buzzer' : `with ${Math.ceil(x.clock)} seconds left`}`;
-  if (!ours) { addNews(c, `${text} to beat you`, { game: g.id, good: false }); return; }
+  if (!ours) { addNews(c, `${text} to beat you`, { game: g.id, good: false, who: { id: p.id, name: p.name } }); return; }
   c.season.interest[c.teamId] = clamp(c.season.interest[c.teamId] + STORY.shot.fans, 1, 99); p.clips = (p.clips ?? 0) + 1;
   if (!c.recruiting.staff) for (const [id, b] of Object.entries(c.recruiting.board)) if (!findRecruit(c, id)?.commit) b.bond = Math.min(100, b.bond + STORY.shot.bond);
   addNews(c, `${text}, and the whole country has seen it`, { game: g.id, good: true }); send(c, { kind: 'shot', title: `${p.name} wins it ${x.clock < 1 ? 'at the buzzer' : 'in the last seconds'}`, player: p.id, name: p.name, text, game: g.id, answer: null });
@@ -50,7 +50,7 @@ function revengeDay(c, g) {
   const them = g.home === c.teamId ? g.away : g.home, l = grudges(c, them); if (!l.length) return; const won = (g.home === c.teamId) === (g.homeScore > g.awayScore), box = simulateGame(...teamsIn(c, g), replayOptions(g)), lines = (g.home === c.teamId ? box.away : box.home).players;
   const x = l.map((y) => ({ ...y, line: lines.find((z) => z.playerId === y.id) })).filter((y) => y.line?.seconds).sort((a, b) => b.line.pts - a.line.pts)[0]; if (!x) return;
   heatUp(c.league, c.teamId, them, STORY.revenge.heat); for (const p of roster(c)) changeMood(c, p.id, won ? STORY.revenge.mood : STORY.revenge.sting);
-  addNews(c, `${x.name}, who ${x.how === 'left' ? 'left you' : 'turned you down'}, scored ${x.line.pts} ${won ? 'but lost to you' : 'and beat you'}`, { game: g.id, good: won });
+  addNews(c, `${x.name}, who ${x.how === 'left' ? 'left you' : 'turned you down'}, scored ${x.line.pts} ${won ? 'but lost to you' : 'and beat you'}`, { game: g.id, good: won, who: { id: x.id, name: x.name } });
 }
 
 /* ---------- senior night ---------- */

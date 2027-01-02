@@ -246,3 +246,4 @@ select.slim.wide{width:100%;min-width:135px;max-width:320px}
 .stack.left{justify-content:flex-start}
 /* iPhones zoom in on a tapped box with text under 16px and stay zoomed, so the page no longer fits. */
 @media (pointer:coarse){select,input[type=text],select.slim{font-size:16px!important}}
+.lnk.auto{font:inherit;letter-spacing:inherit;text-transform:inherit}

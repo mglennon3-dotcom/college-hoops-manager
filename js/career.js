@@ -179,7 +179,7 @@ function toGameDay(c) {
 function heroNote(c, game, line) {
   const us = careerTeam(c).players.some(p => p.id === line.playerId), won = (game.home === c.teamId) === (game.homeScore > game.awayScore);
   if (us !== won) return;  // only when his side won
-  c.news.unshift({ day: game.day, text: `${line.name} took over late${us ? "" : " against you"}: ${line.late.pts} points at the end of a close game`, game: game.id, good: us });
+  c.news.unshift({ day: game.day, text: `${line.name} took over late${us ? "" : " against you"}: ${line.late.pts} points at the end of a close game`, game: game.id, good: us, who: { id: line.playerId, name: line.name } });
 }
 /** Plays or sits a hurt player. Playing someone your trainer would sit costs you some of his trust, once per injury. */
 function decideHurt(c, id, play) {

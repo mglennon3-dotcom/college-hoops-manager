@@ -155,6 +155,7 @@ function render() {
   const at = document.activeElement, keep = at?.id, sel = at?.dataset?.a ? `[data-a="${CSS.escape(at.dataset.a)}"][data-v="${CSS.escape(at.dataset.v ?? "")}"]` : null;
   const old = document.querySelector("nav.tabs")?.scrollLeft, list = document.querySelector(".pick-list")?.scrollTop;
   document.getElementById("app").innerHTML = { careers: viewCareers, choose: viewChoose, exhibition: viewExhibition, career: viewCareer }[UI.screen]();
+  if (UI.screen === "career" && !LIVE) { linkNames(document.querySelector("main")); linkNames(document.querySelector(".mast h1")); }
   (keep ? document.getElementById(keep) : sel && document.querySelector(sel))?.focus({ preventScroll: true });
   const nav = document.querySelector("nav.tabs");
   if (nav) { nav.scrollLeft = old ?? 0; const cur = nav.querySelector("[aria-current]"); if (cur && (cur.offsetLeft < nav.scrollLeft || cur.offsetLeft + cur.offsetWidth > nav.scrollLeft + nav.clientWidth)) nav.scrollLeft = cur.offsetLeft - 16; }
