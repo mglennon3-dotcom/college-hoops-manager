@@ -32,13 +32,13 @@ test("staff hours are limited, build the bond and teach you about him", () => {
   for (let i = 0; i < 6; i++) recruitingWeek(c); expect(busy[1].bond).toBeGreaterThan(a + 20); expect(idle[1].bond).toBeLessThan(z); expect(c.recruiting.scout[busy[0]]).toBeGreaterThan(0.8);
   setHours(c, idle[0], 0); setHours(c, busy[0], 3); const knew = c.recruiting.scout[busy[0]]; recruitingWeek(c); expect(c.recruiting.scout[busy[0]] - knew).toBeGreaterThan(0.4);
   const b = busy[1].bond, id = busy[0]; c.money.fund = 1e6; expect(sim.makeMove(c, id, "official")).toBe(""); expect(busy[1].bond).toBeGreaterThan(b); expect(sim.makeMove(c, id, "official").length).toBeGreaterThan(0); expect(sim.makeMove(c, id, "home").length).toBeGreaterThan(0);
-  for (const k of ["home", "coach", "film"]) { c.season.day += 7; const was = busy[1].bond; expect(sim.makeMove(c, id, k)).toBe(""); expect(busy[1].bond).toBeGreaterThan(was - 1e-9); } expect(sim.knowsSecond(c, findRecruit(c, id))).toBe(true); expect(c.money.year.scouting).toBeGreaterThan(0);
+  for (const k of ["home", "coach"]) { c.season.day += 7; const was = busy[1].bond; expect(sim.makeMove(c, id, k)).toBe(""); expect(busy[1].bond).toBeGreaterThan(was - 1e-9); } expect(sim.knowsSecond(c, findRecruit(c, id))).toBe(true); expect(c.money.year.scouting).toBeGreaterThan(0);
 });
 test("more money, a promise and a closer bond all help with the right recruit", () => {
   const c = copy(begun), r = c.recruiting.class.find(x => x.after.length > 3), ch = (cares, b) => { r.cares = cares; c.recruiting.board[r.id] = { hours: 0, bond: 50, offer: true, nil: 1, promise: null, visit: false, ...b }; return raceFor(c, r).list.find(x => x.id === c.teamId).score; };
   c.money.nilNext = 1e9; c.money.fund = 1e9;
   expect(ch("money", { nil: 1.5 })).toBeGreaterThan(ch("money", {})); expect(ch("money", { nil: 1.5 }) - ch("money", {})).toBeGreaterThan(ch("home", { nil: 1.5 }) - ch("home", {}));
-  expect(ch("minutes", { promise: "minutes" })).toBeGreaterThan(ch("minutes", {}) - 1e-9); expect(ch("loyal", { bond: 90 })).toBeGreaterThan(ch("loyal", { bond: 20 }) + 3);
+  expect(ch("minutes", { promise: "starter" })).toBeGreaterThan(ch("minutes", { promise: "reserve" }) + 1); expect(ch("loyal", { bond: 90 })).toBeGreaterThan(ch("loyal", { bond: 20 }) + 3);
 });
 test("without an offer nobody comes, and with the best offer some do", () => {
   const c = copy(begun), d = copy(begun); go(c, "national"); expect(c.recruiting.class.filter(r => r.commit === c.teamId)).toHaveLength(0);
@@ -98,4 +98,12 @@ test("chances on the board move from week to week, and the trend says which way"
 });
 test("recent form compares the last five games with the season", () => {
   const f = sim.recentForm(ended); expect(f.size).toBeGreaterThan(4); const ch = [...f.values()].map(x => x.change); expect(Math.abs(mean(ch))).toBeLessThan(5); for (const x of f.values()) expect(Number.isFinite(x.change)).toBe(true); expect(sim.recentForm(begun).size).toBe(0);
+});
+test("a role is a promise you're held to, and a development plan helps most when it's what he needs", () => {
+  const c = copy(begun), r = c.recruiting.class.find(x => x.after.length > 3); r.cares = "growth"; c.money.nilNext = c.money.fund = 1e9; addToBoard(c, r.id); const b = c.recruiting.board[r.id], score = () => raceFor(c, r).list.find(x => x.id === c.teamId).score, plain = score();
+  expect(sim.setPlan(c, r.id, "shooting").length).toBeGreaterThan(0); expect(b.plan ?? null).toBeNull(); c.recruiting.scout[r.id] = 2; const best = sim.weakest(r), other = Object.keys(sim.FOCUS).find(k => k !== best && k !== "balanced");
+  sim.setPlan(c, r.id, other); const some = score(); sim.setPlan(c, r.id, best); expect(some).toBeGreaterThan(plain); expect(score()).toBeGreaterThan(some);
+  const d = copy(ended); closeSpring(d); const s = d.spring.signed.find(x => d.recruiting.class.some(q => q.id === x.id)) ?? null;
+  if (s) { Object.assign(s, { promise: "reserve", plan: "body" }); nextSeason(d); expect(d.training[s.id]).toBe("body"); expect(d.promises.find(x => x.id === s.id).target).toBe(sim.ROLES.reserve.target); }
+  expect(sim.roleId("minutes")).toBe("starter"); expect(sim.roleId(null)).toBeNull();
 });

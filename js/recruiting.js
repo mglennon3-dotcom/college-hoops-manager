@@ -5,7 +5,7 @@
      staff     true if your staff recruits for you, like any other school
      class     this year's recruits; next = next year's class once the spring is over, or null
      scout     recruit id -> how well you've scouted him, from 0 up to SCOUT.most
-     board     recruit id -> {hours a week (see CONTACT), bond 0-100, offer, nil, promise, done, moved}: done = the one-time moves made (see MOVES); nil is a share of what he's worth
+     board     recruit id -> {hours a week (see CONTACT), bond 0-100, offer, nil, promise, plan, done, moved}: promise = the role you've pitched (see ROLES), plan = what he'd work on (see FOCUS),: done = the one-time moves made (see MOVES); nil is a share of what he's worth
      trips     how many tournaments you've been to or booked this year; events = their ids; booked = those still to come
      watch     college player id -> how well you've watched him, 0 to WATCH.most: players who might transfer
      budget    how much of the usual recruiting budget you spend }
@@ -29,8 +29,8 @@ const CONTACT = [
   { name: 'Nothing', bond: 0, learn: 0 }, { name: 'Texts', bond: 1, learn: 0.4, what: 'keeps you in touch' }, { name: 'Phone calls', bond: 2.2, learn: 0.8, what: 'builds the bond steadily' },
   { name: 'Watch his games', bond: 1.6, learn: 5, what: 'teaches you how good he really is' }, { name: 'Calls and games', bond: 3.6, learn: 4.5, what: 'does both' },
 ];
-/** What a film session adds to how he sees his minutes, role and growth with you, each out of 1. */
-const FILM = 0.1;
+/** What a development plan adds to how he sees his growth with you, out of 1, and when it's what he really needs. You have to have scouted him this much to make one. */
+const PLAN = { any: 0.12, right: 0.25, scouted: 1 };
 const freshRecruiting = (list) => ({ staff: false, class: list, next: null, scout: {}, board: {}, trips: 0, events: [], budget: 1 });
 /** The class you can work on now. */
 const recruitClass = (c) => c.recruiting.next ?? c.recruiting.class;
@@ -97,7 +97,6 @@ function payRecruiting(c, cost) { if (cost > spendable(c)) return false; c.money
 const MOVES = {
   coach: { name: 'Talk to his travel ball coach', what: 'You learn what else he cares about and how good he is, and a good word helps.', needs: 0, cost: () => 500, bond: () => 5, learn: 1 },
   home: { name: 'Visit him at home', what: 'You meet his family. It means most to players who care about home or trust.', needs: 15, cost: (miles) => 800 + 4 * miles, bond: (c, r) => 11 + ([r.cares, r.second].some((k) => k === 'home' || k === 'loyal') ? 5 : 0), learn: 0.3 },
-  film: { name: 'Film session', what: 'You show him how you’d use him. It helps with minutes, his role and getting better.', needs: 0, cost: () => 0, bond: () => 3, learn: 0, scouted: 1 },
   official: { name: 'Official visit', what: 'He sees the campus and a game. A loud arena helps.', needs: 20, cost: (miles) => 1500 + 3 * miles, bond: (c) => 15 + clamp((c.season.interest[c.teamId] - 50) / 5, -3, 5), learn: 0.5 },
 };
 const moveCost = (c, r, kind) => roundMoney(MOVES[kind].cost(milesHome(r, careerTeam(c))));
@@ -108,7 +107,6 @@ function moveProblem(c, id, kind) {
   if (seasonPart(c) === 'summer') return 'Wait until the season starts.';
   if (b.moved !== undefined && weekOf(c) === b.moved) return 'One big move a week with each player.';
   if (b.bond < M.needs) return `His bond has to reach ${M.needs} first.`;
-  if (M.scouted && (c.recruiting.scout[id] ?? 0) < M.scouted) return 'Scout him first, so you know his game.';
   return moveCost(c, r, kind) > spendable(c) ? 'There’s no money for it.' : '';
 }
 /** The week of the year, counting the weeks of the portal too. */
@@ -167,8 +165,7 @@ function recruitingWeek(c) {
 const offerNil = (c, r, b) => Math.min(b.nil, Math.max(0, nilLeft(c)) / recruitWorth(r));
 const myFit = (c, r, b) => {
   const f = fitParts(r, careerTeam(c), nextYearPlayers(c).filter((p) => p !== r), { nil: offerNil(c, r, b), promise: b.promise });
-  // He has seen how you'd use him.
-  if (b.done?.film) for (const k of ['minutes', 'role', 'growth']) f[k] = Math.min(1, f[k] + FILM);
+  if (b.plan) f.growth = Math.min(1, f.growth + (weakest(r) === b.plan ? PLAN.right : PLAN.any));
   return f;
 };
 const myScore = (c, r, b) => appeal(r, careerTeam(c), myFit(c, r, b), b.bond);
@@ -189,12 +186,12 @@ function trackBoard(c) {
 const boardTrend = (b) => (b?.past?.length >= 2 ? b.past.at(-1) - b.past[Math.max(0, b.past.length - 4)] : null);
 /** What he likes and doesn't like about you, most important first: [{good, text}]. */
 function recruitThoughts(c, r) {
-  const b = onBoard(c, r.id) ?? { bond: SCOUT.start, nil: 0.75, promise: null }, f = myFit(c, r, b), t = careerTeam(c), miles = Math.round(milesHome(r, t) / 10) * 10, out = [];
+  const b = onBoard(c, r.id) ?? { bond: SCOUT.start, nil: 0.75, promise: null }, f = myFit(c, r, b), natural = myFit(c, r, { ...b, promise: null }), t = careerTeam(c), miles = Math.round(milesHome(r, t) / 10) * 10, out = [];
   const add = (key, good, text) => out.push({ good, text, weight: (key === r.cares ? 3 : key === r.second ? 2 : 1) });
-  if (b.promise === 'minutes') add('minutes', true, 'You’ve promised him minutes'); else if (f.ahead && f.minutes < 0.5) add('minutes', false, `He’d be stuck behind ${f.ahead.name}`); else if (f.minutes > 0.62) add('minutes', true, 'He could play right away');
-  if (b.promise === 'role') add('role', true, 'You’ve promised him a big role'); else if (f.star && f.role < 0.5) add('role', false, `The offense runs through ${f.star.name}`); else if (f.role > 0.75) add('role', true, 'The offense could run through him');
+  const role = roleId(b.promise); if (role) add('minutes', role !== 'reserve' || natural.minutes < 0.5, role === 'reserve' ? (natural.minutes < 0.5 ? 'You’ve been straight with him about his minutes' : 'He thinks he should start') : 'You’ve told him he’ll start'); else if (f.ahead && f.minutes < 0.5) add('minutes', false, `He’d be stuck behind ${f.ahead.name}`); else if (f.minutes > 0.62) add('minutes', true, 'He could play right away');
+  if (role === 'star') add('role', true, 'You want the offense to run through him'); else if (f.star && f.role < 0.5) add('role', false, `The offense runs through ${f.star.name}`); else if (f.role > 0.75) add('role', true, 'The offense could run through him');
   if (f.title > 0.62) add('title', true, 'You win a lot'); else if (f.title < 0.45) add('title', false, 'He doubts he’d win a title with you');
-  if (f.growth > 0.56) add('growth', true, 'Players get better here'); else if (f.growth < 0.44) add('growth', false, 'He isn’t sure he’d improve here');
+  if (b.plan) add('growth', true, weakest(r) === b.plan ? 'Your development plan is just what he needs' : 'You have a plan to make him better'); else if (f.growth > 0.56) add('growth', true, 'Players get better here'); else if (f.growth < 0.44) add('growth', false, 'He isn’t sure he’d improve here');
   if (miles < 250) add('home', true, 'Close to home'); else if (miles > 900) add('home', false, `${miles.toLocaleString('en-US')} miles from home`);
   const nil = offerNil(c, r, b); if (nil > 1.1) add('money', true, 'Your money is better than most'); else if (nil < 0.85) add('money', false, 'Others would pay him more');
   if (b.bond > 60) add('loyal', true, 'He knows you well'); else if (b.bond < 35) add('loyal', false, 'He hardly knows you');
@@ -233,6 +230,8 @@ function afterCommits(c, done) {
     } else if (b) { addNews(c, `${r.name} picks ${school(r.commit)}`, { good: b.offer ? false : undefined }); b.hours = 0; if (b.offer) rivalFight(c, r.commit, RIVALRY.recruit); }
   }
 }
+/** Gives a recruit a development plan. Returns why not, or "". */
+function setPlan(c, id, focus) { const b = onBoard(c, id); if (!b) return ''; if (focus && (c.recruiting.scout[id] ?? 0) < PLAN.scouted) return 'Scout him first, so you know what he needs.'; b.plan = FOCUS[focus] && focus !== 'balanced' ? focus : null; return ''; }
 /** What's left for him, with himself not counted yet. */
 function offerNil0(c, r, b) { const was = r.commit; r.commit = null; const v = offerNil(c, r, b); r.commit = was; return v; }
 function homeHero(c, r) { addNews(c, `${STATES[r.mr][0]}’s Mr. Basketball is staying home with you: ${r.name}`, { good: true }); for (const x of c.money.boosters) changeBooster(x, 4); }
@@ -328,7 +327,7 @@ function settleTransfers(c, before, offers) {
   }
 }
 /** What you've agreed to pay newcomers next season. */
-const newDeals = (c) => c.spring?.signed ?? [...(c.recruiting?.class ?? []).filter((r) => r.commit === c.teamId).map((r) => ({ id: r.id, deal: onBoard(c, r.id)?.deal ?? null, promise: onBoard(c, r.id)?.promise ?? null })), ...Object.entries(c.spring?.deals ?? {}).map(([id, deal]) => ({ id, deal, promise: c.spring.offers?.[id]?.promise ?? null }))];
+const newDeals = (c) => c.spring?.signed ?? [...(c.recruiting?.class ?? []).filter((r) => r.commit === c.teamId).map((r) => ({ id: r.id, deal: onBoard(c, r.id)?.deal ?? null, promise: onBoard(c, r.id)?.promise ?? null, plan: onBoard(c, r.id)?.plan ?? null })), ...Object.entries(c.spring?.deals ?? {}).map(([id, deal]) => ({ id, deal, promise: c.spring.offers?.[id]?.promise ?? null }))];
 
 /* ---------- a new year ---------- */
 /** July: next year's class is out on the travel ball circuit. */

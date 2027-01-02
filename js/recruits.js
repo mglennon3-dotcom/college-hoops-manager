@@ -123,15 +123,26 @@ const closeness = (p, t) => 1 / (1 + milesHome(p, t) / 450);
 /** Who's still there next season, as far as he can see: everyone with time left and the recruits already signed. */
 function nextRoster(t, list = []) { return [...t.players.filter((p) => !lastYear(p) && !(p.oneAndDone && p.year === 1)), ...list.filter((r) => r.commit === t.id)]; }
 /**
+ * Roles you can pitch: how he sees his minutes and his part in the offense (0-1), minutes a game for a transfer, and what
+ * you're held to. Pitching a small role to someone who'd get more on his own puts him off.
+ */
+const ROLES = {
+  reserve: { name: 'Key reserve', minutes: 0.46, role: 0.45, mins: 15, target: 12 },
+  starter: { name: 'Starter', minutes: 0.8, role: 0.6, mins: 26, target: 22 },
+  star: { name: 'Go-to scorer', minutes: 0.85, role: 0.88, mins: 28, target: 24 },
+};
+/** The role behind a promise. Saves from the first day of recruiting had two other names for them. */
+const roleId = (x) => ({ minutes: 'starter', role: 'star' })[x] ?? (ROLES[x] ? x : null);
+/**
  * How a school suits a recruit or transfer. Each part runs from 0 to 1 with 0.5 as ordinary. `offer` is {nil: his money as
- * a share of what he's worth, promise: 'minutes' | 'role' | null}.
+ * a share of what he's worth, promise: the role you've pitched, see ROLES, or null}.
  */
 function fitParts(p, t, mates, offer = {}) {
   const better = mates.filter((x) => x.overall > p.overall), ahead = better.filter((x) => x.position === p.position), star = [...better].sort((a, b) => b.overall * 2 + b.ratings.usage - a.overall * 2 - a.ratings.usage)[0] ?? null;
-  const minutes = ((PEOPLE.expected[better.length] ?? 1) + [28, 17, 8, 3][Math.min(3, ahead.length)]) / 2, d = t.staff.development.ratings;
+  const minutes = ((PEOPLE.expected[better.length] ?? 1) + [28, 17, 8, 3][Math.min(3, ahead.length)]) / 2, d = t.staff.development.ratings, pitched = ROLES[roleId(offer.promise)];
   return {
-    minutes: offer.promise === 'minutes' ? Math.max(0.8, minutes / 30) : minutes / 30,
-    role: offer.promise === 'role' ? 0.85 : [1, 0.8, 0.62, 0.5, 0.4, 0.3][better.length] ?? 0.2,
+    minutes: pitched ? pitched.minutes : minutes / 30,
+    role: pitched ? (pitched === ROLES.star ? pitched.role : Math.max(pitched.role, [0.8, 0.7, 0.62][better.length] ?? 0)) : [1, 0.8, 0.62, 0.5, 0.4, 0.3][better.length] ?? 0.2,
     title: clamp(0.5 + t.level / 2.5, 0, 1),
     growth: clamp((d.skillTeaching + d.youngPlayers + (t.facilities.practice ?? 50)) / 300, 0, 1),
     money: clamp(0.5 + 0.9 * ((offer.nil ?? 1) - 1), 0, 1.2),

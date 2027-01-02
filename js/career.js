@@ -301,7 +301,11 @@ function nextSeason(c) {
   careerSeason(c).add(buildSchedule(c.league, c.season.seed)); c.season.ready = true;
   openRecruiting(c);
   openYear(c, back);
-  for (const x of signed) { const p = x.promise && by(x.id); if (p && !p.sits) { makePromise(c, p, x.promise, true); c.promises.at(-1).next = false; } }
+  for (const x of signed) {
+    const p = by(x.id), role = roleId(x.promise); if (!p) continue;
+    if (x.plan) c.training[p.id] = x.plan;
+    if (role && !p.sits) { makePromise(c, p, role === "star" ? "role" : "minutes", true, ROLES[role].target); c.promises.at(-1).next = false; }
+  }
   welcomeClass(c);
   send(c, { kind: "summer", title: "Summer report", ...summer });
   if (built) c.news.unshift({ day: 0, text: ARENA_PROJECTS[built].room ? `The new ${FACILITY_NAMES[ARENA_PROJECTS[built].room].toLowerCase()} is open` : built === "fresh" ? `${team.arena.name} opens: ${team.arena.seats.toLocaleString("en-US")} seats` : `Work on ${team.arena.name} is finished: ${ARENA_PROJECTS[built].name.toLowerCase()}`, good: true });

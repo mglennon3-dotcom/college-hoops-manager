@@ -34,8 +34,8 @@ function teamSpirit(c) {
 }
 const teamGames = (c) => { const r = c.season.records[c.teamId]; return r.wins + r.losses; };
 const playedSoFar = (c, id) => { const x = c.season.stats[id], t = c.season.teamStats[c.teamId]; return { sec: x?.sec ?? 0, used: x ? x.fga + 0.44 * x.fta + x.tov : 0, team: t ? t.us.fga + 0.44 * t.us.fta + t.us.tov : 0, games: teamGames(c), missed: missedGames(c.season, c.teamId).get(id) ?? 0 }; };
-function makePromise(c, p, kind, next = false) {
-  const h = happyOf(c, p), target = kind === 'minutes' ? promisedMinutes(h, next) : Math.round(100 * ((next ? 0.2 : Math.max(0.15, shareOf(playedSoFar(c, p.id)) ?? 0.2)) + 0.025)) / 100;
+function makePromise(c, p, kind, next = false, minutes = null) {
+  const h = happyOf(c, p), target = kind === 'minutes' ? minutes ?? promisedMinutes(h, next) : Math.round(100 * ((next ? 0.2 : Math.max(0.15, shareOf(playedSoFar(c, p.id)) ?? 0.2)) + 0.025)) / 100;
   c.promises = c.promises.filter((x) => x.id !== p.id);
   c.promises.push({ id: p.id, name: p.name, kind, target, from: next ? null : playedSoFar(c, p.id), due: next ? 60 : c.season.day + TALK.period, next });
 }

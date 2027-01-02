@@ -94,7 +94,8 @@ each state, with extra buzz for the in-state school that signs him; separate hig
   November, so ours are spread out later on purpose, to give the coach a season of recruiting.
 - Up to six schools chase each recruit. He weighs playing time, role, titles, growth, money, distance and how well he knows the coach, plus the
   program's standing, which counts up to 2.5 times as much for the best. The chance shown is honest: in tests, recruits given a 35% chance came about 35% of the time.
-- The coach has staff hours each week for a board of up to 15 (texts, phone calls, watching his games), one-time moves (a home visit, his travel ball coach, a film session, an official visit), scholarship and NIL offers, and promises that count once he arrives.
+- The coach has staff hours each week for a board of up to 15 (texts, phone calls, watching his games), one-time moves (a home visit, his travel ball coach, an official visit), scholarship and NIL offers, a role he's pitched (and the coach is held to),
+  and a development plan that he starts on when he arrives. These moves were the project owner's ideas.
 - Scouts' ranges start wide and narrow with staff hours and trips. Tournaments are elite, national, regional or open. Most are in July, for next
   year's class, with a few showcases during the season.
 - Signing a star, or the state's Mr. Basketball (named in early March), lifts fan interest and boosters. Interest then drifts back unless results follow.
