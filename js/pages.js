@@ -40,7 +40,7 @@ function viewCareers() {
     ${DB.db ? "" : '<p class="notice">This browser isn’t letting the game store anything, so careers will be lost when you close the page.</p>'}</main>`;
 }
 /** Shown on the opening screens, to tell which version this is. Goes up by one with every push to main. */
-const BUILD = 53;
+const BUILD = 54;
 const shellHead = (title, side) => `<header class="mast"><div class="wrap gut mast-in"><div class="ident"><img src="icon.svg" alt="" width="40" height="40"><div><h1>The Program</h1><p class="eyebrow">${title} · Build ${BUILD}</p></div></div>${side}</div></header>`;
 
 /* ---------- choosing a program ---------- */
@@ -227,7 +227,7 @@ const VIEWS = {
         return [`${playerBtn(p)}${ids.has(p.id) ? "" : ` ${outChip(p)}`}${yearLine(p)}`, `<input type="checkbox" data-c="starter" data-v="${p.id}" id="st-${p.id}" aria-label="Start ${esc(p.name)}" ${starters.includes(p.id) ? "checked" : ""}>`,
           `<select class="slim" data-c="time" data-v="${p.id}" id="tm-${p.id}" aria-label="Playing time for ${esc(p.name)}">${opts(times, C.orders.time[p.id] ?? 0)}</select>`, POSITION_NAMES[p.position], rate(p.overall), potentialHtml(p), yearHtml(p), ARCHETYPES[p.archetype].name, formHtml(p), x ? fx(x.min) : "–", x ? fx(x.pts) : "–"]; }))}<p class="small muted">Form compares his last five games with his season. Streaks come and go, so his ratings still say most about what he’ll do next.</p>
       <div class="row"><button class="btn" data-a="autolineup">Let the staff decide</button></div>`)}
-      ${(five.length === 5 ? five : auto) ? card("How they go together", `<p class="small muted">${five.length === 5 ? "Your starters" : "The staff’s five"}, in ${OFFENSES[C.packages.offense].name} and ${DEFENSES[C.packages.defense].name}. Fit: <b>${fx(10 * schemeFit(five.length === 5 ? five : auto, C.packages, pins), 1).replace("-", "−")}</b></p>${chemistryHtml(fiveSkills(five.length === 5 ? five : auto, pins), C.packages)}`) : ""}
+      ${(five.length === 5 ? five : auto) ? card("Lineup chemistry", `<p class="small muted">How ${five.length === 5 ? "your starters" : "the staff’s five"} go together and suit the style you run. This is about the type of player, not how good he is. Fit: <b>${fx(10 * schemeFit(five.length === 5 ? five : auto, C.packages, pins), 1).replace("-", "−")}</b> (above 0 is better than average)</p>${chemistryHtml(fiveSkills(five.length === 5 ? five : auto, pins), C.packages)}<div class="row" style="margin-top:10px"><button class="btn sm" data-a="go" data-v="tactics">Who fits each style</button></div>`) : ""}
       ${card("Compare lineups", `<p class="small muted">The best five for each job among players who can go, by average rating. Fit is how well a five go together and suit your offense and defense; above 0 is better than your average group.</p>${tbl([["Lineup"], ["Players", "", "l small"], ["OVR", "Overall"], ["3PT", "Three-point"], ["DEF", "Defense"], ["REB", "Rebounding"], ["HND", "Ball security"], ["HT", "Average height"], ["FIT", "Scheme fit"], ["", "", ""]], rows)}`)}`;
   },
   tactics() {
@@ -546,11 +546,16 @@ function archetypeHtml(p, t) {
   const run = t.id === C.teamId ? C.packages : t.packages;
   return `<p>${a.what}.</p><p class="small muted">Best in ${list(in_(OFFENSE_IDS, OFFENSES), OFFENSES, run.offense)}; on defense, ${list(in_(DEFENSE_IDS, DEFENSES), DEFENSES, run.defense)}.</p>`;
 }
-/* What works and what doesn't about five players, and who suits the packages. `five` is in toSkills form. */
+/* What works and what doesn't about five players in the style you run, by their archetypes. `five` is in toSkills form. */
 function chemistryHtml(five, run) {
-  const c = chemistry(five), line = (good, text) => `<li class="${good ? "good" : "bad"}">${good ? "+" : "−"} <span>${text}</span></li>`;
-  const suited = (kind, all) => { const n = five.filter(s => all[run[kind]].suits.includes(s.archetype)); return n.length ? line(true, `${all[run[kind]].name} suits your ${[...new Set(n.map(s => ARCHETYPES[s.archetype].name))].join(", ")}`) : line(false, `Nobody made for ${all[run[kind]].name}`); };
-  return `<ul class="chem">${c.notes.map(n => line(n.good, n.text)).join("")}${suited("offense", OFFENSES)}${suited("defense", DEFENSES)}</ul>`;
+  const notes = chemistry(five).notes, fits = packageFits(five), line = (good, text) => `<li class="${good ? "good" : "bad"}">${good ? "+" : "−"} <span>${text}</span></li>`;
+  const who = s => { const name = s.who ?? s.p?.name; return name ? `${esc(name.split(" ").slice(1).join(" "))} (${ARCHETYPES[s.archetype].name})` : ARCHETYPES[s.archetype].name; };
+  const side = (kind, title, ids, all) => {
+    const plan = all[run[kind]], made = five.filter(s => plan.suits.includes(s.archetype)), best = [...ids].sort((a, b) => fits[kind](b) - fits[kind](a))[0];
+    return `<h3 class="sub">${title}: ${plan.name}</h3><ul class="chem">${made.length ? line(true, `Made for this style: ${andList(made.map(who))}`) : line(false, `Nobody here is made for this style. It wants a ${andList(plan.suits.map(a => ARCHETYPES[a].name), "or")}`)}${notes.filter(n => n.side === kind).map(n => line(n.good, n.text)).join("")}</ul>
+      <p class="small muted">${best === run[kind] ? "This is the best style for these five." : `These five would fit ${all[best].name} best.`}</p>`;
+  };
+  return side("offense", "Offense", OFFENSE_IDS, OFFENSES) + side("defense", "Defense", DEFENSE_IDS, DEFENSES);
 }
 /* ---------- who fits each style ---------- */
 /* Why each archetype suits a style; the same archetypes as `suits` in packages.js. */

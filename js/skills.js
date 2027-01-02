@@ -39,7 +39,6 @@ const ARCHETYPE_IDS = Object.keys(ARCHETYPES);
 /** The ratings that matter most to an archetype, best first: the ones he is made to be good at. */
 const ARCHETYPE_KEYS = Object.fromEntries(ARCHETYPE_IDS.map((id) => [id, Object.entries({ ...ARCHETYPES[id].shift, ...ARCHETYPES[id].body })
   .filter(([k, v]) => v >= 0.3 && k !== 'usage' && k !== 'threeTendency').sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => k)]));
-const andList = (list, and = 'and') => (list.length < 3 ? list.join(` ${and} `) : `${list.slice(0, -1).join(', ')} ${and} ${list.at(-1)}`);
 const archetypesAt = (position) => ARCHETYPE_IDS.filter((id) => ARCHETYPES[id].at[position]);
 /** Usual shape by position, as in league.js, for the newer ratings. */
 const BODY_SHAPE = {
@@ -113,28 +112,43 @@ function addSkillsTo(seed, p) {
 /* ---------- five players together ---------- */
 const SPACERS = ['sharpshooter', 'threeAndD', 'stretchFour', 'stretchBig'], INSIDE = ['slasher', 'postScorer'], PASSERS = ['floorGeneral', 'pointForward'];
 /** What a usual five scores, so that an ordinary group comes out at zero. */
-const CHEMISTRY_USUAL = { offense: 0, defense: 0 };
+const CHEMISTRY_USUAL = { offense: 0.06, defense: 0.05 };
+/** Who can bring the ball up, who rebounds, and who defends the paint. */
+const HANDLERS = ['floorGeneral', 'scoringGuard', 'pointForward', 'shotCreator'], REBOUNDERS = ['bruiser', 'glassCleaner'], PAINT = ['rimProtector', 'bruiser', 'glassCleaner'];
+/** Names of the archetypes among `ids` that these players have: "Bruiser and Glass Cleaner". */
+const archetypesIn = (five, ids) => andList([...new Set(five.map((s) => s.archetype))].filter((id) => ids.includes(id)).map((id) => ARCHETYPES[id].name));
+const andList = (list, and = 'and') => (list.length < 3 ? list.join(` ${and} `) : `${list.slice(0, -1).join(', ')} ${and} ${list.at(-1)}`);
 /**
- * How the five on the floor go together: {offense, defense, notes: [{good, text}]}. The numbers are added to
- * package fit, in deviations. Each of `five` needs archetype, handle, defReb, block and three in deviations.
+ * How the five on the floor go together: {offense, defense, notes: [{good, side, text}]}. The numbers are added to
+ * package fit, in deviations. Only archetypes count: ratings already decide how well each player does his job.
+ * With `roles` off it is as it was in older games, which also asked for ratings (handle, defReb and block, in deviations).
  */
-function chemistry(five) {
-  const count = (ids) => five.filter((s) => ids.includes(s.archetype)).length, has = (ids) => count(ids) > 0;
+function chemistry(five, roles = true) {
+  const count = (ids) => five.filter((s) => ids.includes(s.archetype)).length, has = (ids) => count(ids) > 0, your = (ids) => `Your ${archetypesIn(five, ids)}`;
+  const many = (ids) => new Set(five.map((s) => s.archetype).filter((id) => ids.includes(id))).size > 1;
   const notes = [];
   let offense = 0, defense = 0;
   const say = (side, value, text) => { if (side === 'offense') offense += value; else defense += value; notes.push({ good: value > 0, side, text }); };
-  const spacers = count(SPACERS), inside = count(INSIDE);
-  if (inside && spacers >= 2) say('offense', 0.35, 'Shooters give your inside scorers room');
-  if (inside && !spacers) say('offense', -0.45, 'Inside scorers with no shooters around them');
-  if (count(['postScorer', 'bruiser']) >= 2) say('offense', -0.3, 'Two players want the same spot in the paint');
-  if (spacers && has(PASSERS)) say('offense', 0.25, 'A passer finds your shooters');
-  if (!five.some((s) => s.handle >= 0.6)) say('offense', -0.6, 'Nobody to handle the ball');
-  if (count(['scoringGuard', 'shotCreator', 'postScorer']) >= 3) say('offense', -0.35, 'Too many players who need the ball');
-  if (!five.some((s) => s.defReb >= 0.6)) say('defense', -0.5, 'Nobody to rebound');
-  if (!five.some((s) => s.block >= 0.6)) say('defense', -0.45, 'Nobody protects the rim');
-  if (has(['pest']) && has(['rimProtector'])) say('defense', 0.35, 'Your pest can gamble with a rim protector behind him');
-  if (count(['twoWay', 'threeAndD', 'pest']) >= 2) say('defense', 0.25, 'Two stoppers on the perimeter');
-  return { offense: offense - CHEMISTRY_USUAL.offense, defense: defense - CHEMISTRY_USUAL.defense, notes };
+  const spacers = count(SPACERS), inside = count(INSIDE), stoppers = ['twoWay', 'threeAndD', 'pest'], wantBall = ['scoringGuard', 'shotCreator', 'postScorer'];
+  if (inside && spacers >= 2) say('offense', 0.35, `${your(SPACERS)}${many(SPACERS) ? '' : 's'} open up the paint for your ${archetypesIn(five, INSIDE)}`);
+  if (inside && !spacers) say('offense', -0.45, `${your(INSIDE)} will see a crowded paint: there are no shooters to spread the floor`);
+  if (count(['postScorer', 'bruiser']) >= 2) say('offense', -0.3, 'Two big men want the same spot in the paint');
+  if (spacers && has(PASSERS)) say('offense', 0.25, `${your(PASSERS)} can find your open shooters`);
+  if (roles ? !has(HANDLERS) : !five.some((s) => s.handle >= 0.6)) say('offense', -0.6, 'Nobody here is made to run the offense: try a Floor General, Scoring Guard, Point Forward or Shot Creator');
+  if (roles && has(PASSERS)) say('offense', 0.05, `You have a ${archetypesIn(five, PASSERS)} to run the offense`);
+  if (count(wantBall) >= 3) say('offense', -0.35, `Too many players want the ball: ${count(wantBall)} are scorers first`);
+  if (roles) {
+    if (has(REBOUNDERS)) say('defense', 0.15, `You have a ${archetypesIn(five, REBOUNDERS)} to rebound`);
+    else say('defense', -0.15, 'Nobody here is made to rebound: try a Bruiser or Glass Cleaner');
+    if (has(['rimProtector'])) say('defense', 0.15, 'You have a Rim Protector to guard the basket');
+    else if (!has(PAINT)) say('defense', -0.3, 'Nobody here is made to defend the paint: try a Rim Protector, Bruiser or Glass Cleaner');
+  } else {
+    if (!five.some((s) => s.defReb >= 0.6)) say('defense', -0.5, 'No good rebounder');
+    if (!five.some((s) => s.block >= 0.6)) say('defense', -0.45, 'Nobody protects the rim');
+  }
+  if (has(['pest']) && has(['rimProtector'])) say('defense', 0.35, 'Your Defensive Pest can go for steals with a Rim Protector behind him');
+  if (count(stoppers) >= 2) say('defense', 0.25, `${count(stoppers)} players made to guard the perimeter: ${archetypesIn(five, stoppers)}`);
+  return { offense: offense - (roles ? CHEMISTRY_USUAL.offense : 0), defense: defense - (roles ? CHEMISTRY_USUAL.defense : 0), notes };
 }
 /** Fit for having players made for a package: each one adds a little, and the usual number of them adds nothing. */
 const SUIT = 0.14;

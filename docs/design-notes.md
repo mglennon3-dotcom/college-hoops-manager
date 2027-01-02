@@ -240,8 +240,8 @@ a suggestion; Point Forward at PF is their change (it stays at SF too).
 Built in `js/skills.js`. An archetype bends a player's ratings around his position's shape without changing his
 overall, and adds a lean in the newer ratings. Each package names the archetypes it's made for, and every archetype the
 project owner listed comes out best in those packages. Teammates matter too: shooters open the floor for inside
-scorers, passers find shooters, two post players crowd each other, and a five with no ball handler, rebounder or rim
-protector pays for it. The page gives the reasons. Against an identical team, the best offense for a roster beat the
+scorers, passers find shooters, two post players crowd each other, and a five with nobody made to run the offense, rebound or
+defend the paint pays for it. Only archetypes count here, not ratings, so a weak team isn't marked down twice. The page gives the reasons. Against an identical team, the best offense for a roster beat the
 worst by 0.8 points a game, the best defense by 0.6, and good teammate fit beat bad by 1.4 (9,000 games each).
 
 Careers started before archetypes keep their players' ratings; each player gets the archetype his ratings look most like.
@@ -310,7 +310,7 @@ Lineup fit, judged on the five players on the floor at the time:
 
 - A Slasher or Post Scorer gains from shooters around them; two Post Scorers crowd each other.
 - A Sharpshooter gains from a passer such as a Floor General or Point Forward.
-- A lineup with no ball handler, no rebounder or no rim protection pays for it.
+- A lineup with nobody made to run the offense, rebound or defend the paint pays for it, whatever the ratings.
 
 Notes for building it:
 

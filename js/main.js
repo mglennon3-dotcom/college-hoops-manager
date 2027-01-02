@@ -15,7 +15,7 @@ function availabilityFor(m) {
 }
 function runGame(m) {
   G = { career: false, m, r: simulateGame(TEAMS.get(m.home), TEAMS.get(m.away), {
-    seed: m.seed, neutral: m.neutral, log: true, skills: true, spots: true, share: true, clutch: true, packages: { home: m.homePackages, away: m.awayPackages }, ...availabilityFor(m),
+    seed: m.seed, neutral: m.neutral, log: true, skills: true, spots: true, share: true, roles: true, clutch: true, packages: { home: m.homePackages, away: m.awayPackages }, ...availabilityFor(m),
   }) };
 }
 function playGame(seed) {

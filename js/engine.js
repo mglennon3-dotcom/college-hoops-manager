@@ -145,6 +145,8 @@ class Game {
     this.spots = opts.spots ?? false;
     /** Defenses load up on a star, so the ball spreads out more. Older games are played again without. */
     this.share = opts.share ?? false;
+    /** Player types count when it comes to who can handle the ball. */
+    this.roles = opts.roles ?? false;
     this.events = opts.log ? [] : undefined;
     this.live = opts.live ?? false;
     this.done = false;
@@ -919,7 +921,7 @@ class Game {
     s.offenseFit = offenseFit(traits, s.offense);
     s.defenseFit = defenseFit(traits, s.defense);
     if (this.skills) {
-      const c = chemistry(s.floor);
+      const c = chemistry(s.floor, this.roles);
       s.offenseFit += c.offense + suitFit(s.floor, s.offense);
       s.defenseFit += c.defense + suitFit(s.floor, s.defense);
     }

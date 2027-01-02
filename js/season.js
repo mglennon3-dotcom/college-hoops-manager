@@ -362,7 +362,7 @@ const STAT_KEYS = ['pts', 'fgm', 'fga', 'tpm', 'tpa', 'ftm', 'fta', 'orb', 'drb'
 
 /** simulateGame's options for a game in the records, so any game can be shown again. */
 const replayOptions = (g) => ({
-  seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions), packages: g.packages, orders: g.orders, edge: g.edge, rooms: g.rooms, form: g.form, clutch: g.clutch, skills: g.skills, spots: g.spots, share: g.share,
+  seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions), packages: g.packages, orders: g.orders, edge: g.edge, rooms: g.rooms, form: g.form, clutch: g.clutch, skills: g.skills, spots: g.spots, share: g.share, roles: g.roles,
 });
 
 /**
@@ -451,7 +451,7 @@ class Season {
       ...(!this.opts.without?.includes('form') && { clutch: true }),
       ...(!this.opts.without?.includes('skills') && { skills: true }),
       ...(!this.opts.without?.includes('spots') && { spots: true }),
-      ...(!this.opts.without?.includes('share') && { share: true }),
+      ...(!this.opts.without?.includes('share') && { share: true }), roles: true,
       out: [...now.out], conditions: [...now.conditions],
       ...(!f.neutral && gameCrowd(home, away, f, s.interest[f.home], seed, rivalPull(this.opts.heat?.(f.home, f.away) ?? 0, RIVALRY.crowd) * (this.opts.show?.(f, 'crowd') ?? 1))),
       ...(f.cup && { cup: f.cup, round: f.round }), ...(f.event && { event: f.event, round: f.round }), ...(plan.packages && { packages: plan.packages }), ...(plan.orders && { orders: plan.orders }),

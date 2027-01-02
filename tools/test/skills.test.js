@@ -26,9 +26,11 @@ test("packages name real archetypes, and having them helps the fit", () => {
 test("chemistry rewards players who go together and averages out", () => {
   const s = (archetype, more = {}) => ({ archetype, handle: 0, defReb: 0, block: 0, three: 0, ...more });
   const good = [s("floorGeneral", { handle: 1 }), s("sharpshooter"), s("threeAndD"), s("stretchFour", { defReb: 1 }), s("postScorer", { block: 1 })];
-  const bad = [s("pest"), s("slasher"), s("shotCreator"), s("bruiser"), s("postScorer")];
-  expect(chemistry(good).offense).toBeGreaterThan(0.4); expect(chemistry(bad).offense).toBeLessThan(-0.5); expect(chemistry(bad).defense).toBeLessThan(-0.5);
-  expect(chemistry(bad).notes.some(n => n.text === "Nobody to handle the ball")).toBe(true);
+  const bad = [s("pest"), s("slasher"), s("twoWay"), s("none"), s("postScorer")];
+  expect(chemistry(good).offense).toBeGreaterThan(0.4); expect(chemistry(bad).offense).toBeLessThan(-0.5); expect(chemistry(bad).defense).toBeLessThan(-0.1); expect(chemistry(bad, false).defense).toBeLessThan(-0.5);
+  expect(chemistry([s("pest"), s("slasher"), s("threeAndD"), s("stretchFour"), s("stretchBig")]).notes.filter(n => !n.good).map(n => n.text.slice(0, 34))).toEqual(["Nobody here is made to run the off", "Nobody here is made to rebound: tr", "Nobody here is made to defend the "]);
+  // Ratings don't count, so a weak team isn't marked down twice. Older games are played again with the ratings they used.
+  const low = good.map(p => ({ ...p, handle: -3, defReb: -3, block: -3 })); expect(chemistry(low)).toEqual(chemistry(good)); expect(chemistry(low, false).defense).toBeLessThan(chemistry(good, false).defense);
   let o = 0, d = 0; for (const t of league.teams) { const c = chemistry(startingSkills(t.players)); o += c.offense; d += c.defense; }
   expect(Math.abs(o / 360)).toBeLessThan(0.08); expect(Math.abs(d / 360)).toBeLessThan(0.08);
 });

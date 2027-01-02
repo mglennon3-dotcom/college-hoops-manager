@@ -454,7 +454,7 @@ const lineupContext = c => ({ ...c.packages, comfort: rememberComfort(), view: p
 /* ---------- lineups ---------- */
 const avgOf = (five, f) => five.reduce((t, p) => t + f(p), 0) / five.length;
 /** Their skills in the order they'd line up, less what being out of position costs. */
-const fiveSkills = (five, pins, comfort = comfortOf) => lineUp(five, pins, comfort).map((p, k) => { const s = toSkills(p), less = five.length === 5 ? spotCost(comfort(p)[k]) / 10 : 0; if (less) for (const key of SPOT_KEYS) if (s[key] !== undefined) s[key] -= less; return s; });
+const fiveSkills = (five, pins, comfort = comfortOf) => lineUp(five, pins, comfort).map((p, k) => { const s = { ...toSkills(p), who: p.name }, less = five.length === 5 ? spotCost(comfort(p)[k]) / 10 : 0; if (less) for (const key of SPOT_KEYS) if (s[key] !== undefined) s[key] -= less; return s; });
 const schemeFit = (five, packages, pins) => {
   const s = fiveSkills(five, pins, packages.comfort), f = packageFits(s), c = chemistry(s);
   return f.offense(packages.offense) + f.defense(packages.defense) + c.offense + c.defense;

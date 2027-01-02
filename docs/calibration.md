@@ -2,25 +2,25 @@
 
 Written by `node tools/calibrate.js --seasons 100 --seed calibration`. Each season uses a newly generated league of 360 teams: 100 seasons, 600,367 games. The engine was tuned against these same numbers, so a pass shows a good fit, not an independent prediction.
 
-**2 of 76 checks miss:** Field goal %, spread; No. 1 seed in the second round.
+**3 of 76 checks miss:** Worst season scoring margin; Field goal %, spread; No. 5 or lower seeds in the Elite 8.
 
 ### Pace and scoring
 
 | | Real | Simulated | Allowed | |
 |---|---:|---:|---:|---|
 | Possessions per team [1][2]<br><small>derived; FGA − ORB + TOV + 0.475 × FTA, overtime included</small> | 68.9 | 69.1 | ±1.5 | ok |
-| Points per team [1] | 73.9 | 73.9 | ±1.5 | ok |
-| Points per possession [1][2]<br><small>derived</small> | 1.073 | 1.070 | ±0.02 | ok |
+| Points per team [1] | 73.9 | 73.8 | ±1.5 | ok |
+| Points per possession [1][2]<br><small>derived</small> | 1.073 | 1.068 | ±0.02 | ok |
 | Points from two-pointers [3] | 36.0 | 36.7 | ±1 | ok |
-| Points from three-pointers [4] | 22.9 | 23.8 | ±1 | ok |
+| Points from three-pointers [4] | 22.9 | 23.7 | ±1 | ok |
 
 ### Shooting
 
 | | Real | Simulated | Allowed | |
 |---|---:|---:|---:|---|
-| Field goal % [1] | 44.6% | 44.8% | ±1.0 pts | ok |
-| Two-point % [1]<br><small>derived</small> | 51.4% | 51.5% | ±1.2 pts | ok |
-| Three-point % [1] | 34.1% | 34.5% | ±1.0 pts | ok |
+| Field goal % [1] | 44.6% | 44.7% | ±1.0 pts | ok |
+| Two-point % [1]<br><small>derived</small> | 51.4% | 51.3% | ±1.2 pts | ok |
+| Three-point % [1] | 34.1% | 34.4% | ±1.0 pts | ok |
 | Free throw % [1] | 72.0% | 71.5% | ±1.0 pts | ok |
 | Share of shots that are threes [1]<br><small>derived</small> | 39.1% | 39.1% | ±1.5 pts | ok |
 
@@ -30,50 +30,50 @@ Written by `node tools/calibrate.js --seasons 100 --seed calibration`. Each seas
 |---|---:|---:|---:|---|
 | Turnovers per possession [1][2]<br><small>derived</small> | 17.1% | 16.8% | ±0.8 pts | ok |
 | Offensive rebound % [2] | 29.8% | 29.3% | ±1.0 pts | ok |
-| Free throw attempts per shot [1]<br><small>derived</small> | 32.8% | 32.0% | ±2.0 pts | ok |
+| Free throw attempts per shot [1]<br><small>derived</small> | 32.8% | 32.1% | ±2.0 pts | ok |
 
 ### Per team, per game
 
 | | Real | Simulated | Allowed | |
 |---|---:|---:|---:|---|
-| Rebounds [1] | 35.3 | 35.4 | ±1.2 | ok |
-| Assists [1] | 13.7 | 13.6 | ±0.5 | ok |
+| Rebounds [1] | 35.3 | 35.5 | ±1.2 | ok |
+| Assists [1] | 13.7 | 13.5 | ±0.5 | ok |
 | Steals [1] | 6.8 | 6.7 | ±0.3 | ok |
 | Blocks [1] | 3.4 | 3.4 | ±0.3 | ok |
-| Personal fouls [1] | 16.8 | 17.2 | ±0.6 | ok |
+| Personal fouls [1] | 16.8 | 17.3 | ±0.6 | ok |
 
 ### Venue and closeness
 
 | | Real | Simulated | Allowed | |
 |---|---:|---:|---:|---|
-| Home margin, conference games [5] | 2.78 | 2.66 | ±0.5 | ok |
+| Home margin, conference games [5] | 2.78 | 2.63 | ±0.5 | ok |
 | Home win %, conference games [6]<br><small>KenPom puts the last decade near 60%</small> | 58.5% | 58.6% | ±2.0 pts | ok |
-| Home win %, all non-neutral games [6]<br><small>depends on the schedule as much as the engine</small> | 67.8% | 66.1% | ±2.5 pts | ok |
-| Games reaching overtime [7][8]<br><small>midpoint of 4.1% (2025-26 to mid-January) and about 6% (long run)</small> | 5.0% | 4.6% | ±1.0 pts | ok |
-| Games decided by 3 or fewer [9]<br><small>weak source: one blog, 2018</small> | 16.7% | 14.5% | ±2.5 pts | ok |
-| Median winning margin [9]<br><small>weak source: one blog, 2018</small> | 11 | 11 | ±1 | ok |
+| Home win %, all non-neutral games [6]<br><small>depends on the schedule as much as the engine</small> | 67.8% | 65.9% | ±2.5 pts | ok |
+| Games reaching overtime [7][8]<br><small>midpoint of 4.1% (2025-26 to mid-January) and about 6% (long run)</small> | 5.0% | 4.7% | ±1.0 pts | ok |
+| Games decided by 3 or fewer [9]<br><small>weak source: one blog, 2018</small> | 16.7% | 14.8% | ±2.5 pts | ok |
+| Median winning margin [9]<br><small>weak source: one blog, 2018</small> | 11 | 10 | ±1 | ok |
 
 ### Crowds
 
 | | Real | Simulated | Allowed | |
 |---|---:|---:|---:|---|
-| Average home crowd [10] | 4231 | 4342 | ±400 | ok |
-| Middle school’s average crowd [10] | 2092 | 2213 | ±300 | ok |
-| Average crowd at the edge of the top tenth [10] | 10379 | 9905 | ±1500 | ok |
-| Seats filled, five strongest conferences [11] | 76.8% | 80.8% | ±5.0 pts | ok |
+| Average home crowd [10] | 4231 | 4340 | ±400 | ok |
+| Middle school’s average crowd [10] | 2092 | 2215 | ±300 | ok |
+| Average crowd at the edge of the top tenth [10] | 10379 | 9884 | ±1500 | ok |
+| Seats filled, five strongest conferences [11] | 76.8% | 80.7% | ±5.0 pts | ok |
 | Seats filled, everyone else [11] | 45.6% | 46.6% | ±5.0 pts | ok |
 
 ### Differences between teams
 
 | | Real | Simulated | Allowed | |
 |---|---:|---:|---:|---|
-| Spread in season scoring margin [12]<br><small>standard deviation across all teams, average of three seasons</small> | 6.54 | 6.75 | ±0.5 | ok |
+| Spread in season scoring margin [12]<br><small>standard deviation across all teams, average of three seasons</small> | 6.54 | 6.51 | ±0.5 | ok |
 | Top scorer in the country, points a game [13]<br><small>average of 2009-10 to 2025-26; the range is how far single years went, 23.1 to 30.1</small> | 26.5 | 23.8 | ±3.5 | ok |
-| Best season scoring margin [12]<br><small>average of three seasons; highest was +20.5</small> | 18.9 | 21.0 | ±3 | ok |
-| Worst season scoring margin [12]<br><small>average of three seasons; lowest was −29.8</small> | −24.2 | −21.0 | ±4 | ok |
-| Points from twos, spread [3] | 3.74 | 3.84 | ±0.748 | ok |
-| Points from threes, spread [4] | 4.04 | 4.78 | ±0.808 | ok |
-| Points, spread [14] | 5.21 | 5.52 | ±1.042 | ok |
+| Best season scoring margin [12]<br><small>average of three seasons; highest was +20.5</small> | 18.9 | 20.5 | ±3 | ok |
+| Worst season scoring margin [12]<br><small>average of three seasons; lowest was −29.8</small> | −24.2 | −20.1 | ±4 | **MISS** |
+| Points from twos, spread [3] | 3.74 | 3.80 | ±0.748 | ok |
+| Points from threes, spread [4] | 4.04 | 4.77 | ±0.808 | ok |
+| Points, spread [14] | 5.21 | 5.46 | ±1.042 | ok |
 | Possessions, spread [14] | 2.51 | 2.71 | ±0.502 | ok |
 | Share of shots that are threes, spread [14] | 5.4% | 5.6% | ±1.1 pts | ok |
 | Field goal %, spread [14] | 2.4% | 1.9% | ±0.5 pts | **MISS** |
@@ -82,7 +82,7 @@ Written by `node tools/calibrate.js --seasons 100 --seed calibration`. Each seas
 | Offensive rebound %, spread [14] | 4.5% | 4.0% | ±0.9 pts | ok |
 | Turnovers per possession, spread [14] | 1.9% | 1.7% | ±0.4 pts | ok |
 | Assists, spread [14] | 1.87 | 1.59 | ±0.374 | ok |
-| Personal fouls, spread [14] | 1.60 | 1.75 | ±0.32 | ok |
+| Personal fouls, spread [14] | 1.60 | 1.76 | ±0.32 | ok |
 
 ### First round of the tournament
 
@@ -90,23 +90,23 @@ The allowed range is the 95% interval around the real record, which covers only 
 
 | Pairing [15] | Real upsets | Simulated upsets | Allowed | |
 |---|---:|---:|---:|---|
-| 16 over 1 | 1.2% (2 of 164) | 2.1% (85 of 4000) | 0%–4% | ok |
-| 15 over 2 | 6.7% (11 of 164) | 6.3% (253 of 4000) | 4%–12% | ok |
-| 14 over 3 | 14.0% (23 of 164) | 12.5% (500 of 4000) | 10%–20% | ok |
-| 13 over 4 | 20.1% (33 of 164) | 20.4% (817 of 4000) | 15%–27% | ok |
-| 12 over 5 | 35.4% (58 of 164) | 29.8% (1194 of 4000) | 28%–43% | ok |
-| 11 over 6 | 39.0% (64 of 164) | 39.4% (1575 of 4000) | 32%–47% | ok |
-| 10 over 7 | 38.4% (63 of 164) | 44.2% (1767 of 4000) | 31%–46% | ok |
-| 9 over 8 | 53.0% (87 of 164) | 47.8% (1911 of 4000) | 45%–61% | ok |
+| 16 over 1 | 1.2% (2 of 164) | 1.7% (68 of 4000) | 0%–4% | ok |
+| 15 over 2 | 6.7% (11 of 164) | 6.0% (242 of 4000) | 4%–12% | ok |
+| 14 over 3 | 14.0% (23 of 164) | 12.1% (485 of 4000) | 10%–20% | ok |
+| 13 over 4 | 20.1% (33 of 164) | 19.8% (792 of 4000) | 15%–27% | ok |
+| 12 over 5 | 35.4% (58 of 164) | 30.0% (1200 of 4000) | 28%–43% | ok |
+| 11 over 6 | 39.0% (64 of 164) | 39.0% (1561 of 4000) | 32%–47% | ok |
+| 10 over 7 | 38.4% (63 of 164) | 43.3% (1731 of 4000) | 31%–46% | ok |
+| 9 over 8 | 53.0% (87 of 164) | 48.1% (1926 of 4000) | 45%–61% | ok |
 
 ### Second round
 
 | Seed [15] | Real win % | Simulated win % | Allowed | |
 |---|---:|---:|---:|---|
-| No. 1 | 85.8% (139–23) | 79.2% (3101–814) | 80%–90% | **MISS** |
-| No. 2 | 69.3% (106–47) | 69.8% (2617–1130) | 62%–76% | ok |
-| No. 3 | 61.0% (86–55) | 64.5% (2257–1243) | 53%–69% | ok |
-| No. 4 | 61.1% (80–51) | 59.2% (1885–1298) | 53%–69% | ok |
+| No. 1 | 85.8% (139–23) | 80.0% (3147–785) | 80%–90% | ok |
+| No. 2 | 69.3% (106–47) | 69.9% (2626–1132) | 62%–76% | ok |
+| No. 3 | 61.0% (86–55) | 63.4% (2229–1286) | 53%–69% | ok |
+| No. 4 | 61.1% (80–51) | 58.4% (1872–1336) | 53%–69% | ok |
 
 ### Who gets to the later rounds
 
@@ -114,29 +114,29 @@ Share of the places in each round held by each group of seeds.
 
 | Round and seeds [16] | Real | Simulated | Allowed | |
 |---|---:|---:|---:|---|
-| Sweet 16, No. 1 | 21% | 19% | 18%–24% | ok |
+| Sweet 16, No. 1 | 21% | 20% | 18%–24% | ok |
 | Sweet 16, No. 2 | 16% | 16% | 13%–19% | ok |
 | Sweet 16, No. 3–4 | 25% | 26% | 22%–29% | ok |
 | Sweet 16, No. 5 or lower | 38% | 38% | 34%–42% | ok |
 | Elite 8, No. 1 | 33% | 29% | 28%–39% | ok |
-| Elite 8, No. 2 | 23% | 21% | 18%–28% | ok |
-| Elite 8, No. 3–4 | 21% | 23% | 17%–26% | ok |
-| Elite 8, No. 5 or lower | 23% | 28% | 19%–28% | ok |
-| Final Four, No. 1 | 41% | 40% | 34%–49% | ok |
-| Final Four, No. 2 | 20% | 20% | 14%–26% | ok |
+| Elite 8, No. 2 | 23% | 20% | 18%–28% | ok |
+| Elite 8, No. 3–4 | 21% | 22% | 17%–26% | ok |
+| Elite 8, No. 5 or lower | 23% | 28% | 19%–28% | **MISS** |
+| Final Four, No. 1 | 41% | 41% | 34%–49% | ok |
+| Final Four, No. 2 | 20% | 19% | 14%–26% | ok |
 | Final Four, No. 3–4 | 20% | 20% | 15%–27% | ok |
 | Final Four, No. 5 or lower | 20% | 20% | 14%–26% | ok |
 | Title game, No. 1 | 51% | 50% | 40%–62% | ok |
-| Title game, No. 2 | 16% | 20% | 10%–26% | ok |
-| Title game, No. 3–4 | 19% | 17% | 12%–29% | ok |
-| Title game, No. 5 or lower | 14% | 13% | 8%–23% | ok |
+| Title game, No. 2 | 16% | 19% | 10%–26% | ok |
+| Title game, No. 3–4 | 19% | 16% | 12%–29% | ok |
+| Title game, No. 5 or lower | 14% | 14% | 8%–23% | ok |
 
 ### Champions
 
 | Champion [17] | Real | Simulated | Allowed | |
 |---|---:|---:|---:|---|
-| No. 1 seed | 65% (26 of 40) | 60% | 50%–78% | ok |
-| No. 2 or 3 seed | 23% (9 of 40) | 25% | 12%–38% | ok |
+| No. 1 seed | 65% (26 of 40) | 61% | 50%–78% | ok |
+| No. 2 or 3 seed | 23% (9 of 40) | 26% | 12%–38% | ok |
 | No. 4 seed or lower | 13% (5 of 40) | 14% | 5%–26% | ok |
 
 ### Spread between teams
@@ -145,21 +145,21 @@ Opponent-adjusted points per 100 possessions against an average team. I found on
 
 | | Real | Simulated, average season | Simulated, most extreme season |
 |---|---|---:|---:|
-| Best team | +39.6, among the highest ever [18] | +36.7 | +48 |
-| Worst team | −46.1, the lowest ever [19] | −34.1 | −48 |
-| Standard deviation | not found | 12.2 | |
+| Best team | +39.6, among the highest ever [18] | +35.7 | +50 |
+| Worst team | −46.1, the lowest ever [19] | −32.6 | −46 |
+| Standard deviation | not found | 11.7 | |
 
 ### Simulated only
 
 No sourced comparison, listed so odd results are easy to spot.
 
 - Starters average 29.6 minutes; 7.2 players a side play at least 10.
-- 0.48 players foul out per game.
-- 15.9% of games are decided by 20 or more.
-- The national scoring leader averages 23.8 points; someone scores 30 or more 411 times a season.
-- The best record in the country averages 95.7%; 10 of 100 seasons had an unbeaten champion.
-- Champions by seed: No. 1 60%, No. 2 17%, No. 3 9%, No. 4 5%, No. 5 4%, No. 6 1%, No. 7 1%, No. 8 1%, No. 9 0%, No. 10 1%, No. 11 1%, No. 12 0%.
-- Final Four places by seed: No. 1 40%, No. 2 20%, No. 3 12%, No. 4 8%, No. 5 6%, No. 6 4%, No. 7 3%, No. 8 2%, No. 9 2%, No. 10 1%, No. 11 1%, No. 12 1%, No. 13 0%, No. 14 0%.
+- 0.49 players foul out per game.
+- 15.1% of games are decided by 20 or more.
+- The national scoring leader averages 23.8 points; someone scores 30 or more 408 times a season.
+- The best record in the country averages 95.7%; 9 of 100 seasons had an unbeaten champion.
+- Champions by seed: No. 1 61%, No. 2 19%, No. 3 7%, No. 4 5%, No. 5 3%, No. 6 2%, No. 7 1%, No. 8 1%, No. 9 0%, No. 10 1%, No. 11 0%, No. 12 0%, No. 13 0%, No. 14 0%.
+- Final Four places by seed: No. 1 41%, No. 2 19%, No. 3 12%, No. 4 8%, No. 5 6%, No. 6 4%, No. 7 3%, No. 8 2%, No. 9 2%, No. 10 2%, No. 11 1%, No. 12 1%, No. 13 0%, No. 14 0%.
 
 ## Sources
 

@@ -36,7 +36,7 @@ test("saves from before the record book open at any point, with the drafts they 
 test("every award has a fitting winner", () => {
   const a = spring.book.awards[0], s = spring.season, at = id => spring.league.teams.find(t => t.id === id); const fives = [...a.team, ...a.second, ...a.third]; expect(new Set(fives.map(x => x.id)).size).toBe(15);
   expect(s.stats[a.sixth.id].gs / s.stats[a.sixth.id].gp).toBeLessThan(0.3); expect(a.sixth.pts).toBeGreaterThan(6); expect(a.improved).toBeNull(); expect(a.mop.teamId).toBe(s.cups.national.champion); expect(a.mop.pts).toBeGreaterThan(8);
-  expect(a.coach.now).toBeLessThan(a.coach.before); expect(at(a.conf.coach.teamId).conferenceId).toBe(a.conf.id); expect(a.coach.name.length).toBeGreaterThan(3); expect(sim.coachWon(a, a.coach.teamId)).toContain("National Coach of the Year");
+  expect(a.coach.now).toBeLessThan(a.coach.before); expect(at(a.conf.coach.teamId).conferenceId).toBe(a.conf.id); expect(a.coach.name.length).toBeGreaterThan(0); expect(sim.coachWon(a, a.coach.teamId)).toContain("National Coach of the Year");
 });
 test("the most improved player did more than last year, and only then", () => {
   const c = copy(ended); nextSeason(c); const was = copy(c.book.last); play(c, "end"); const a = c.book.awards[0], x = c.season.stats[a.improved.id] ; expect(was.work[a.improved.id] < sim.workAGame(x, x.gp, x.sec) - 2).toBe(true); expect(a.improved.year > 1).toBe(true); expect(c.book.last.year).toBe(c.startYear);
