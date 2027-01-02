@@ -82,7 +82,7 @@ function addToBoard(c, id) {
   const R = c.recruiting, r = findRecruit(c, id); if (!r || R.board[id]) return '';
   if (r.commit) return 'He has already picked a school.';
   if (Object.keys(R.board).filter((k) => !findRecruit(c, k)?.commit).length >= SCOUT.mostBoard) return `Your board is full at ${SCOUT.mostBoard}. Drop somebody first.`;
-  R.board[id] = { hours: Math.min(2, Math.max(0, staffHours(c) - hoursUsed(c))), bond: SCOUT.start + (r.home === careerTeam(c).place.state ? SCOUT.sameState : 0) + (R.seen?.[id] ? SCOUT.seen : 0) + Math.round(PIPE.bond * pipeline(c, r)), offer: false, nil: 0.75, promise: null, done: {} };
+  R.board[id] = { hours: Math.min(2, Math.max(0, staffHours(c) - hoursUsed(c))), bond: SCOUT.start + (r.home === careerTeam(c).place.state ? SCOUT.sameState : 0) + (R.seen?.[id] ? SCOUT.seen : 0) + Math.round(PIPE.bond * pipeline(c, r) + staffTies(c, r)), offer: false, nil: 0.75, promise: null, done: {} };
   return '';
 }
 function dropFromBoard(c, id) { delete c.recruiting.board[id]; }
@@ -179,7 +179,7 @@ const myFit = (c, r, b) => {
 const myScore = (c, r, b) => appeal(r, careerTeam(c), myFit(c, r, b), b.bond) + personalPull(c, r, b);
 /** The schools after him and you: {list: [{id, score, share}], chance, rank}. `chance` is how likely he'd pick you if he chose today, or with `soon`, once you've got to know him and offered what he's worth. */
 function raceFor(c, r, soon = false) {
-  const teams = raceFor.teams?.league === c.league ? raceFor.teams.map : new Map(c.league.teams.map((t) => [t.id, t])), b = onBoard(c, r.id) ?? { bond: soon ? SCOUT.soon : SCOUT.start, nil: soon ? 1 : 0.75, promise: null }, places = raceFor.places?.key === c.season.day + c.id + c.recruiting.class.length + (c.spring?.week ?? 'x') ? raceFor.places.map : openPlaces(c.league, c.recruiting.class, c.teamId);
+  const teams = raceFor.teams?.league === c.league ? raceFor.teams.map : new Map(c.league.teams.map((t) => [t.id, t])), now = onBoard(c, r.id) ?? { bond: SCOUT.start, nil: 0.75, promise: null }, b = soon ? { ...now, bond: Math.max(SCOUT.soon, now.bond), nil: Math.max(1, now.nil) } : now, places = raceFor.places?.key === c.season.day + c.id + c.recruiting.class.length + (c.spring?.week ?? 'x') ? raceFor.places.map : openPlaces(c.league, c.recruiting.class, c.teamId);
   raceFor.teams = { league: c.league, map: teams }; raceFor.places = { key: c.season.day + c.id + c.recruiting.class.length + (c.spring?.week ?? 'x'), map: places };
   const rivals = r.after.filter(([id]) => id !== c.teamId && (c.spring || hasPlace(places, id, r))).map(([id, bond]) => ({ id, score: rivalScore(r, teams.get(id), bond, recruitClass(c)) }));
   const mine = myScore(c, r, b), list = [...rivals, { id: c.teamId, score: mine }].sort((x, y) => y.score - x.score), weight = (s) => exp((s - mine) / (RECRUIT.taste * 0.78));

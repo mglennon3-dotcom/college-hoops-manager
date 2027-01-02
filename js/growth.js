@@ -193,6 +193,8 @@ function shiftPlayer(p, d) {
 }
 /** A team as it was on a day this season, before any growth since. `everyone` finds players who have moved on since. */
 function teamAt(team, state, day, everyone = null) {
+  // The staff as it was that day: the first one remembered after it.
+  const then = (state.staffWas ?? []).find((x) => x.team === team.id && x.day > day); if (then) team = { ...team, staff: then.staff };
   if (state.rosters && everyone) team = { ...team, players: state.rosters[team.id].map(everyone) };
   const since = (state.growth ?? []).filter((g) => g.day >= day);
   if (!since.length) return team;

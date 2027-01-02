@@ -41,7 +41,7 @@ and periods of time.
 
 **Build order, set by the project owner:** the first list is done (packages, staff, injuries, season mode, live
 coaching, facilities, momentum, new ratings and archetypes, player growth). Player happiness, the draft and transfers out are
-done as well. Finances, recruiting, choosing transfers and rivalries are done too. Next, in no set order: academics, conference moves, hiring staff and playing out of position.
+done as well. Finances, recruiting, choosing transfers and rivalries are done too. Next, in no set order: academics, conference moves, and playing out of position. Hiring staff is done too.
 
 ## Recruiting (built)
 
@@ -428,12 +428,23 @@ These overlap with existing ratings (a high block rating already implies athleti
 decide whether each one feeds the existing skills or acts in the engine directly, and avoid
 counting it twice. Re-run the calibration and bump `ENGINE_VERSION` afterwards.
 
-## Coaching staff (partly built)
+## Coaching staff (built)
 
 Every team has the six people, with ratings, experience and salary. The coordinators' ratings and
 the strength coach's conditioning affect games; [features.md](features.md) shows by how much. The
-other ratings wait for recruiting, player growth, injuries and new player ratings. Hiring and
-firing are not built.
+only rating still waiting is position training, which needs playing out of position.
+
+**Hiring and firing (built, `js/hiring.js`).** Sizes are my estimates.
+
+- Contracts run one to four years and count down when the season ends. Then some are up, bigger schools come for good people, and a few retire.
+  What the coach leaves open is settled before the next season, and the school fills an empty job.
+- Spring is the main market, with five candidates a job, two of them working at other schools. During the season there are two. First impressions
+  are ranges; a limited number of interviews show the real ratings and the kind of person. One offer each, and the chance shown is the real one.
+- Letting someone go costs half of what's left on the contract. Salaries come out of the same money as NIL. An in-season change costs only the rest of that season.
+- Old players with a good head for the game can come back as coaches after two years. Coaches help with recruits from the state that knows them.
+- **Decided by the project owner:** staff can improve, and how far is a hidden rating. Each person has a hidden ceiling, mostly settled by the 16th year.
+  The page only gives a feel for it in words, which can be wrong by several points.
+- Games already played keep the staff of that day (`season.staffWas`), so they still play back the same.
 
 **Decided by the project owner:** the staff has these six jobs, and its scouting ability sets
 how accurate potential estimates are.
@@ -537,7 +548,7 @@ back, like a tournament trip or a new arena.
   project, ticket prices, minutes for a player, beating a rival, or your time. You can host one every two weeks and ask each for
   extra once a season. About 6% are very rich, at any size of school.
 
-Not built yet: hiring staff with the money, and consequences for the coach beyond the school's support.
+Not built yet: consequences for the coach beyond the school's support.
 
 **What the numbers rest on.** Most sizes are my estimates, fitted to a few public figures found in January 2027:
 
