@@ -443,10 +443,16 @@ Asked for by the project owner.
   won't visit, much weaker ones want to be paid, and visiting a bigger school pays. Rivals say yes to anything. The staff fills the rest.
 - The school's goal for wins follows the schedule, so an easy one isn't a shortcut. The selection committee already rewards hard ones.
 
-## Still to come
+## Storylines (built, `js/stories.js`)
 
-Chosen by the project owner: famous buzzer-beaters, revenge games, Cinderella runs, senior night,
-locker room feuds and court storming.
+Chosen by the project owner from a list. None of them changes a game that has been played. The sizes are my estimates.
+
+- **Last-second shots.** About one game in 40 is won by a shot in the last four seconds. Fans and recruits notice, and the coach lets him enjoy it or keeps him grounded.
+- **Court storming.** A home win over a top-12 team, or a top-40 one ranked 70 places higher, by a team outside the top 25. More fan interest, and a fine of $15K to $100K.
+- **Revenge games.** Players who transferred away and recruits who turned down an offer are remembered for three years. Meeting them heats up the rivalry and moves the locker room.
+- **Senior night.** Before the last home game of the regular season the coach chooses whether the seniors start. A bigger crowd comes either way.
+- **Feuds.** At most one a season, likelier when players are unhappy and the captain isn't a leader. He can back one of them or sit both down; left alone for two weeks, both end up unhappy.
+- **Underdog runs.** A No. 11 seed or lower that wins twice in the national tournament gains fans and pull with recruits for every round after that, whichever school it is.
 
 ## History (built, `js/history.js`)
 

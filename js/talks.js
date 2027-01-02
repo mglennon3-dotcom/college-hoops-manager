@@ -139,6 +139,7 @@ function openPortal(c) {
 /** The last week is over: the report, and next year's class. */
 function finishSpring(c) {
   const S = c.spring, r = S.report, school = (id) => c.league.teams.find((t) => t.id === id).school, to = new Map(S.out.joined.map((x) => [x.id, x.to])), mineNow = new Map(roster(c).map((p) => [p.id, p]));
+  rememberPast(c, r.transferred.filter((x) => to.has(x.id)).map((x) => ({ id: x.id, name: x.name, how: 'left', to: to.get(x.id), year: c.startYear })));
   for (const x of r.transferred) x.to = to.has(x.id) ? school(to.get(x.id)) : null;
   r.joined = S.out.joined.filter((x) => x.to === c.teamId).map((x) => { const p = mineNow.get(x.id); return { id: p.id, name: p.name, position: p.position, overall: p.overall, year: p.year, stars: p.stars, school: school(x.from), sits: !!p.sits }; });
   r.lost = S.out.lost.length; r.signed = c.recruiting.class.filter((x) => x.commit === c.teamId).map((x) => ({ id: x.id, name: x.name, position: x.position, stars: x.stars, home: x.home }));

@@ -74,6 +74,7 @@ const ACTIONS = {
   go: page => { if (page === "home") UI.homeView = "today"; Object.assign(UI, { page, stack: [], menu: false, notice: "" }); scrollTo(0, 0); },
   schedview: v => { UI.schedView = v; }, openplan: () => { ACTIONS.go("schedule"); UI.schedView = "plan"; },
   wish: v => { const [id, site] = v.split(":"), no = wishGame(C, id, site); G = null; toast(no || `${team(id).school} said yes`); keepSaved(); }, unwish: id => { toast(dropGame(C, id) || "Game called off"); keepSaved(); },
+  shotsay: v => { const [id, o] = v.split(":"); answerShot(C, +id, o); keepSaved(); }, seniorsay: v => { const [id, o] = v.split(":"); answerSeniors(C, +id, o); keepSaved(); }, feudsay: v => { const [id, o] = v.split(":"); answerFeud(C, +id, o); keepSaved(); },
   homeview: v => { UI.homeView = v; },
   bookview: v => { UI.book.view = v; },
   opendraft: () => { UI.book.view = "draft"; UI.book.year = null; ACTIONS.go("history"); },

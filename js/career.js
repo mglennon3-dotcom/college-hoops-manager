@@ -11,10 +11,10 @@
    recruiting (js/recruiting.js), standing (js/character.js),
    market and alums (js/hiring.js), moves (js/realign.js),
    captain (a player id, or null for the staff's pick), decisions (player id -> {since, play}), stopForInjuries, news, history,
-   book (js/history.js), job and tree (js/jobs.js), filed (the last season written into the history)}. While you coach a game it also has
+   book (js/history.js), past (js/stories.js), job and tree (js/jobs.js), filed (the last season written into the history)}. While you coach a game it also has
    live: {game, calls}, the game's id and every call made so far. The league is stored rather than
    rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
-const SAVE_VERSION = 19;
+const SAVE_VERSION = 20;
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
 const MIGRATIONS = {
   // Arenas and fan interest.
@@ -93,6 +93,8 @@ const MIGRATIONS = {
   17: c => { c.league.coaches ??= {}; return { ...c, v: 18, job: { ...freshJob(careerTeam(c), c.history.at(-1)?.year ?? c.startYear), judged: c.spring ? c.startYear : null }, tree: [], filed: null }; },
   // November tournaments. A season under way goes on without them.
   18: c => ({ ...c, v: 19, season: { ...c.season, events: c.season.events ?? [], wishes: null } }),
+  // Players who left and recruits who said no, to meet again.
+  19: c => ({ ...c, v: 20, past: [] }),
 };
 const NEWS_KEPT = 60;
 
@@ -115,7 +117,7 @@ function newCareer({ id, coach, teamId, league, startYear = 2026 }) {
   startRealign(addRivalries(league), startYear);
   const c = {
     v: SAVE_VERSION, id, engine: ENGINE_VERSION, coach, teamId, startYear, league, season: Season.start(league, `${id}|${startYear}`),
-    ...freshOrders(team), captain: null, training: {}, learning: {}, tutors: [], redshirts: [], inbox: [], moods: {}, promises: [], plan: "best", spring: null, decisions: {}, stopForInjuries: true, news: [], history: [], book: freshBook(), job: freshJob(team, startYear), tree: [], filed: null,
+    ...freshOrders(team), captain: null, training: {}, learning: {}, tutors: [], redshirts: [], inbox: [], moods: {}, promises: [], plan: "best", spring: null, decisions: {}, stopForInjuries: true, news: [], history: [], book: freshBook(), past: [], job: freshJob(team, startYear), tree: [], filed: null,
   };
   startMoney(c); c.standing = freshStanding();
   startContracts(c);
@@ -142,10 +144,11 @@ function careerSeason(c, state = c.season) {
     plan: f => {
       const s = side(f); if (!s) return null;
       const { foulUpThree, ...orders } = structuredClone(c.orders);
+      const old = seniorFive(c, f, orders.starters); if (old) { orders.starters = old; orders.spots = {}; }
       if (c.live?.game === f.id) orders.calls = structuredClone(c.live.calls);
       return { packages: { [s]: { ...c.packages } }, orders: { [s]: foulUpThree === null ? orders : { ...orders, foulUpThree } } };
     },
-    heat: (a, b) => heatOf(c.league, a, b), show: (f, what) => showPull(c, f, SHOW[what]),
+    heat: (a, b) => heatOf(c.league, a, b), show: (f, what) => showPull(c, f, SHOW[what]) * (what === 'crowd' && c.season.seniors?.game === f.id ? STORY.seniors.crowd : 1),
     spirit: t => (t.id === c.teamId ? teamSpirit(c) : 0),
     redshirts: t => (t.id === c.teamId ? c.redshirts : null),
     captain: t => (t.id === c.teamId ? captainOf(c) : usualCaptain(t)),
@@ -233,6 +236,7 @@ function simOptions(c) {
 function playCareerDay(c, season) {
   const before = { standings: !!c.season.standings, selection: !!c.season.selection, done: c.season.done };
   if (c.season.day % 7 === 0 && !c.season.standings) chooseShow(c);
+  const at = c.season.fixtures.some(f => f.day === c.season.day && f.home === c.teamId) ? rankIndex(c) : new Map();
   const today = season.playDay(), games = today.games.filter(g => mine(c, g));
   if (games.length) delete c.live;
   for (const g of games) bookGame(c, g);
@@ -246,7 +250,7 @@ function playCareerDay(c, season) {
     const home = g.home === c.teamId, us = home ? g.homeScore : g.awayScore, them = home ? g.awayScore : g.homeScore, opp = name(home ? g.away : g.home);
     note(`${us > them ? "Beat" : "Lost to"} ${opp} ${us}–${them}${g.overtimes ? " in overtime" : ""}${g.round ? ` (${cupName(c, g.cup ?? g.event)}, ${g.round})` : ""}`, { game: g.id, good: us > them });
   }
-  eventDay(c); afterShow(c, today.games); visitDay(c, today.day, today.games);
+  eventDay(c); afterShow(c, today.games); storyDay(c, today.day, today.games, at); visitDay(c, today.day, today.games);
   recruitingDay(c, today.day);
   const grades = schoolDay(c, today.day); jobTalk(c, today.day);
   if (c.season.day === 60) refreshMarket(c);

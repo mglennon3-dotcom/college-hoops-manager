@@ -245,7 +245,7 @@ function afterCommits(c, done) {
       if (buzz >= 3) { addNews(c, `Fans are excited about ${r.name}`, { good: true }); for (const x of c.money.boosters) changeBooster(x, 2); }
       if (r.mr === team.place.state) homeHero(c, r);
       send(c, { kind: 'signed', title: `${r.name} is coming`, recruit: r.id, name: r.name, stars: r.stars, position: r.position, home: r.home, deal: b?.deal ?? null, promise: b?.promise ?? null, buzz: buzz >= 3, ...day });
-    } else if (b) { addNews(c, `${r.name} picks ${school(r.commit)}`, { good: b.offer ? false : undefined }); b.hours = 0; if (b.offer) { rivalFight(c, r.commit, RIVALRY.recruit); send(c, { kind: 'decision', title: r.popped === r.commit ? `${r.name} committed on his visit to ${school(r.commit)}` : `${r.name} has picked a school`, recruit: r.id, name: r.name, stars: r.stars, position: r.position, to: r.commit, popped: r.popped === r.commit, ...day }); } }
+    } else if (b) { addNews(c, `${r.name} picks ${school(r.commit)}`, { good: b.offer ? false : undefined }); b.hours = 0; if (b.offer) { rememberPast(c, [{ id: r.id, name: r.name, how: 'passed', to: r.commit, year: c.startYear }]); rivalFight(c, r.commit, RIVALRY.recruit); send(c, { kind: 'decision', title: r.popped === r.commit ? `${r.name} committed on his visit to ${school(r.commit)}` : `${r.name} has picked a school`, recruit: r.id, name: r.name, stars: r.stars, position: r.position, to: r.commit, popped: r.popped === r.commit, ...day }); } }
   }
 }
 /** Gives a recruit a development plan. Returns why not, or "". */
