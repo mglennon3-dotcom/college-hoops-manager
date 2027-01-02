@@ -47,3 +47,8 @@ test("an older save keeps its players' ratings and gains archetypes", () => {
   const d = loadCareer(copy(old));
   careerTeam(d).players.forEach((p, i) => { for (const [k, v] of Object.entries(careerTeam(old).players[i].ratings)) expect(p.ratings[k]).toBe(v); expect(ARCHETYPE_IDS).toContain(p.archetype); });
 });
+test("every archetype has ratings that matter, and every style explains who fits it", () => {
+  const { ARCHETYPE_KEYS } = sim, text = require("fs").readFileSync(`${__dirname}/../../js/pages.js`, "utf8"), why = Function(`return ${text.match(/const STYLE_WHY = (\{[\s\S]*?\n\});/)[1]}`)();
+  for (const id of ARCHETYPE_IDS) { expect(ARCHETYPE_KEYS[id].length, id).toBeGreaterThan(1); expect(ARCHETYPE_KEYS[id].length).toBeLessThan(5); }
+  for (const [id, x] of Object.entries({ ...OFFENSES, ...DEFENSES })) expect(Object.keys(why[id]).sort(), id).toEqual([...x.suits].sort());
+});

@@ -36,6 +36,10 @@ const ARCHETYPES = {
     shift: { offReb: 0.45, defReb: 0.45, usage: -0.3, three: -0.1, mid: -0.3, pass: -0.1, handle: -0.1 }, body: { strength: 0.3, athleticism: 0.2 } },
 };
 const ARCHETYPE_IDS = Object.keys(ARCHETYPES);
+/** The ratings that matter most to an archetype, best first: the ones he is made to be good at. */
+const ARCHETYPE_KEYS = Object.fromEntries(ARCHETYPE_IDS.map((id) => [id, Object.entries({ ...ARCHETYPES[id].shift, ...ARCHETYPES[id].body })
+  .filter(([k, v]) => v >= 0.3 && k !== 'usage' && k !== 'threeTendency').sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => k)]));
+const andList = (list, and = 'and') => (list.length < 3 ? list.join(` ${and} `) : `${list.slice(0, -1).join(', ')} ${and} ${list.at(-1)}`);
 const archetypesAt = (position) => ARCHETYPE_IDS.filter((id) => ARCHETYPES[id].at[position]);
 /** Usual shape by position, as in league.js, for the newer ratings. */
 const BODY_SHAPE = {
