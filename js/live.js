@@ -92,6 +92,10 @@ const LIVE_ACTIONS = {
   subs: v => { makeCall({ five: v === "me" ? wantedFive(mySquad()) : null }); LIVE.sel = null; },
   liveman: id => {
     const s = mySquad(), five = wantedFive(s), sel = LIVE.sel;
+    // Two players on the floor trade positions.
+    if (sel && sel !== id && LIVE.game.spots && s.floor.length === 5 && [sel, id].every(x => s.floor.some(l => l.p.id === x)) && five.includes(sel) && five.includes(id)) {
+      const at = { ...s.orders.spots, ...Object.fromEntries(s.floor.map((l, k) => [l.p.id, k + 1])) }; [at[sel], at[id]] = [at[id], at[sel]]; makeCall({ orders: { spots: at } }); LIVE.sel = null; toast("They’ll trade positions at the next whistle"); return;
+    }
     if (!sel || five.includes(sel) === five.includes(id)) { LIVE.sel = sel === id ? null : id; return; }
     const [off, on] = five.includes(id) ? [id, sel] : [sel, id], before = s.five;
     sendFive(five.map(x => (x === off ? on : x)));
@@ -100,7 +104,7 @@ const LIVE_ACTIONS = {
   livefive: id => {
     const s = mySquad(), ready = s.roster.filter(canGo), energy = new Map(ready.map(l => [l.p.id, l.energy]));
     const score = id === "fresh" ? five => avgOf(five, p => energy.get(p.id)) : LINEUP_PRESETS.find(p => p[0] === id)[3];
-    const five = pickFive(ready.map(l => l.p), score, { ...lineupContext(C), ...s.run }); if (five) sendFive(five.map(p => p.id)); else toast("Not enough players for that lineup");
+    const five = pickFive(ready.map(l => l.p), score, { ...lineupContext(C), ...s.run }); if (five) { sendFive(five.map(p => p.id)); if (LIVE.game.spots) makeCall({ orders: { spots: id === "anywhere" ? Object.fromEntries(five.map((p, k) => [p.id, k + 1])) : {} } }); } else toast("Not enough players for that lineup");
   },
   livestyle: v => { const [k, n] = v.split(":"); makeCall({ style: { [k]: +n } }); },
   liveorder: v => { const [k, n] = v.split(":"); makeCall({ orders: { [k]: +n } }); },
@@ -136,13 +140,13 @@ const LIVE_VIEWS = {
     const state = l => { const on = l.onFloor, want = five.includes(l.p.id);
       return l.p.sits ? '<span class="chip">Sits out</span>' : C.redshirts.includes(l.p.id) ? '<span class="chip">Redshirt</span>' : l.out ? '<span class="chip out">Hurt</span>' : l.line.pf >= g.rules.foulLimit ? '<span class="chip out">Fouled out</span>' : l.backAt > g.elapsed ? '<span class="chip out">Shaken up</span>' : on && !want ? '<span class="chip">Coming off</span>' : !on && want ? '<span class="chip">Going in</span>' : ""; };
     const man = l => { const can = five.includes(l.p.id) || canGo(l), sel = LIVE.sel === l.p.id;
-      const r = [`<button class="man" data-a="liveman" data-v="${l.p.id}" aria-pressed="${sel}" ${can && !g.done ? "" : "disabled"}>${shortName(l.p.name)}</button> ${state(l)}<br><small class="muted">${ARCHETYPES[l.p.archetype].name}</small>`, POSITION_NAMES[l.p.position], rate(l.p.overall), bar(l.energy), l.line.pts, `<span class="${l.line.pf >= 4 ? "bad" : ""}">${l.line.pf}</span>`, Math.round(l.line.seconds / 60)];
+      const r = [`<button class="man" data-a="liveman" data-v="${l.p.id}" aria-pressed="${sel}" ${can && !g.done ? "" : "disabled"}>${shortName(l.p.name)}</button> ${state(l)}<br><small class="muted">${ARCHETYPES[l.p.archetype].name}</small>`, l.onFloor && l.spot && l.spot !== l.p.position ? `${POSITION_NAMES[l.spot]} <small class="muted">(${POSITION_NAMES[l.p.position]})</small>` : POSITION_NAMES[l.p.position], rate(l.p.overall), bar(l.energy), l.line.pts, `<span class="${l.line.pf >= 4 ? "bad" : ""}">${l.line.pf}</span>`, Math.round(l.line.seconds / 60)];
       if (sel) r.cls = "me"; return r; };
     const cols = name => [[name], ["POS", "", ""], ["OVR", "Overall"], ["Energy", "Tired players shoot, defend and handle the ball worse", "nw"], ["PTS", "Points"], ["PF", "Fouls"], ["MIN", "Minutes"]];
     const bench = s.roster.filter(l => !l.onFloor).sort((a, b) => canGo(b) - canGo(a) || b.p.overall - a.p.overall);
     const split = ["Bench", "", "", "", "", "", ""]; split.cls = "split";
     const spent = s.floor.filter(l => l.energy < 0.5).map(l => l.p.name.split(" ").slice(1).join(" "));
-    const hint = g.done ? "" : LIVE.sel ? `Now tap who to swap with ${esc(s.roster.find(l => l.p.id === LIVE.sel).p.name)}.` : waiting ? "Your subs go in at the next whistle." : !tipped() ? "Tap a starter and a bench player to change your starting five." : "Tap a player on the floor and one on the bench to swap them.";
+    const hint = g.done ? "" : LIVE.sel ? `Now tap who to swap with ${esc(s.roster.find(l => l.p.id === LIVE.sel).p.name)}.` : waiting ? "Your subs go in at the next whistle." : !tipped() ? "Tap a starter and a bench player to change your starting five." : "Tap a player on the floor and one on the bench to swap them, or two on the floor to trade their positions.";
     return `<div class="grid2 wide">${card("Your team", `<p class="small muted">${hint}${spent.length && s.five && !g.done ? ` <b class="bad">Worn out: ${esc(spent.join(", "))}.</b>` : ""}</p>${tbl(cols("On the floor"), [...s.floor.map(man), split, ...bench.map(man)], "men")}`,
       tipped() && !g.done ? seg("subs", [["staff", "Staff subs"], ["me", "I’ll sub"]], s.five ? "me" : "staff", "Who handles substitutions") : "")}
       <div>${g.done ? "" : card("Quick lineups", `<div class="row">${LIVE_PRESETS.map(([id, name, what]) => `<button class="btn sm" data-a="livefive" data-v="${id}" title="${esc(what)}">${name}</button>`).join("")}</div>`)}

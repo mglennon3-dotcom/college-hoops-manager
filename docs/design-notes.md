@@ -41,7 +41,7 @@ and periods of time.
 
 **Build order, set by the project owner:** the first list is done (packages, staff, injuries, season mode, live
 coaching, facilities, momentum, new ratings and archetypes, player growth). Player happiness, the draft and transfers out are
-done as well. Finances, recruiting, choosing transfers and rivalries are done too. Next, in no set order: academics, and playing out of position. Hiring staff and conference moves are done too.
+done as well. Finances, recruiting, choosing transfers and rivalries are done too. Hiring staff, conference moves and playing out of position are done too. Next: academics.
 
 ## Recruiting (built)
 
@@ -378,7 +378,7 @@ biggest, small ball, freshest legs, closing lineup.
 - Built: all of them.
 - Each still has to respect positions, foul trouble and injuries.
 
-## Playing out of position (not built)
+## Playing out of position (built, `js/spots.js`)
 
 **Decided by the project owner:** players can move between positions, based on size, speed and
 athleticism, and also on:
@@ -392,10 +392,20 @@ athleticism, and also on:
 Also agreed: each player has a natural position and a comfort level at the other four, with
 a ratings penalty when out of place.
 
-- Players only have height today. Speed, athleticism, strength and wingspan would be new
-  ratings; handling, passing and shooting already exist.
-- The engine treats a player's one position as fixed when it picks lineups and assigns
-  defenders, so that logic would have to use the position being played instead.
+How it works. The sizes are my estimates; I found no source that measures this.
+
+- **Comfort** runs 1 to 99. A player has 95 at his own position. One position away it averages about 70,
+  two away about 40, three away about 10, before he learns anything. Versatility helps everywhere.
+- **What it costs.** Nothing at 78 or better. Below that he loses 0.14 rating points for every point of comfort, and 0.2 more
+  for every point below 50, on everything except his speed, his strength and where he likes to shoot from.
+- **Who plays where.** When five go in, the staff sends them where they lose least. The coach can choose instead, for the
+  starters on the Lineup page or during a game by tapping two players on the floor.
+- **Learning.** Every hour on the floor at another position adds comfort, and so does practice, for up to three players at a time.
+  The development coach's position training, and the player's versatility and IQ, set how fast. It's added at the two progress checks and over
+  the summer, up to 40 points at each position. Players on other teams learn from playing time only.
+- **Changing position.** At a comfort of 80 a player can make the position his own, before the season's first game.
+- **Recruits.** Wingspan is public. Which other positions he could play shows once you've scouted him.
+- Games from before this was built still play back as they were.
 
 ## New player ratings (built, except those marked later)
 
@@ -431,8 +441,8 @@ counting it twice. Re-run the calibration and bump `ENGINE_VERSION` afterwards.
 ## Coaching staff (built)
 
 Every team has the six people, with ratings, experience and salary. The coordinators' ratings and
-the strength coach's conditioning affect games; [features.md](features.md) shows by how much. The
-only rating still waiting is position training, which needs playing out of position.
+the strength coach's conditioning affect games; [features.md](features.md) shows by how much. Every
+rating now does something.
 
 **Hiring and firing (built, `js/hiring.js`).** Sizes are my estimates.
 

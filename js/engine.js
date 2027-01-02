@@ -23,10 +23,12 @@ function toCoaching({ staff: s }) {
 }
 /** In toLive, dev() also allows for an injury; this one doesn't. */
 const dev50 = (rating) => (rating - 50) / 10;
-function toLive(p, skills, clutch, conditioning, weight, risk, out, condition) {
+/** What being out of place takes away from. Where he shoots from and how fast he is stay the same. */
+const SPOT_KEYS = ['rim', 'mid', 'three', 'handle', 'pass', 'steal', 'block', 'perimeterD', 'interiorD', 'offReb', 'defReb', 'discipline'];
+function toLive(p, skills, spots, clutch, conditioning, weight, risk, out, condition) {
   const r = p.ratings;
   const dev = (rating) => (rating - (condition?.penalty ?? 0) - 50) / 10;
-  return {
+  const live = {
     p,
     line: {
       playerId: p.id, name: p.name, position: p.position,
@@ -54,6 +56,19 @@ function toLive(p, skills, clutch, conditioning, weight, risk, out, condition) {
     usage: (r.usage - 50) / 10, threeTendency: (r.threeTendency - 50) / 10,
     drain: TUNING.drainPerSecond * (1 - 0.12 * clamp(dev(r.stamina), -3, 3)) * (1 - TUNING.staff.conditioning * conditioning) * (1 - FACILITY_TUNING.stamina * dev50(weight)),
   };
+  if (spots) {
+    live.comfort = null; live.spot = p.position;
+    live.own = Object.fromEntries(SPOT_KEYS.map((k) => [k, live[k]]));
+  }
+  return live;
+}
+/** Comfort at each position, worked out the first time it's needed. */
+function comfortNow(l) { if (!l.comfort) { l.comfort = comfortOf(l.p); l.cost = l.comfort.map(spotCost); } return l.comfort; }
+/** Puts a player at a position, with what that costs him. */
+function playAt(l, pos) {
+  if (l.spot === pos) return;
+  l.spot = pos; comfortNow(l); const less = l.cost[pos - 1] / 10;
+  for (const k of SPOT_KEYS) l[k] = l.own[k] - less;
 }
 const packagesFor = (team, side, opts) => ({ ...team.packages, ...opts.packages?.[side] });
 function toSquad(team, side, neutral, opts) {
@@ -70,7 +85,7 @@ function toSquad(team, side, neutral, opts) {
       teamId: team.id, score: 0, byPeriod: [], possessions: 0,
       totals: emptyStats(), players: [],
     },
-    roster: team.players.map((p) => toLive(p, opts.skills, opts.clutch ? dev(p.hidden.clutch) : 0, staff.conditioning, rooms.weight, INJURY_TUNING.perSecond * (1 + INJURY_TUNING.knocksPerInjury) * injuryRisk(p, useStaff ? team.staff : null, rooms.weight), opts.out?.has(p.id) ?? false, opts.conditions?.get(p.id))),
+    roster: team.players.map((p) => toLive(p, opts.skills, opts.spots, opts.clutch ? dev(p.hidden.clutch) : 0, staff.conditioning, rooms.weight, INJURY_TUNING.perSecond * (1 + INJURY_TUNING.knocksPerInjury) * injuryRisk(p, useStaff ? team.staff : null, rooms.weight), opts.out?.has(p.id) ?? false, opts.conditions?.get(p.id))),
     /** Points per 100 possessions above or below the roster, from js/form.js. */
     form: opts.form?.[side === 'home' ? 0 : 1] ?? 0,
     rooms,
@@ -126,6 +141,8 @@ class Game {
     }
     /** Archetypes and the newer ratings count. Games saved before they existed are played again without. */
     this.skills = opts.skills ?? false;
+    /** Players have a comfort at every position. Older games are played again without. */
+    this.spots = opts.spots ?? false;
     this.events = opts.log ? [] : undefined;
     this.live = opts.live ?? false;
     this.done = false;
@@ -449,7 +466,7 @@ class Game {
       + (this.skills ? this.bodyEdge(off, def, shooter, defender, type, ctx) : 0)
       + (this.isLate() ? TUNING.clutch.shot * shooter.clutch : 0)
       + TUNING.formShot * (off.form - def.form)
-      - (TUNING.leadDrag + (this.skills ? TUNING.skills.leadDrag : 0)) * clamp(lead, -TUNING.leadDragCap, TUNING.leadDragCap));
+      - (TUNING.leadDrag + (this.skills ? TUNING.skills.leadDrag : 0) + (this.spots ? TUNING.spots.leadDrag : 0)) * clamp(lead, -TUNING.leadDragCap, TUNING.leadDragCap));
     const pFoul = TUNING.shootingFoul[type] * exp(TUNING.foulSkill * (shooter.drawFoul - defender.discipline) + TUNING.homeFoulEdge * off.venue) * off.offense.foulsDrawn * def.defense.fouls * (ctx.heave ? 0.3 : 1) * (forTheWin ? TUNING.lastShotFouls : 1);
     if (this.rng.chance(pFoul)) {
       const good = this.rng.chance(pMake * TUNING.andOne);
@@ -720,6 +737,7 @@ class Game {
       for (const l of s.roster) {
         if (l.onFloor) {
           l.line.seconds += seconds;
+          if (this.spots && l.spot !== l.p.position) (l.line.at ??= {})[l.spot] = (l.line.at[l.spot] ?? 0) + seconds;
           l.energy = Math.max(0.2, l.energy - l.drain * effort);
         }
         else {
@@ -839,15 +857,17 @@ class Game {
     for (const { l } of pool) {
       if (five.length === 5)
         break;
-      const open = 5 - five.length;
+      // Where the coach wants him counts as his position.
+      const open = 5 - five.length, pos = (this.spots && s.orders.spots?.[l.p.id]) || l.p.position;
       // The coach's starters, or the five he sends on, play whatever shape they make.
       if (asked?.includes(l.p.id)) {
         five.push(l);
-        if (l.p.position <= 2) guards++;
-        if (l.p.position >= 4) bigs++;
+        if (pos <= 2) guards++;
+        if (pos >= 4) bigs++;
         continue;
       }
-      const guard = l.p.position <= 2, big = l.p.position >= 4;
+      // Somebody who can play the wing doesn't make the team too small or too big.
+      const wing = this.spots && (guards === 3 || bigs === 3) && pos !== 3 && comfortNow(l)[2] >= SPOTS.ready, guard = pos <= 2 && !(wing && guards === 3), big = pos >= 4 && !(wing && bigs === 3);
       const needGuards = Math.max(0, 2 - guards - (guard ? 1 : 0));
       const needBigs = Math.max(0, 1 - bigs - (big ? 1 : 0));
       if (needGuards + needBigs > open - 1)
@@ -872,7 +892,7 @@ class Game {
     for (const l of five)
       l.onFloor = true;
     five.sort((a, b) => a.p.position - b.p.position || a.p.heightInches - b.p.heightInches);
-    s.floor = five;
+    s.floor = this.spots && five.length === 5 ? this.placeFive(s, five) : five;
     // Someone who can't come back hands his place to whoever replaced him.
     if (s.five) {
       const gone = (id) => { const l = s.roster.find((x) => x.p.id === id); return l.out || l.line.pf >= this.rules.foulLimit; };
@@ -882,6 +902,13 @@ class Game {
       }
     }
     this.fit(s);
+  }
+  /** Sends five players to the positions that cost the least, after any the coach has chosen. */
+  placeFive(s, five) {
+    const pins = s.orders.spots ?? {}, key = five.map((l) => `${l.p.id}${pins[l.p.id] ?? ''}`).join();
+    const known = (s.placed ??= new Map()); if (!s.orders.spots && five.every((l, k) => l.p.position === k + 1)) { five.forEach((l, k) => playAt(l, k + 1)); return five; }
+    if (!known.has(key)) known.set(key, bestSpots(five.map((l) => { comfortNow(l); return l.cost.map((c, k) => c + (pins[l.p.id] ? (pins[l.p.id] === k + 1 ? -50 : 50) : 0)); })));
+    const list = known.get(key).map((i) => five[i]); list.forEach((l, k) => playAt(l, k + 1)); return list;
   }
   fit(s) {
     const traits = lineupTraits(s.floor);

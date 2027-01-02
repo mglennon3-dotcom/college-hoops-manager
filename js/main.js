@@ -15,7 +15,7 @@ function availabilityFor(m) {
 }
 function runGame(m) {
   G = { career: false, m, r: simulateGame(TEAMS.get(m.home), TEAMS.get(m.away), {
-    seed: m.seed, neutral: m.neutral, log: true, skills: true, clutch: true, packages: { home: m.homePackages, away: m.awayPackages }, ...availabilityFor(m),
+    seed: m.seed, neutral: m.neutral, log: true, skills: true, spots: true, clutch: true, packages: { home: m.homePackages, away: m.awayPackages }, ...availabilityFor(m),
   }) };
 }
 function playGame(seed) {
@@ -69,7 +69,8 @@ const ACTIONS = {
     render();
   },
   pick: id => { UI.pick = id; setTimeout(() => document.getElementById("program")?.scrollIntoView({ block: "nearest" }), 0); },
-  surprise: () => { UI.pick = randomTeam(); },
+  clearchoose: () => { UI.conf = "all"; UI.find = ""; Object.assign(UI.choose, { state: "all", job: "all", offense: "all" }); },
+  surprise: () => { const l = chosenPrograms(); if (l.length) UI.pick = l[Math.floor(Math.random() * l.length)][0].team.id; else toast("No school matches"); },
   go: page => { Object.assign(UI, { page, stack: [], menu: false, notice: "" }); scrollTo(0, 0); },
   player: id => visit("player", id), team: id => visit("team", id), box: id => visit("box", +id),
   back: () => { Object.assign(UI, UI.stack.pop() ?? { page: "home" }); setTimeout(() => scrollTo(0, UI.y ?? 0), 0); },
@@ -78,8 +79,8 @@ const ACTIONS = {
   nextseason: () => { nextSeason(C); UI.notice = `Welcome to ${seasonLabel(C.startYear)}.`; Object.assign(UI, { page: "home", stack: [], cup: null }); scrollTo(0, 0); keepSaved(); },
   group: v => { UI.group = v; }, rview: v => { UI.rosterView = v; }, region: v => { UI.region = v; }, more: k => { UI.more[k] = !UI.more[k]; },
   callhurt: v => { const [id, play] = v.split(":"); decideHurt(C, id, play === "1"); keepSaved(); },
-  preset: id => { C.orders.starters = pickFive(availablePlayers(C), LINEUP_PRESETS.find(p => p[0] === id)[3], lineupContext(C)).map(p => p.id); keepSaved(); toast("Starters set"); },
-  autolineup: () => { C.orders.starters = []; C.orders.time = {}; keepSaved(); toast("The staff will pick the lineup"); },
+  preset: id => { const five = pickFive(availablePlayers(C), LINEUP_PRESETS.find(p => p[0] === id)[3], lineupContext(C)); C.orders.starters = five.map(p => p.id); C.orders.spots = id === "anywhere" ? Object.fromEntries(five.map((p, k) => [p.id, k + 1])) : {}; keepSaved(); toast("Starters set"); },
+  autolineup: () => { C.orders.starters = []; C.orders.spots = {}; C.orders.time = {}; keepSaved(); toast("The staff will pick the lineup"); },
   style: v => { const [k, n] = v.split(":"); C.orders.style[k] = +n; keepSaved(); },
   order: v => { const [k, n] = v.split(":"); C.orders[k] = +n; keepSaved(); },
   foul3: v => { C.orders.foulUpThree = v === "" ? null : +v; keepSaved(); },
@@ -101,6 +102,8 @@ const ACTIONS = {
   interview: id => { const no = interview(C, id); if (no) toast(no); keepSaved(); },
   hire: id => { const x = C.market.list.find(y => y.id === id), r = makeHire(C, id, { pay: 1, years: 2, ...UI.hire[id] }); toast(r.no ?? (r.yes ? `${x.name} said yes` : `${x.name} turned you down`)); keepSaved(); },
   invite: v => { const i = v.indexOf(":"); answerInvite(C, +v.slice(0, i), v.slice(i + 1)); toast(v.slice(i + 1) === "stay" ? "You’re staying put" : "You move this summer"); keepSaved(); },
+  learn: v => { const i = v.lastIndexOf(":"), no = learnPosition(C, v.slice(0, i), +v.slice(i + 1)); toast(no || (+v.slice(i + 1) ? "He’ll practice there from now on" : "Back to his own position")); keepSaved(); },
+  switchpos: v => { const i = v.lastIndexOf(":"), no = switchPosition(C, v.slice(0, i), +v.slice(i + 1)); toast(no || `He’s a ${POSITION_NAMES[+v.slice(i + 1)]} now`); keepSaved(); },
   staffanswer: v => { const [id, o] = v.split(":"), no = answerStaff(C, +id, o); if (no) toast(no); keepSaved(); },
   wobble: v => { const [id, k] = v.split(":"), no = answerWobble(C, +id, k); if (no) toast(no); keepSaved(); },
   recoffer: v => { const i = v.lastIndexOf(":"), b = onBoard(C, v.slice(0, i)); b.offer = v.slice(i + 1) === "1"; toast(b.offer ? "Scholarship offered" : "Offer taken back"); keepSaved(); },
@@ -165,7 +168,7 @@ const CHANGES = {
   offense: (side, el) => { UI.offense[side] = el.value; },
   defense: (side, el) => { UI.defense[side] = el.value; },
   neutral: (_, el) => { UI.neutral = el.checked; },
-  conf: (_, el) => { UI.conf = el.value; },
+  conf: (_, el) => { UI.conf = el.value; }, choose: (k, el) => { UI.choose[k] = el.value; },
   standconf: (_, el) => { UI.standConf = el.value; },
   cup: (_, el) => { UI.cup = el.value; },
   stopinj: (_, el) => { C.stopForInjuries = el.checked; keepSaved(); },
@@ -184,8 +187,9 @@ const CHANGES = {
   plan: (_, el) => { C.plan = el.value; keepSaved(); },
   captain: (_, el) => { C.captain = el.value || null; keepSaved(); },
   time: (id, el) => { C.orders.time[id] = +el.value; keepSaved(); },
+  spot: (pos, el) => { setSpot(C, +pos, el.value); keepSaved(); },
   starter: (id, el) => {
-    const s = C.orders.starters;
+    const s = C.orders.starters; C.orders.spots = {};
     if (!el.checked) C.orders.starters = s.filter(x => x !== id);
     else if (s.length < 5) s.push(id);
     else toast("You already have five starters. Untick one first.");
@@ -210,8 +214,7 @@ document.addEventListener("input", e => {
   const k = e.target.dataset.i; if (!k) return;
   UI[k] = e.target.value;
   if (k === "find") {  // only the list changes, so typing isn't interrupted
-    const q = UI.find.trim().toLowerCase();
-    document.getElementById("program-list").innerHTML = programRows(PROGRAMS.filter(p => (UI.conf === "all" || p.conference.id === UI.conf) && (!q || `${p.team.school} ${p.team.nickname}`.toLowerCase().includes(q))));
+    document.getElementById("program-list").innerHTML = programRows(chosenPrograms());
   }
 });
 document.addEventListener("submit", e => { if (e.target.dataset.f === "start") { e.preventDefault(); startCareer(); render(); } });

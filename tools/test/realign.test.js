@@ -27,8 +27,8 @@ test("talks, an invitation, and a move that carries through the books and the ne
   const c = begin("move", 150), t = careerTeam(c), was = t.conferenceId; c.league.realign.next = c.startYear; rumors(c); expect(movesComing(c)).toBe(true); expect(c.inbox[0].kind).toBe("rumors"); t.level += 0.3; expect(confOptions(c).some(x => x.wants)).toBe(true);
   go(c, "end"); movesSpring(c); const m = c.inbox.find(x => x.kind === "invite"), want = confOptions(c).filter(x => x.wants).map(x => x.id); expect(m.to).toEqual(want.slice(0, 3));
   const q = copy(c); q.moves = { wish: "stay", offer: null, choice: null }; q.inbox = []; movesSpring(q); expect(q.inbox).toHaveLength(0);
-  expect(m.about).toBe("up"); const d = copy(c); answerInvite(c, m.id, m.to[0]); expect(m.answer).toBe(m.to[0]); const sup = c.money.support; nextSeason(c);
-  expect(careerTeam(c).conferenceId).toBe(m.to[0]); sound(c.league); expect(c.inbox.some(x => x.kind === "moves" && x.yours)).toBe(true); expect(c.league.realign.next).toBeGreaterThan(c.startYear + 5); expect(c.moves).toBeNull(); expect(c.history[0].conf).toBe(was); expect(ledger(c).end).toBeGreaterThan(-1e6); expect(Math.abs(c.money.support - sup)).toBeGreaterThan(0);
+  expect(m.about).toBe("up"); const d = copy(c); answerInvite(c, m.id, m.to[0]); expect(m.answer).toBe(m.to[0]); const usual = c.money.anchor; nextSeason(c);
+  expect(careerTeam(c).conferenceId).toBe(m.to[0]); sound(c.league); expect(c.inbox.some(x => x.kind === "moves" && x.yours)).toBe(true); expect(c.league.realign.next).toBeGreaterThan(c.startYear + 5); expect(c.moves).toBeNull(); expect(c.history[0].conf).toBe(was); expect(ledger(c).end).toBeGreaterThan(-1e6); expect(Math.abs(c.money.anchor - usual)).toBeGreaterThan(0);
   nextSeason(d); expect(careerTeam(d).conferenceId).toBe(was); sound(d.league); go(c, "end"); expect(c.season.standings[m.to[0]]).toContain(c.teamId);
 });
 test("a school that has fallen far enough is voted out, and chooses where to land", () => {

@@ -26,7 +26,7 @@ while (!a.away && awayId === home.id)
   awayId = any();
 const away = find(awayId);
 const seed = a.seed ?? String(Math.floor(Math.random() * 1e9));
-const g = simulateGame(home, away, { seed, neutral: a.neutral, skills: true });
+const g = simulateGame(home, away, { seed, neutral: a.neutral, skills: true, spots: true });
 console.log(`${away.school} ${g.away.score}, ${home.school} ${g.home.score}${g.overtimes ? ` (${g.overtimes}OT)` : ''}   seed ${seed}`);
 for (const [team, box] of [[away, g.away], [home, g.home]]) {
   console.log(`\n${team.school} ${team.nickname}   ${box.byPeriod.join(' + ')} = ${box.score}`);

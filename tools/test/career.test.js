@@ -119,7 +119,7 @@ describe("orders", () => {
     for (const [id, , , score] of LINEUP_PRESETS) {
       const five = pickFive(team.players, score, packages);
       expect(new Set(five).size, id).toBe(5);
-      expect(five.filter(p => p.position <= 2).length, id).toBeGreaterThanOrEqual(2);
+      if (id !== "anywhere") expect(five.filter(p => p.position <= 2).length, id).toBeGreaterThanOrEqual(2);
       expect(score(five, packages), id).toBeGreaterThanOrEqual(score(pickFive(team.players, overall, packages), packages));
     }
   });

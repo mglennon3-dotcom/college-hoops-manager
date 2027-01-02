@@ -99,6 +99,7 @@ function addSkills(league) {
 function addSkillsTo(seed, p) {
   const rng = new Rng(`skills|${seed}|${p.id}`);
   p.archetype ??= readArchetype(p);
+  addFrame(seed, p);
   const body = ARCHETYPES[p.archetype].body;
   for (const k of BODY_KEYS)
     p.ratings[k] = clamp(Math.round(50 + 10 * (BODY_SHAPE[k][p.position - 1] + (body[k] ?? 0) + SKILL_MAKING.bodyTalent * (p.overall - 50) / 10

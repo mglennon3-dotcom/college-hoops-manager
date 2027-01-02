@@ -20,15 +20,14 @@ const STAFF_LABELS = {
   trainer: 'Athletic trainer',
 };
 /**
- * Ratings that do something today, in games or over the summer. The rest wait for
- * playing out of position.
+ * Ratings that do something, in games or over the summer: all of them now.
  */
 const ACTIVE_STAFF_RATINGS = new Set([
   'offense.playDesign', 'offense.shootingInstruction', 'offense.adjustments',
   'defense.scheme', 'defense.opponentPrep', 'defense.adjustments',
   'strength.conditioning',
   'trainer.prevention', 'trainer.diagnosis', 'trainer.rehab',
-  'development.skillTeaching', 'development.youngPlayers', 'strength.strength', 'strength.athleticism', 'recruiting.talentEvaluation', 'recruiting.potentialEvaluation', 'recruiting.persuasion',
+  'development.skillTeaching', 'development.youngPlayers', 'development.positionTraining', 'strength.strength', 'strength.athleticism', 'recruiting.talentEvaluation', 'recruiting.potentialEvaluation', 'recruiting.persuasion',
 ]);
 const STAFF_TUNING = {
   /** Better programs hire better people, but not reliably. Deviations per point of team quality. */

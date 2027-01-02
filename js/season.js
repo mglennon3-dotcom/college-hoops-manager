@@ -342,7 +342,7 @@ const STAT_KEYS = ['pts', 'fgm', 'fga', 'tpm', 'tpa', 'ftm', 'fta', 'orb', 'drb'
 
 /** simulateGame's options for a game in the records, so any game can be shown again. */
 const replayOptions = (g) => ({
-  seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions), packages: g.packages, orders: g.orders, edge: g.edge, rooms: g.rooms, form: g.form, clutch: g.clutch, skills: g.skills,
+  seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions), packages: g.packages, orders: g.orders, edge: g.edge, rooms: g.rooms, form: g.form, clutch: g.clutch, skills: g.skills, spots: g.spots,
 });
 
 /**
@@ -427,6 +427,7 @@ class Season {
       ...(!this.opts.without?.includes('form') && { form: [home, away].map((t) => Math.round(1000 * (teamForm(s, t.id) + (this.opts.spirit?.(t) ?? 0))) / 1000) }),
       ...(!this.opts.without?.includes('form') && { clutch: true }),
       ...(!this.opts.without?.includes('skills') && { skills: true }),
+      ...(!this.opts.without?.includes('spots') && { spots: true }),
       out: [...now.out], conditions: [...now.conditions],
       ...(!f.neutral && gameCrowd(home, away, f, s.interest[f.home], seed, rivalPull(this.opts.heat?.(f.home, f.away) ?? 0, RIVALRY.crowd))),
       ...(f.cup && { cup: f.cup, round: f.round }), ...(plan.packages && { packages: plan.packages }), ...(plan.orders && { orders: plan.orders }),
@@ -502,6 +503,7 @@ class Season {
           const l = (x.late ??= { pts: 0, fgm: 0, fga: 0 });
           for (const k of Object.keys(l)) l[k] += p.late[k];
         }
+        for (const pos in p.at) (x.at ??= {})[pos] = (x.at[pos] ?? 0) + p.at[pos];
         for (const k of STAT_KEYS) x[k] += p[k];
       }
     }

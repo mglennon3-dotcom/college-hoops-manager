@@ -170,11 +170,12 @@ const keyChanges = (was, now) => Object.keys(now).filter((k) => k !== 'usage' &&
  * A little growth during the season, for everyone at once. Each player's skills all move by the same whole number,
  * kept in state.growth, so a game from before it can still be shown as it was played (see playersAt).
  */
-function seasonGrowth(league, state) {
-  const G = GROWTH, day = state.day - 1, changes = {};
+function seasonGrowth(league, state, practicing = {}) {
+  const G = GROWTH, day = state.day - 1, changes = {}, spots = {};
   for (const team of league.teams) {
     const rng = new Rng(`practice|${state.seed}|${team.id}|${day}|growth`), r = state.records[team.id], games = Math.max(1, r.wins + r.losses);
     for (const p of team.players) {
+      const learned = learnSpots(p, { hours: hoursAt(state, p), practicing: practicing[p.id] ?? null, teaching: team.staff.development.ratings.positionTraining }); if (Object.keys(learned).length) spots[p.id] = learned;
       const left = growthLeft(p.hidden.pace, p.year), share = Math.min(1, (state.stats[p.id]?.sec ?? 0) / (games * 2400));
       const due = left > 0 ? (p.hidden.potential - p.overall) * growthRate(team, p, share) * G.paces[p.hidden.pace].shares[p.year - 1] / left * G.inSeason : 0;
       const d = Math.floor(due + rng.normal(0, G.inSeasonSpread) + rng.next());
@@ -184,9 +185,11 @@ function seasonGrowth(league, state) {
       p.gain = (p.gain ?? 0) + d;
     }
   }
-  (state.growth ??= []).push({ day, changes });
+  (state.growth ??= []).push({ day, changes, spots });
   return changes;
 }
+/** Hours he's played away from his position since the last check. */
+function hoursAt(state, p) { const x = state.stats[p.id]; if (!x?.at) return {}; const out = Object.fromEntries(Object.entries(x.at).map(([k, sec]) => [k, (sec - (x.atSeen?.[k] ?? 0)) / 3600])); x.atSeen = { ...x.at }; return out; }
 function shiftPlayer(p, d) {
   for (const k of SKILLS) if (k !== 'threeTendency') p.ratings[k] += d;
   p.overall = overallOf(p.ratings, p.position);
@@ -199,10 +202,11 @@ function teamAt(team, state, day, everyone = null) {
   const since = (state.growth ?? []).filter((g) => g.day >= day);
   if (!since.length) return team;
   return { ...team, players: team.players.map((p) => {
-    const d = since.reduce((t, g) => t + (g.changes[p.id] ?? 0), 0);
-    if (!d) return p;
+    const d = since.reduce((t, g) => t + (g.changes[p.id] ?? 0), 0), learned = since.filter((g) => g.spots?.[p.id]);
+    if (!d && !learned.length) return p;
     const q = { ...p, ratings: { ...p.ratings } };
-    shiftPlayer(q, -d);
+    if (learned.length) { q.spots = { ...p.spots }; for (const g of learned) for (const k in g.spots[p.id]) q.spots[k] -= g.spots[p.id][k]; }
+    if (d) shiftPlayer(q, -d);
     return q;
   }) };
 }

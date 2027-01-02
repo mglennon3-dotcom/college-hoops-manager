@@ -5,7 +5,7 @@
    seed always gives the same result, in any browser and from tools/.
 
    The main pieces of data, all plain objects that can be saved as JSON:
-   - player:  id, name, position (1 PG ... 5 C), heightInches, year (1-4), overall, ratings (1-99, 50 average):
+   - player:  id, name, position (1 PG ... 5 C), heightInches, wingspan, spots (js/spots.js), year (1-4), overall, ratings (1-99, 50 average):
               rim mid three ft handle pass steal block perimeterD interiorD offReb defReb drawFoul discipline
               stamina durability leadership strength athleticism speed iq versatility usage threeTendency; an
               archetype (see js/skills.js); hidden {clutch, potential, pace},
@@ -144,4 +144,4 @@ const dev = (r) => (r - 50) / 10;
 const POSITION_NAMES = ['', 'PG', 'SG', 'SF', 'PF', 'C'];
 
 /** Bump whenever a change would make an old seed play out differently. Shared links carry it. */
-const ENGINE_VERSION = 6;
+const ENGINE_VERSION = 7;

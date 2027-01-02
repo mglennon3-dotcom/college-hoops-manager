@@ -152,7 +152,7 @@ function gamesJob(name) {
         theirs = { defense: rank.defense.at(-1) };
       }
     }
-    const g = simulateGame(a, b, { skills: true, seed: `${name}${i}`, neutral: true, without, out, conditions, rooms, packages: { home: mine, away: theirs } });
+    const g = simulateGame(a, b, { skills: true, spots: true, seed: `${name}${i}`, neutral: true, without, out, conditions, rooms, packages: { home: mine, away: theirs } });
     t[`${name}:margin`] += g.home.score - g.away.score;
     if (g.home.score > g.away.score)
       t[`${name}:wins`]++;
@@ -220,7 +220,7 @@ else (async () => {
     '1. [The First Decade of Web-Based Sports Injury Surveillance: boys’ and men’s basketball, Journal of Athletic Training 53(11), 2018](https://cdr.lib.unc.edu/downloads/x920g754x), 2004-05 to 2013-14.',
     '2. [Epidemiology of Injuries in NCAA Men’s Basketball: 2014-2015 Through 2018-2019, Journal of Athletic Training](https://pubmed.ncbi.nlm.nih.gov/34280288/), 2014-15 to 2018-19.',
     '3. [Descriptive Epidemiology of Collegiate Men’s Basketball Injuries, 1988-1989 Through 2003-2004](https://pmc.ncbi.nlm.nih.gov/articles/PMC1941286), 1988-89 to 2003-04, through a secondary summary.', '',
-    'The development coach, the strength coach’s strength and athleticism, and the recruiting coordinator’s eye for potential work between seasons; see growth.md. Talent evaluation, persuasion and position training do nothing yet.', '',
+    'The development coach, the strength coach’s strength and athleticism, and the recruiting coordinator’s eye for potential work between seasons; see growth.md. Talent evaluation and persuasion work in recruiting, and position training teaches new positions.', '',
   ].join('\n');
   writeFileSync('docs/features.md', text);
   console.log(text);

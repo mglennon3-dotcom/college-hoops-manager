@@ -32,8 +32,9 @@ Hire, extend and fire your assistants. Some get better every year, and bigger sc
 
 Every seven to ten years the conferences reshuffle. Win enough and a bigger one may invite you.
 
-**Not in yet:** academics, and playing out of position.
-Decisions already made about all of these are in
+Play people out of position, and teach them new ones.
+
+**Not in yet:** academics. Decisions already made are in
 [docs/design-notes.md](docs/design-notes.md).
 
 ## Play it
@@ -66,6 +67,7 @@ GitHub Pages serves the main branch as it is, so pushing to main publishes.
 | `js/arena.js` | Arenas, crowds, weight rooms, medical centers and building work |
 | `js/form.js` | Season surprises, momentum and captains |
 | `js/skills.js` | Archetypes, physical and mental ratings, teammate chemistry |
+| `js/spots.js` | Comfort at each position, who plays where, learning a new one |
 | `js/growth.js` | Growth, potential, stars, redshirts and new classes |
 | `js/people.js`, `js/portal.js` | Happiness, and the draft and transfers each spring |
 | `js/season.js` | Ratings, schedule, tournaments, and a season that plays a day at a time |
@@ -89,6 +91,7 @@ Everything up to `season.js` never touches the page or unseeded random numbers, 
 the same result everywhere. If a change alters how an old seed plays out, bump `ENGINE_VERSION` in
 `js/util.js`; links made before then say the result may differ. If the shape of a career changes, raise
 `SAVE_VERSION` in `js/career.js` and add a step to `MIGRATIONS`, so old saves still open.
+Raise `BUILD` in `js/pages.js` with every push; it shows on the opening screens.
 
 ## Tools
 

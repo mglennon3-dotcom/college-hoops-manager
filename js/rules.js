@@ -96,6 +96,8 @@ const TUNING = {
    */
   /** `base` takes back the scoring that better-fitting lineups add across the league. */
   skills: { base: -0.022, leadDrag: 0.006, strengthRim: 0.045, strengthBoards: 0.05, speedBreak: 0.18, speedRim: 0.03, athleticFinish: 0.1, iqShot: 0.03, iqTurnover: 0.06 },
+  /** Players out of position make good teams better and thin ones worse; this takes that back. Only in games with positions (js/spots.js). */
+  spots: { leadDrag: 0.001 },
   // Free throws
   ftMake: 0.9,
   ftSkill: 0.42,

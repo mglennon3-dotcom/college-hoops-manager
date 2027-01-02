@@ -3,7 +3,7 @@
    No page access here, so tools/test can play whole careers.
 
    A career is plain data: {v, id, engine, coach, teamId, startYear, league, season (see Season), orders, packages,
-   training (player id -> what he works on, see FOCUS), redshirts (ids sitting out this
+   training (player id -> what he works on, see FOCUS), learning (player id -> a position he's practicing), redshirts (ids sitting out this
    season), inbox (messages, newest first: {id, year, day, kind, title, read, ...}),
    moods and promises (js/talks.js), plan (how to fill open spots: staff, freshmen or transfers), spring (the weeks after
    the season: {stage, list, report}),
@@ -13,7 +13,7 @@
    captain (a player id, or null for the staff's pick), decisions (player id -> {since, play}), stopForInjuries, news, history}. While you coach a game it also has
    live: {game, calls}, the game's id and every call made so far. The league is stored rather than
    rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
-const SAVE_VERSION = 12;
+const SAVE_VERSION = 13;
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
 const MIGRATIONS = {
   // Arenas and fan interest.
@@ -72,6 +72,11 @@ const MIGRATIONS = {
   10: c => { startContracts(c); return { ...c, v: 11 }; },
   // Conferences that reshuffle now and then.
   11: c => { startRealign(c.league, c.startYear); return { ...c, v: 12, moves: null }; },
+  // Wingspans, and comfort at every position. Games already played are shown without them.
+  12: c => {
+    for (const p of [...c.league.teams.flatMap(t => t.players), ...Object.values(c.season.gone ?? {}), ...(c.recruiting.class ?? []), ...(c.recruiting.next ?? [])]) addFrame(c.league.seed, p);
+    return { ...c, v: 13, learning: {} };
+  },
 };
 const NEWS_KEPT = 60;
 
@@ -91,7 +96,7 @@ function newCareer({ id, coach, teamId, league, startYear = 2026 }) {
     v: SAVE_VERSION, id, engine: ENGINE_VERSION, coach, teamId, startYear, league, season: Season.start(league, `${id}|${startYear}`),
     orders: { starters: [], time: {}, style: { pace: step(team.style.pace), threes: step(team.style.threes), crashBoards: step(team.style.crashBoards), pressure: step(team.style.pressure) },
       stars: 0, depth: 0, foulCaution: 0, foulUpThree: null },
-    packages: { ...team.packages }, captain: null, training: {}, redshirts: [], inbox: [], moods: {}, promises: [], plan: "best", spring: null, decisions: {}, stopForInjuries: true, news: [], history: [],
+    packages: { ...team.packages }, captain: null, training: {}, learning: {}, redshirts: [], inbox: [], moods: {}, promises: [], plan: "best", spring: null, decisions: {}, stopForInjuries: true, news: [], history: [],
   };
   startMoney(c); c.standing = freshStanding();
   startContracts(c);
@@ -211,11 +216,12 @@ function playCareerDay(c, season) {
   const today = season.playDay(), games = today.games.filter(g => mine(c, g));
   if (games.length) delete c.live;
   for (const g of games) bookGame(c, g);
-  const grown = GROWTH.checks.includes(today.day) ? seasonGrowth(c.league, c.season) : {};
+  const grown = GROWTH.checks.includes(today.day) ? seasonGrowth(c.league, c.season, c.learning) : {};
   const note = (text, more = {}) => { c.news.unshift({ day: today.day, text, ...more }); c.news.length = Math.min(c.news.length, NEWS_KEPT); };
   const name = id => c.league.teams.find(t => t.id === id).school;
   const better = careerTeam(c).players.filter(p => grown[p.id] > 0), worse = careerTeam(c).players.filter(p => grown[p.id] < 0);
-  if (better.length || worse.length) send(c, { kind: "progress", title: today.day === GROWTH.checks[0] ? "Early-season progress" : "Late-season progress", changes: [...better, ...worse].map(p => ({ id: p.id, name: p.name, position: p.position, before: p.overall - grown[p.id], after: p.overall })) });
+  const learned = Object.entries((GROWTH.checks.includes(today.day) && c.season.growth.at(-1).spots) || {}).flatMap(([id, x]) => { const p = roster(c).find(y => y.id === id); return p ? Object.entries(x).filter(([pos, n]) => n >= 2 || c.learning[id] === +pos).map(([pos]) => ({ id, name: p.name, pos: +pos, now: comfortAt(p, +pos) })) : []; });
+  if (better.length || worse.length || learned.length) send(c, { kind: "progress", learned, title: today.day === GROWTH.checks[0] ? "Early-season progress" : "Late-season progress", changes: [...better, ...worse].map(p => ({ id: p.id, name: p.name, position: p.position, before: p.overall - grown[p.id], after: p.overall })) });
   for (const g of games) {
     const home = g.home === c.teamId, us = home ? g.homeScore : g.awayScore, them = home ? g.awayScore : g.homeScore, opp = name(home ? g.away : g.home);
     note(`${us > them ? "Beat" : "Lost to"} ${opp} ${us}–${them}${g.overtimes ? " in overtime" : ""}${g.round ? ` (${cupName(c, g.cup)}, ${g.round})` : ""}`, { game: g.id, good: us > them });
@@ -306,6 +312,8 @@ function nextSeason(c) {
     grew: report.grew.map(([id, before, after, changes, redshirt]) => ({ id, name: by(id).name, position: by(id).position, before, after, changes, redshirt })) };
   const back = [...c.spring.list.filter(x => x.choice === "stay" && here.has(x.id)), ...signed.filter(x => x.deal !== null && here.has(x.id))];
   const moved = movesSummer(c, c.startYear - 1);
+  for (const p of team.players) { const pos = c.learning[p.id]; if (pos && learnSpots(p, { practicing: pos, teaching: team.staff.development.ratings.positionTraining, summer: true })[pos]) (summer.learned ??= []).push({ id: p.id, name: p.name, pos, now: comfortAt(p, pos) }); }
+  c.learning = keepHere(c.learning); if (Object.keys(c.orders.spots ?? {}).some(id => !here.has(id))) c.orders.spots = {};
   c.training = keepHere(c.training); c.redshirts = []; c.spring = null;
   c.moods = Object.fromEntries(Object.entries(keepHere(c.moods)).map(([id, m]) => [id, { v: m.v / 2, patience: 0 }]));
   // Promises made in the spring start now.
@@ -378,18 +386,20 @@ function setRedshirt(c, id, on) {
 /** What your scouts think a player can become: {low, high}, or null for a senior. Never the truth. */
 const potentialOf = (c, p) => potentialView(careerTeam(c), p, careerTeam(c).players.some(x => x.id === p.id));
 /** What lineup presets need to know besides the five: your packages, and your scouts' view of a player. */
-const lineupContext = c => ({ ...c.packages, view: p => { const v = potentialOf(c, p); return v ? (v.low + v.high) / 2 : p.overall; } });
+const lineupContext = c => ({ ...c.packages, comfort: rememberComfort(), view: p => { const v = potentialOf(c, p); return v ? (v.low + v.high) / 2 : p.overall; } });
 
 /* ---------- lineups ---------- */
 const avgOf = (five, f) => five.reduce((t, p) => t + f(p), 0) / five.length;
-const fiveSkills = five => [...five].sort((a, b) => a.position - b.position || a.heightInches - b.heightInches).map(toSkills);
-const schemeFit = (five, packages) => {
-  const s = fiveSkills(five), f = packageFits(s), c = chemistry(s);
+/** Their skills in the order they'd line up, less what being out of position costs. */
+const fiveSkills = (five, pins, comfort = comfortOf) => lineUp(five, pins, comfort).map((p, k) => { const s = toSkills(p), less = five.length === 5 ? spotCost(comfort(p)[k]) / 10 : 0; if (less) for (const key of SPOT_KEYS) if (s[key] !== undefined) s[key] -= less; return s; });
+const schemeFit = (five, packages, pins) => {
+  const s = fiveSkills(five, pins, packages.comfort), f = packageFits(s), c = chemistry(s);
   return f.offense(packages.offense) + f.defense(packages.defense) + c.offense + c.defense;
 };
 /** One-tap lineups: [id, name, what it looks for, score of a five]. Higher is better. */
 const LINEUP_PRESETS = [
   ["overall", "Best overall", "Highest overall ratings", five => avgOf(five, p => p.overall)],
+  ["anywhere", "Best at any position", "Highest rating for the position each would play, natural or not", Object.assign(five => avgOf(lineUp(five).map((p, k) => playsLike(p, k + 1)), x => x), { anywhere: true })],
   ["potential", "Best potential", "Your scouts’ estimates", (five, k) => avgOf(five, p => k.view?.(p) ?? p.overall)],
   ["three", "Best three-point shooters", "Three-point shooting", five => avgOf(five, p => p.ratings.three)],
   ["defense", "Best defense", "Perimeter and interior defense", five => avgOf(five, p => (p.ratings.perimeterD + p.ratings.interiorD) / 2)],
@@ -404,6 +414,7 @@ const LINEUP_PRESETS = [
 ];
 /** The best five by a preset among players who can go: two or three guards and one to three bigs. */
 function pickFive(players, score, packages) {
+  if (score.anywhere) return bestAnywhere(players);
   let best = null, top = -Infinity;
   const go = (from, five) => {
     if (five.length === 5) {
@@ -415,8 +426,26 @@ function pickFive(players, score, packages) {
     for (let i = from; i <= players.length - (5 - five.length); i++) { five.push(players[i]); go(i + 1, five); five.pop(); }
   };
   go(0, []);
-  return best?.sort((a, b) => a.position - b.position || a.heightInches - b.heightInches) ?? null;
+  return best && lineUp(best);
 }
+/** Puts somebody at a position in the starting five: he swaps with whoever is there, or comes in for him. */
+function setSpot(c, pos, id) {
+  const all = roster(c), mineNow = c.orders.starters.map(x => all.find(p => p.id === x)).filter(Boolean), five = (mineNow.length === 5 ? lineUp(mineNow, c.orders.spots) : pickFive(availablePlayers(c), LINEUP_PRESETS[0][3], c.packages))?.map(p => p.id); if (!five) return;
+  const at = five.indexOf(id); if (at >= 0) five[at] = five[pos - 1]; five[pos - 1] = id;
+  c.orders.starters = five; c.orders.spots = Object.fromEntries(five.map((x, k) => [x, k + 1]));
+}
+/** Why a player can't practice another position, or "". */
+function learnPosition(c, id, pos) {
+  if (!pos) { delete c.learning[id]; return ""; }
+  if (c.learning[id] === undefined && Object.keys(c.learning).length >= SPOTS.practicing) return `${SPOTS.practicing} players at a time can learn a new position.`;
+  c.learning[id] = pos; return "";
+}
+/** Why a player can't make another position his own yet, or "". Only before your first game, so the season's games stay as they were. */
+function switchProblem(c, p, pos) {
+  return comfortAt(p, pos) < SWITCH_AT ? `He needs a comfort of ${SWITCH_AT} there first.` : c.season.games.length ? "You can change it before the next season starts." : "";
+}
+const SWITCH_AT = 80;
+function switchPosition(c, id, pos) { const p = roster(c).find(x => x.id === id), no = switchProblem(c, p, pos); if (no) return no; movePosition(p, pos); delete c.learning[id]; c.orders.spots = {}; return ""; }
 /** Who can play the next game, allowing for injuries and your calls on them. */
 const availablePlayers = c => { const out = new Set([...c.redshirts, ...roster(c).filter(p => p.sits).map(p => p.id), ...hurtList(c).filter(h => !h.plays).map(h => h.player.id)]); return careerTeam(c).players.filter(p => !out.has(p.id)); };
 
