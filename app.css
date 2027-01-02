@@ -244,3 +244,5 @@ ul.plain{list-style:none;margin:0;padding:0}ul.plain li{padding:4px 0}
 select.slim.wide{width:100%;min-width:135px;max-width:320px}
 .stack{display:inline-flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
 .stack.left{justify-content:flex-start}
+/* iPhones zoom in on a tapped box with text under 16px and stay zoomed, so the page no longer fits. */
+@media (pointer:coarse){select,input[type=text],select.slim{font-size:16px!important}}
