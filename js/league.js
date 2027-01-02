@@ -247,7 +247,7 @@ function generateLeague(seed) {
   });
   for (const t of teams)
     orderYears(new Rng(`years|${seed}|${t.id}`), t.players);
-  return addPlaces(addGrowth(addCares(addSkills(addClutch(addLeadership(addFacilities(addArenas({ seed, teams, conferences }))))))));
+  return addAcademics(addPlaces(addGrowth(addCares(addSkills(addClutch(addLeadership(addFacilities(addArenas({ seed, teams, conferences })))))))));
 }
 /** Rough pregame strength from ratings alone: the rotation's average, weighted to the starters. */
 function rosterStrength(team) {

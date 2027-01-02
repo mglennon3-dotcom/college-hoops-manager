@@ -150,7 +150,7 @@ function decommit(c, r) {
 }
 
 /* ---------- yours: decision day ---------- */
-const REASONS = { minutes: 'the minutes he’d get', role: 'the part he’d play in the offense', title: 'the chance to win', growth: 'how much better he’d get', money: 'the money', home: 'how close it is to home', bond: 'how well he knows the coach', stage: 'the size of the program', story: 'his own story', you: 'you, and what he’s heard about you' };
+const REASONS = { minutes: 'the minutes he’d get', role: 'the part he’d play in the offense', title: 'the chance to win', growth: 'how much better he’d get', money: 'the money', home: 'how close it is to home', academics: 'the education he’d get', bond: 'how well he knows the coach', stage: 'the size of the program', story: 'his own story', you: 'you, and what he’s heard about you' };
 /** Who was on the table and what settled it, from your side: {hats: [team ids], why: a key of REASONS}. */
 function decisionDay(c, r) {
   const b = onBoard(c, r.id) ?? { bond: SCOUT.start, nil: 0.75, promise: null, done: {} }, teams = new Map(c.league.teams.map((t) => [t.id, t])), was = r.commit, list = c.recruiting.class;
@@ -158,7 +158,7 @@ function decisionDay(c, r) {
   r.commit = null; const all = r.after.filter(([id]) => id !== c.teamId).map(([id, bond]) => side(id, bond)), mine = side(c.teamId, b.bond); r.commit = was;
   const won = was === c.teamId, others = all.sort((x, y) => y.score - x.score), winner = won ? mine : others.find((x) => x.id === was) ?? others[0], next = won ? others[0] : mine; if (!winner || !next) return { hats: [was], why: null };
   const R = RECRUIT, gap = { bond: R.bond * (winner.bond - next.bond) / 50 * (r.cares === 'loyal' ? R.loyalBond : 1), stage: stage(r) * (teams.get(winner.id).level - teams.get(next.id).level), story: winner.story - next.story, you: winner.you - next.you };
-  for (const k of ['minutes', 'role', 'title', 'growth', 'money', 'home']) gap[k] = R.weigh * (k === r.cares ? R.cares : k === r.second ? R.second : R.other) * (winner.parts[k] - next.parts[k]);
+  for (const k of ['minutes', 'role', 'title', 'growth', 'money', 'home', 'academics']) gap[k] = R.weigh * (k === r.cares ? R.cares : k === r.second ? R.second : R.other) * (winner.parts[k] - next.parts[k]);
   const hats = [was, ...[...others.map((x) => x.id), ...(b.offer || won ? [c.teamId] : [])].filter((id) => id !== was)]; if (!won && b.offer && hats.indexOf(c.teamId) > 2) hats.splice(2, 0, c.teamId);
   return { hats: [...new Set(hats)].slice(0, 3), why: Object.entries(gap).sort((x, y) => y[1] - x[1])[0][0] };
 }

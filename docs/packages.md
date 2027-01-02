@@ -1,18 +1,18 @@
 # Packages
 
-Written by `node tools/packages.js` from 120,000 games between identical ordinary teams. Each number is how many more or fewer points per 100 possessions the offense scores than the league’s usual 106.9. One point per 100 is about 0.7 points a game. Differences under about 0.5 in a single cell are noise.
+Written by `node tools/packages.js` from 120,000 games between identical ordinary teams. Each number is how many more or fewer points per 100 possessions the offense scores than the league’s usual 106.8. One point per 100 is about 0.7 points a game. Differences under about 0.5 in a single cell are noise.
 
 **▲** marks a matchup designed to favor the offense, **▼** the defense.
 
 | Offense ↓ / Defense → | Man-to-Man | Pack Line | 2-3 Zone | 1-3-1 Zone | Switch Everything | 1-2-2 Press | 2-2-1 Press | Against the usual mix | Teams running it |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Motion | +0.2▲ | −0.2 | +1.5▲ | −1.2 | −1.5▼ | +0.1 | −0.5 | +0.0 | 17% |
-| Pick-and-Roll | +0.3▲ | +0.0 | −0.5 | +0.4▲ | −1.2▼ | −0.5 | −0.0 | −0.0 | 22% |
-| Five-Out | −1.1 | +2.0▲ | +1.7▲ | −0.7 | −1.5▼ | −0.1 | +0.0 | −0.0 | 22% |
-| Post-Up | +0.1 | −1.1▼ | −1.3▼ | +0.8▲ | +3.0▲ | +0.9 | +1.1 | +0.0 | 14% |
-| Dribble Drive | +0.7▲ | −1.3▼ | −1.6▼ | −0.6 | +1.9▲ | +0.2 | +0.1 | +0.0 | 13% |
-| Backdoor Offense | +0.8▲ | −1.5▼ | −1.4▼ | −0.3 | +0.3 | +1.9▲ | +0.7 | −0.1 | 4% |
-| Run-and-Gun | −0.5 | +0.5 | +0.2 | +1.1▲ | +0.5 | −1.2▼ | +1.4▲ | +0.0 | 8% |
+| Motion | +0.3▲ | −0.1 | +1.5▲ | −1.2 | −1.6▼ | +0.0 | −0.3 | +0.1 | 17% |
+| Pick-and-Roll | +0.4▲ | −0.1 | −0.6 | +0.5▲ | −1.2▼ | −0.5 | +0.0 | −0.0 | 22% |
+| Five-Out | −1.1 | +1.8▲ | +1.9▲ | −0.5 | −1.4▼ | +0.1 | −0.2 | −0.0 | 22% |
+| Post-Up | +0.0 | −1.1▼ | −1.2▼ | +0.8▲ | +2.9▲ | +0.9 | +1.1 | −0.0 | 14% |
+| Dribble Drive | +0.6▲ | −1.0▼ | −1.8▼ | −0.6 | +2.1▲ | +0.1 | −0.1 | +0.0 | 13% |
+| Backdoor Offense | +0.8▲ | −1.4▼ | −1.2▼ | −0.3 | +0.4 | +2.0▲ | +1.0 | −0.0 | 4% |
+| Run-and-Gun | −0.7 | +0.5 | +0.2 | +1.1▲ | +0.7 | −1.3▼ | +1.5▲ | −0.0 | 8% |
 | Against the usual mix | −0.0 | +0.1 | +0.1 | −0.1 | −0.1 | +0.0 | +0.2 | | |
 | Teams running it | 47% | 24% | 11% | 2% | 11% | 2% | 3% | | |
 

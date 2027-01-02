@@ -15,7 +15,7 @@ function availabilityFor(m) {
 }
 function runGame(m) {
   G = { career: false, m, r: simulateGame(TEAMS.get(m.home), TEAMS.get(m.away), {
-    seed: m.seed, neutral: m.neutral, log: true, skills: true, spots: true, clutch: true, packages: { home: m.homePackages, away: m.awayPackages }, ...availabilityFor(m),
+    seed: m.seed, neutral: m.neutral, log: true, skills: true, spots: true, share: true, clutch: true, packages: { home: m.homePackages, away: m.awayPackages }, ...availabilityFor(m),
   }) };
 }
 function playGame(seed) {
@@ -80,6 +80,7 @@ const ACTIONS = {
   sim: target => { simulate(target); return false; },
   nextseason: () => { nextSeason(C); UI.notice = `Welcome to ${seasonLabel(C.startYear)}.`; Object.assign(UI, { page: "home", stack: [], cup: null }); scrollTo(0, 0); keepSaved(); },
   group: v => { UI.group = v; }, rview: v => { UI.rosterView = v; }, region: v => { UI.region = v; }, more: k => { UI.more[k] = !UI.more[k]; },
+  tutor: v => { const i = v.lastIndexOf(":"), on = v.slice(i + 1) === "1", no = setTutor(C, v.slice(0, i), on); toast(no || (on ? "He has a tutor now" : "No more tutor")); keepSaved(); },
   callhurt: v => { const [id, play] = v.split(":"); decideHurt(C, id, play === "1"); keepSaved(); },
   preset: id => { const five = pickFive(availablePlayers(C), LINEUP_PRESETS.find(p => p[0] === id)[3], lineupContext(C)); C.orders.starters = five.map(p => p.id); C.orders.spots = id === "anywhere" ? Object.fromEntries(five.map((p, k) => [p.id, k + 1])) : {}; keepSaved(); toast("Starters set"); },
   autolineup: () => { C.orders.starters = []; C.orders.spots = {}; C.orders.time = {}; keepSaved(); toast("The staff will pick the lineup"); },
@@ -160,7 +161,7 @@ async function simulate(target) {
   const played = C.season.games.slice(from).filter(g => mine(C, g)), won = played.filter(g => (g.home === C.teamId) === (g.homeScore > g.awayScore)).length;
   Object.assign(UI, { page: "home", stack: [] });
   if (target === "game" && played.length) visit("box", played[played.length - 1].id);
-  else UI.notice = `${stop.reason === "injury" ? `Stopped: ${stop.player.name} is hurt (${stop.player.kind}, ${stop.player.severity === "season" ? "out for the season" : `about ${stop.player.days} days`}). ` : ""}${played.length ? `You went ${won}–${played.length - won}.` : "You had no games."}`;
+  else UI.notice = `${stop.reason === "grades" ? `Stopped: ${stop.text}. ` : ""}${stop.reason === "injury" ? `Stopped: ${stop.player.name} is hurt (${stop.player.kind}, ${stop.player.severity === "season" ? "out for the season" : `about ${stop.player.days} days`}). ` : ""}${played.length ? `You went ${won}–${played.length - won}.` : "You had no games."}`;
   render(); scrollTo(0, 0); keepSaved();
 }
 

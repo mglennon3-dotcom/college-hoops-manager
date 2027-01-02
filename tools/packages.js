@@ -21,7 +21,7 @@ if (!isMainThread) {
     const team = rng.pick(ordinary);
     const twin = { ...team, id: 'twin' };
     const o = [rng.int(0, 6), rng.int(0, 6)], d = [rng.int(0, 6), rng.int(0, 6)];
-    const g = simulateGame(team, twin, { skills: true, spots: true,
+    const g = simulateGame(team, twin, { skills: true, spots: true, share: true,
       seed: `p${i}`, neutral: true, without: ['staff'],
       packages: {
         home: { offense: OFFENSE_IDS[o[0]], defense: DEFENSE_IDS[d[0]] },

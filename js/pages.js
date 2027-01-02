@@ -40,7 +40,7 @@ function viewCareers() {
     ${DB.db ? "" : '<p class="notice">This browser isn’t letting the game store anything, so careers will be lost when you close the page.</p>'}</main>`;
 }
 /** Shown on the opening screens, to tell which version this is. Goes up by one with every push to main. */
-const BUILD = 43;
+const BUILD = 44;
 const shellHead = (title, side) => `<header class="mast"><div class="wrap gut mast-in"><div class="ident"><img src="icon.svg" alt="" width="40" height="40"><div><h1>The Program</h1><p class="eyebrow">${title} · Build ${BUILD}</p></div></div>${side}</div></header>`;
 
 /* ---------- choosing a program ---------- */
@@ -66,6 +66,7 @@ const PROGRAM_SORTS = {
   weakest: ["Weakest team", p => -p.strength, v => rate(Math.round(-v))],
   reputation: ["Best reputation", p => reputation(p.team), v => rate(v)],
   budget: ["Biggest budget", p => (PROGRAM_SORTS.money ??= new Map(BUDGETS().map(x => [x.id, x.budget]))).get(p.team.id), v => `<span class="num">${money(v)}</span>`],
+  academics: ["Best academics", p => academicsOf(p.team), v => rate(v)],
   arena: ["Biggest arena", p => p.team.arena.seats, v => `<span class="num">${v.toLocaleString("en-US")}</span>`],
 };
 function chosenPrograms() {
@@ -98,7 +99,7 @@ function programHtml(p) {
   const confRank = [...LEAGUE.conferences].map(c => { const l = PROGRAMS.filter(x => x.conference.id === c.id); return [c.id, l.reduce((a, x) => a + x.strength, 0) / l.length]; }).sort((a, b) => b[1] - a[1]).findIndex(x => x[0] === p.conference.id) + 1;
   return `<section class="card" id="program" style="--club:${t.color}"><div class="card-h"><div><h2>${swatch(t)}${esc(t.school)}</h2><p class="muted">${esc(t.nickname)}, ${esc(p.conference.name)} conference, ${STATES[t.place.state][0]}</p></div></div>
     <dl class="facts"><div><dt>Team rating</dt><dd>${rate(Math.round(p.strength))}</dd></div><div><dt>National rank</dt><dd>${p.rank} <small class="muted">of ${PROGRAMS.length}</small></dd></div>
-      <div><dt>In conference</dt><dd>${p.confRank} <small class="muted">of ${peers.length}</small></dd></div><div><dt>Reputation</dt><dd>${rate(reputation(t))}</dd></div><div><dt>Conference strength</dt><dd>${confRank} <small class="muted">of ${LEAGUE.conferences.length}</small></dd></div></dl>
+      <div><dt>In conference</dt><dd>${p.confRank} <small class="muted">of ${peers.length}</small></dd></div><div><dt>Reputation</dt><dd>${rate(reputation(t))}</dd></div><div><dt>Academics</dt><dd>${rate(academicsOf(t))}</dd></div><div><dt>Conference strength</dt><dd>${confRank} <small class="muted">of ${LEAGUE.conferences.length}</small></dd></div></dl>
     <form class="row end" data-f="start"><label class="f grow"><span class="eyebrow">Your name</span><input type="text" id="coach" data-i="coach" maxlength="30" value="${esc(UI.coach)}" autocomplete="name"></label><button class="btn primary" type="submit">Coach ${esc(t.school)}</button></form>
     <h3>Style of play</h3>
     <p>${OFFENSES[t.packages.offense].name} offense: ${OFFENSES[t.packages.offense].idea.toLowerCase()}.<br>${DEFENSES[t.packages.defense].name} defense: ${DEFENSES[t.packages.defense].idea.toLowerCase()}.</p>
@@ -108,7 +109,7 @@ function programHtml(p) {
     <h3>Roster</h3>${ratingsTable(t, UI.group)}
     <h3>Staff</h3><div class="grid2">${STAFF_JOBS.map(j => coachHtml(t, j)).join("")}</div>
     <h3>Money</h3>${programMoney(t)}
-    <p class="small muted">Academics will join this page when they’re added to the game.</p></section>`;
+    </section>`;
 }
 const RIVALS_AT_START = () => (RIVALS_AT_START.list ??= naturalRivals(LEAGUE));
 /** Every program's ordinary budget, biggest first. Worked out once. */
@@ -178,7 +179,7 @@ const VIEWS = {
   home() {
     const t = careerTeam(C), s = C.season, next = nextGame(C), last = myGames(C).slice(-5).reverse(), hurt = hurtList(C);
     return `${s.done ? seasonOver() : next ? nextCard(next) : card("Next game", `<p>${s.selection ? "Your season is over, but the tournaments play on." : s.standings ? "You’re out of the conference tournament. The national brackets come out once every league has a champion." : "Your regular season is over. Conference tournaments start soon."}</p>`)}
-      ${inboxCard()}${formCard()}${hurt.length ? card("Injuries", hurt.map(hurtHtml).join("")) : ""}
+      ${inboxCard()}${formCard()}${hurt.length ? card("Injuries", hurt.map(hurtHtml).join("")) : ""}${ineligibleCard()}
       <div class="grid2">${card("News", C.news.length ? `<ul class="news">${C.news.slice(0, 14).map(n => `<li><span class="num muted">${dateOf(C, n.day)}</span><span class="${n.good === true ? "good" : n.good === false ? "bad" : ""}">${n.game !== undefined ? `<button class="lnk" data-a="box" data-v="${n.game}">${esc(n.text)}</button>` : esc(n.text)}</span></li>`).join("")}</ul>` : `<p>Welcome, Coach ${esc(C.coach)}. Set your lineup and tactics, then play your first game.</p>`)}
       <div>${last.length ? card("Last games", tbl(GAME_COLS, last.map(g => gameRow(g)))) : ""}${card(esc(confOf(t).name), standingsTable(confOf(t), 6), '<button class="lnk small" data-a="go" data-v="standings">All standings</button>')}${card("Rivals", `${rivalsTable(C.teamId)}<p class="small muted">Close games, tournament meetings and fights over recruits heat a rivalry up. Time cools it. Rival games draw bigger crowds, and fans and boosters care more who wins.</p>`)}</div></div>
 `;
@@ -205,10 +206,10 @@ const VIEWS = {
     const t = careerTeam(C), hurt = new Map(hurtList(C).map(h => [h.player.id, h]));
     const list = [...t.players].sort((a, b) => b.overall - a.overall);
     const stats = UI.rosterView === "stats" || UI.rosterView === "advanced";
-    return card("Roster", `${seg("rview", [["stats", "Stats"], ["advanced", "Advanced"], ["ratings", "Ratings"], ["growth", "Growth"], ["happy", "Happiness"]], UI.rosterView, "What to show")}
+    return card("Roster", `${seg("rview", [["stats", "Stats"], ["advanced", "Advanced"], ["ratings", "Ratings"], ["growth", "Growth"], ["happy", "Happiness"], ["school", "Classroom"]], UI.rosterView, "What to show")}
       ${stats ? tbl([["Player"], ["POS", "", ""], ["OVR", "Overall"], ...STAT_COLS[UI.rosterView].map(([h, n]) => [h, n])], list.map(p => { const x = playerStats(C.season, p, t.id);
         return [`${playerBtn(p)}${hurt.has(p.id) ? ` <span class="chip ${hurt.get(p.id).plays ? "" : "out"}">${hurt.get(p.id).plays ? "Hurt" : "Out"}</span>` : ""}`, POSITION_NAMES[p.position], rate(p.overall), ...STAT_COLS[UI.rosterView].map(([, , f]) => (x ? f(x) : "–"))]; }))
-      : UI.rosterView === "growth" ? growthTable(t) : UI.rosterView === "happy" ? happyTable(t) : ratingsTable(t, UI.group)}`, `<span class="small muted">Tap a player for everything about him</span>`);
+      : UI.rosterView === "growth" ? growthTable(t) : UI.rosterView === "happy" ? happyTable(t) : UI.rosterView === "school" ? classTable(t) : ratingsTable(t, UI.group)}`, `<span class="small muted">Tap a player for everything about him</span>`);
   },
   lineup() {
     const t = careerTeam(C), avail = availablePlayers(C), ids = new Set(avail.map(p => p.id)), starters = C.orders.starters;
@@ -312,8 +313,8 @@ const VIEWS = {
   player() {
     const t = C.league.teams.find(x => x.players.some(p => p.id === UI.who)), p = t.players.find(x => x.id === UI.who), x = playerStats(C.season, p, t.id), h = t.id === C.teamId && hurtList(C).find(y => y.player.id === p.id);
     const block = (name, keys) => `<div><h3>${name}</h3><dl class="rates">${keys.map(k => `<div><dt>${RATING_NAMES[k]}</dt><dd>${rate(p.ratings[k])}</dd></div>`).join("")}</dl></div>`;
-    return `<button class="btn back" data-a="back">Back</button>${card(esc(p.name), `<p>${teamBtn(t)}</p><dl class="facts"><div><dt>Overall</dt><dd>${rate(p.overall)}</dd></div><div><dt>Position</dt><dd>${POSITION_NAMES[p.position]}</dd></div><div><dt>Archetype</dt><dd>${ARCHETYPES[p.archetype].name}</dd></div><div><dt>Out of high school</dt><dd>${starsHtml(p.stars)}</dd></div><div><dt>Potential</dt><dd>${potentialHtml(p)}</dd></div><div><dt>Cares most about</dt><dd>${CARES[p.cares].name}</dd></div>${p.home ? `<div><dt>Home</dt><dd>${STATES[p.home][0]}</dd></div>` : ""}${p.mr ? `<div><dt>Honors</dt><dd>Mr. Basketball, ${STATES[p.mr][0]}</dd></div>` : ""}${t.id === C.teamId ? (m => `<div><dt>Happiness</dt><dd>${rate(m.score)} <small class="muted">${happyWord(m.score).toLowerCase()}</small></dd></div>`)(happyOf(C, p)) : ""}<div><dt>Height</dt><dd>${height(p.heightInches)}</dd></div><div><dt>Wingspan</dt><dd>${height(p.wingspan)}</dd></div><div><dt>Year</dt><dd>${p.redshirted ? "Redshirt " : ""}${["", "Freshman", "Sophomore", "Junior", "Senior"][p.year]}</dd></div></dl>
-      ${p.oneAndDone && p.year === 1 ? "<p><b>Plans on one season, then the draft.</b></p>" : ""}${p.sits ? "<p><b>Sitting out this season after a second transfer.</b></p>" : p.transfers ? '<p class="small muted">Has used his one free transfer. Another would cost him a season.</p>' : ""}${archetypeHtml(p, t)}${p.past.length ? `<p class="small">Overall by year: ${[...p.past, p.overall].join(" → ")}</p>` : ""}${h ? hurtHtml(h) : ""}<div class="grid2 keep" style="margin-top:14px">${block("Offense", RATING_GROUPS.offense)}${block("Defense", RATING_GROUPS.defense)}${block("Physical", RATING_GROUPS.physical)}${block("Other", RATING_GROUPS.other)}</div>`)}
+    return `<button class="btn back" data-a="back">Back</button>${card(esc(p.name), `<p>${teamBtn(t)}</p><dl class="facts"><div><dt>Overall</dt><dd>${rate(p.overall)}</dd></div><div><dt>Position</dt><dd>${POSITION_NAMES[p.position]}</dd></div><div><dt>Archetype</dt><dd>${ARCHETYPES[p.archetype].name}</dd></div><div><dt>Out of high school</dt><dd>${starsHtml(p.stars)}</dd></div><div><dt>Potential</dt><dd>${potentialHtml(p)}</dd></div><div><dt>Cares most about</dt><dd>${CARES[p.cares].name}</dd></div>${p.home ? `<div><dt>Home</dt><dd>${STATES[p.home][0]}</dd></div>` : ""}${p.mr ? `<div><dt>Honors</dt><dd>Mr. Basketball, ${STATES[p.mr][0]}</dd></div>` : ""}${t.id === C.teamId ? (m => `<div><dt>Happiness</dt><dd>${rate(m.score)} <small class="muted">${happyWord(m.score).toLowerCase()}</small></dd></div>`)(happyOf(C, p)) : ""}<div><dt>Height</dt><dd>${height(p.heightInches)}</dd></div><div><dt>Wingspan</dt><dd>${height(p.wingspan)}</dd></div><div><dt>Schoolwork</dt><dd>${rate(p.grades)}</dd></div><div><dt>Year</dt><dd>${p.redshirted ? "Redshirt " : ""}${["", "Freshman", "Sophomore", "Junior", "Senior"][p.year]}</dd></div></dl>
+      ${p.oneAndDone && p.year === 1 ? "<p><b>Plans on one season, then the draft.</b></p>" : ""}${p.sits ? "<p><b>Sitting out this season after a second transfer.</b></p>" : p.transfers ? '<p class="small muted">Has used his one free transfer. Another would cost him a season.</p>' : ""}${archetypeHtml(p, t)}${p.past.length ? `<p class="small">Overall by year: ${[...p.past, p.overall].join(" → ")}</p>` : ""}${h ? hurtHtml(h) : ""}${t.id === C.teamId ? studentHtml(p) : ""}<div class="grid2 keep" style="margin-top:14px">${block("Offense", RATING_GROUPS.offense)}${block("Defense", RATING_GROUPS.defense)}${block("Physical", RATING_GROUPS.physical)}${block("Other", RATING_GROUPS.other)}</div>`)}
       ${positionsCard(p, t.id === C.teamId)}${x ? card("This season", `${["stats", "advanced"].map(v => tbl(STAT_COLS[v].map(([a, n]) => [a, n]), [STAT_COLS[v].map(([, , f]) => f(x))], "one")).join("")}`, `<span class="small muted">${plural(x.gp, "game")}, ${plural(x.gs, "start")}</span>`) : ""}`;
   },
   team() {
@@ -383,6 +384,8 @@ const MESSAGES = {
   promise: m => { const show = v => (m.about === "minutes" ? `${Math.round(v)} minutes a game` : `${Math.round(100 * v)}% of the offense`);
     return `<p>You promised ${esc(m.name)} ${show(m.target)}. He got ${show(m.now)}.</p><p class="${m.kept ? "good" : "bad"}">${m.kept ? "“Thanks for keeping your word, Coach.”" : "“You gave me your word.” He won’t forget it quickly."}</p>`; },
   awards: m => `${m.you?.length ? `<p class="good"><b>You:</b> ${m.you.join(", ")}</p>` : ""}${m.mine.length ? m.mine.map(x => `<p><b>${esc(x.name)}:</b> ${x.won.join(", ")}</p>`).join("") : "<p>None of your players won anything this year.</p>"}${awardsHtml(m.award)}`,
+  classes: m => `<p>Fall grades come out on ${dateOf(C, ACADEMICS.grades)}. Anyone who fails can’t play until he has put it right. You have ${ACADEMICS.tutors} tutors, and ${C.tutors.length} ${C.tutors.length === 1 ? "is" : "are"} taken.</p>${m.list.map(x => { const p = careerTeam(C).players.find(y => y.id === x.id); return `<div class="row"><span>${nameOr(x)} <span class="small ${x.danger ? "bad" : "muted"}">${x.danger ? "in danger of failing" : "shaky"}</span></span>${p && C.season.day <= ACADEMICS.grades && m.year === C.startYear ? tutorBtn(p) : ""}</div>`; }).join("")}`,
+  grades: m => `${m.list.map(x => `<p>${nameOr(x)} can’t play ${x.until > 900 ? "for the rest of the season" : `until ${dateOf(C, x.until)}`}.</p>`).join("")}${m.back.length ? `<p class="good">${m.back.map(nameOr).join(", ")} passed and can play again.</p>` : ""}`,
   spring: m => { const line = (x, more) => `<p>${nameOr(x)} <span class="small muted">${POSITION_NAMES[x.position]}, ${YEARS[x.year]}</span> ${rate(x.overall)}${more ? ` <span class="small">${more}</span>` : ""}</p>`, none = "<p>Nobody.</p>", picked = x => (x.pick ? `Drafted, pick ${x.pick}` : "Not drafted");
     return `<div class="grid2"><div>${m.signed ? `<h3>Recruits signed</h3>${m.signed.map(x => `<p>${nameOr(x)} <span class="small muted">${POSITION_NAMES[x.position]}, ${STATES[x.home][0]}</span> ${starsHtml(x.stars)}</p>`).join("") || none}` : ""}<h3>Joined as transfers</h3>${m.joined.map(x => line(x, `from ${esc(x.school)}${x.sits ? ", sits out this season" : ""}`)).join("") || none}<h3>Transferred out</h3>${m.transferred.map(x => line(x, x.to ? `to ${esc(x.to)}` : "no school found")).join("") || none}</div>
       <div><h3>Left for the draft</h3>${m.drafted.map(x => line(x, picked(x))).join("") || none}<h3>Graduated</h3>${m.graduated.map(x => line(x, x.pick ? picked(x) : "")).join("") || none}</div></div>
@@ -423,6 +426,20 @@ function happyTable(t) {
       return [`${playerBtn(p)}${captainOf(C) === p.id ? ' <span class="chip">Captain</span>' : ""}`, POSITION_NAMES[p.position], yearHtml(p), `${rate(h.score)} <small class="muted">${happyWord(h.score).toLowerCase()}</small>`, CARES[p.cares].name, h.out ? "–" : fx(h.minutes), fx(h.expects, 0), b ? PART_WORDS[b] : "–", pr ? promiseText(pr) : "–"]; }))}`;
 }
 const promiseText = pr => (pr.kind === "minutes" ? `${pr.target} minutes a game` : `${Math.round(100 * pr.target)}% of the offense`) + (pr.next ? ", from next season" : `, by ${dateOf(C, pr.due)}`);
+/* ---------- school ---------- */
+const studentWord = v => (v >= ACADEMICS.danger ? "in danger of failing" : v >= ACADEMICS.shaky ? "shaky" : "fine");
+const tutorBtn = (p, short = false) => { const on = C.tutors.includes(p.id); return `<button class="btn sm" data-a="tutor" data-v="${p.id}:${on ? 0 : 1}" aria-label="${on ? "Stop tutoring" : "Tutor"} ${esc(p.name)}">${short ? (on ? "Stop" : "Tutor") : on ? "Stop tutoring" : "Give him a tutor"}</button>`; };
+const untilText = day => (day > 900 ? "for the rest of the season" : `until ${dateOf(C, day)}`);
+function studentHtml(p) {
+  const day = sittingFor(C, p); if (day) return `<p class="bad"><b>Failed his classes.</b> Can’t play ${untilText(day)}.</p>`;
+  const v = failChance(careerTeam(C), p, C.tutors.includes(p.id)); return v < ACADEMICS.shaky && !C.tutors.includes(p.id) ? "" : `<div class="row"><span>His grades are <b class="${v >= ACADEMICS.danger ? "bad" : ""}">${studentWord(v)}</b>${C.tutors.includes(p.id) ? " with a tutor" : ""}.</span>${tutorBtn(p)}</div>`;
+}
+function classTable(t) {
+  const list = [...t.players.filter(p => sittingFor(C, p)).map(p => ({ player: p, day: sittingFor(C, p) })), ...classroom(C).filter(x => !sittingFor(C, x.player))];
+  return `<p class="small muted">Your school’s academics are ${rate(academicsOf(t))}. A demanding school attracts players who care about their education, and makes it harder to stay eligible. Fall grades come out on ${dateOf(C, ACADEMICS.grades)}, and spring grades in the summer. Tutors: ${C.tutors.length} of ${ACADEMICS.tutors} used.</p>
+    ${tbl([["Player"], ["Tutor", "", "l"], ["Grades", "", "l"], ["Work", "How good a student he is, 1 to 99"], ["YR", "Year", "nw"]], list.map(x => [playerBtn(x.player), x.day ? "–" : tutorBtn(x.player, true), x.day ? `<span class="bad">Can’t play ${untilText(x.day)}</span>` : `<span class="${x.chance >= ACADEMICS.danger ? "bad" : ""}">${studentWord(x.chance)[0].toUpperCase()}${studentWord(x.chance).slice(1)}</span>`, rate(x.player.grades), yearHtml(x.player)]))}`;
+}
+const ineligibleCard = () => { const l = careerTeam(C).players.filter(p => sittingFor(C, p)); return l.length ? card("Ineligible", l.map(p => `<p>${playerBtn(p)} failed his classes and can’t play ${untilText(sittingFor(C, p))}.</p>`).join("")) : ""; };
 /* ---------- positions ---------- */
 /* Where a player can play. For yours, buttons to practice a position or make it his own. */
 function positionsCard(p, ours) {
@@ -504,7 +521,7 @@ function outlookCard() {
 }
 /* Year in school, with RS for someone who has redshirted. */
 const yearHtml = p => `${p.redshirted ? "RS " : ""}${YEARS[p.year]}`;
-const outChip = p => (p.sits ? '<span class="chip">Sits out</span>' : C.redshirts.includes(p.id) ? '<span class="chip">Redshirt</span>' : '<span class="chip out">Out</span>');
+const outChip = p => (p.sits ? '<span class="chip">Sits out</span>' : C.redshirts.includes(p.id) ? '<span class="chip">Redshirt</span>' : sittingFor(C, p) ? '<span class="chip out">Ineligible</span>' : '<span class="chip out">Out</span>');
 function redshirtHtml(p) {
   if (C.redshirts.includes(p.id)) return `<button class="btn sm" data-a="redshirt" data-v="${p.id}:0" aria-label="End ${esc(p.name)}’s redshirt">Sitting out</button>`;
   const no = redshirtProblem(C, p);

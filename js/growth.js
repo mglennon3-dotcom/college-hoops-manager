@@ -235,6 +235,7 @@ function newPlayer(league, id, name, position, quality, grade, rng = new Rng(`re
   addLeadershipTo(league.seed, p);
   addClutchTo(league.seed, p);
   addCaresTo(league.seed, p);
+  addGrades(league.seed, p);
   addPotential(new Rng(`growth|${league.seed}|${id}`), p);
   p.past = [];
   return p;

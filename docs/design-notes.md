@@ -41,7 +41,7 @@ and periods of time.
 
 **Build order, set by the project owner:** the first list is done (packages, staff, injuries, season mode, live
 coaching, facilities, momentum, new ratings and archetypes, player growth). Player happiness, the draft and transfers out are
-done as well. Finances, recruiting, choosing transfers and rivalries are done too. Hiring staff, conference moves and playing out of position are done too. Next: academics.
+done as well. Finances, recruiting, choosing transfers and rivalries are done too. Hiring staff, conference moves and playing out of position are done too. Academics is done as well.
 
 ## Recruiting (built)
 
@@ -119,7 +119,7 @@ different schools get one each year, a third of them two years running, and more
 - What recruits hear about you: promises kept, players improved against other schools, and players drafted, each from 1 to 99.
 - Decision day shows up to three hats and what settled it.
 
-Not built: academics.
+
 
 ## Rivalries (built)
 
@@ -130,12 +130,12 @@ and fights over recruits or transfers, falls a little after routs, and cools eac
 each, and about half of the first ones last. Rival games draw up to 30% more fans, matter more to fan interest, and please or annoy boosters
 (`js/rivals.js`). A hot rival in another conference is on the schedule once a year.
 
-## What players want (built, except academics)
+## What players want (built)
 
 **Decided by the project owner:** each player has his own motivations, which drive both the school he
 picks and whether he transfers. Some are motivated by money and go wherever it is, some want to stay
 close to home, and some are very loyal and will not want to transfer. Some chase a championship and lean toward
-contenders, and some transfer for a bigger role in the offense. Academics (below) is another.
+contenders, and some transfer for a bigger role in the offense. Some care most about their education (see Academics).
 Staying close to home needs a place on the map for schools and players.
 
 ## Spring: the draft and transfers (built)
@@ -531,12 +531,23 @@ upgrade adds 25.
 One project at a time, with conditions such as how full the arena is. The program finds 20% of an arena project (10% of a
 new building) and half of a room, and the school pays the rest. Other schools renovate and add seats by themselves.
 
-## Academics (not built)
+## Academics (built, `js/academics.js`)
 
 **Decided by the project owner:** each school has one academic rating covering both its level and
 how much it values academics. Recruits who care about school lean toward higher-rated ones, and a
-demanding school may find it harder to keep players eligible. Little changes until recruiting
-exists.
+demanding school may find it harder to keep players eligible.
+
+How it works. The sizes are my estimates; I have no figures for how often college players fail a term.
+
+- **Schools** have an academic rating, 50 on average. One conference, Ivory Tower, is far above the rest. It doesn't change over the years.
+- **Players** have a schoolwork rating. Good students are a bit more common at demanding schools and among players who care about education.
+- **Recruits.** "A good education" is the thing about 8% of players care about most, and some others care about it second. They lean to better schools as
+  recruits, as transfers, and in how happy they are. Nobody else minds.
+- **Grades** come out in the week before Christmas and in the spring. About 2.5% of players fail in the fall, which is about one player every three years at an ordinary school,
+  and more than one every other year at a demanding one (70 or better). No school loses more than two at once.
+- **Failing** costs about four weeks, or the rest of the season three times in ten. A player who fails in the spring sits until the next fall grades.
+- **Tutors.** Warnings come a month before the fall grades. The coach has four tutors, who cut the chance of failing by about three quarters. They cost nothing but the choice.
+- It works the same at every school, though other schools have no tutors.
 
 ## Finances (built)
 

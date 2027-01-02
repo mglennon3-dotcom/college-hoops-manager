@@ -66,7 +66,7 @@ function measured(t) {
     pts2: 2 * (perGame('fgm') - perGame('tpm')), pts3: 3 * perGame('tpm'),
     crowd: g('crowdTotal') / g('crowdGames'),
     ...Object.fromEntries(['crowdMedian', 'crowdTop', 'fillTop', 'fillRest'].map((k) => [k, g(k) / g('seasons')])),
-    bestMargin: g('bestMargin') / g('seasons'), worstMargin: g('worstMargin') / g('seasons'),
+    topScorer: g('topScorer') / g('seasons'), bestMargin: g('bestMargin') / g('seasons'), worstMargin: g('worstMargin') / g('seasons'),
     ...Object.fromEntries(Object.keys(t).filter((k) => k.endsWith('Sd')).map((k) => [k, g(k) / g('seasons')])),
   };
 }

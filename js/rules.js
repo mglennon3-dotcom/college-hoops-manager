@@ -114,6 +114,8 @@ const TUNING = {
   assisterSkill: 0.55,
   // Who shoots
   usageSkill: 0.35,
+  /** A star can only want the ball so much more than an ordinary player, in deviations: it levels off towards this. Only in games with `share`. */
+  usageMost: 1.7,
   // Fatigue
   drainPerSecond: 0.00062,
   restPerSecond: 0.0016,

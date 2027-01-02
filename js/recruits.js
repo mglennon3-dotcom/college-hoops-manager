@@ -148,6 +148,7 @@ function fitParts(p, t, mates, offer = {}) {
     money: clamp(0.5 + 0.9 * ((offer.nil ?? 1) - 1), 0, 1.2),
     home: clamp(closeness(p, t) * 1.15, 0, 1),
     loyal: 0.5,
+    academics: 0.5 + 0.5 * academicPull(t),
     ahead: ahead.sort((a, b) => b.overall - a.overall)[0] ?? null, star,
   };
 }

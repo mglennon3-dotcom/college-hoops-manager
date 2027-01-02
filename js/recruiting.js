@@ -201,6 +201,7 @@ function recruitThoughts(c, r) {
   if (f.title > 0.62) add('title', true, 'You win a lot'); else if (f.title < 0.45) add('title', false, 'He doubts he’d win a title with you');
   if (b.plan) add('growth', true, weakest(r) === b.plan ? 'Your development plan is just what he needs' : 'You have a plan to make him better'); else if (f.growth > 0.56) add('growth', true, 'Players get better here'); else if (f.growth < 0.44) add('growth', false, 'He isn’t sure he’d improve here');
   if (miles < 250) add('home', true, 'Close to home'); else if (miles > 900) add('home', false, `${miles.toLocaleString('en-US')} miles from home`);
+  if ((r.cares === 'academics' || r.second === 'academics') && Math.abs(f.academics - 0.5) > 0.12) add('academics', f.academics > 0.5, f.academics > 0.5 ? 'He’d get a good education here' : 'He wants a better school');
   const nil = offerNil(c, r, b); if (nil > 1.1) add('money', true, 'Your money is better than most'); else if (nil < 0.85) add('money', false, 'Others would pay him more');
   if (b.ear) add(r.cares, true, `You’ve won over ${EARS[r.ear].name === 'nobody but himself' ? 'the man himself' : EARS[r.ear].name}`); else if (r.ear && knowsEar(c, r) && r.ear !== 'self') add(r.second, false, `You haven’t won over ${EARS[r.ear].name} yet`);
   if (knowsStory(c, r)) { const pull = storyPull(r, t, f, b.bond) + (b.offer ? STORIES[r.story]?.offered ?? 0 : 0); if (Math.abs(pull) >= 0.8) add(r.second, pull > 0, pull > 0 ? 'His story points to you' : 'His story points somewhere else'); }

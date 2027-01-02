@@ -17,7 +17,7 @@ function play({ seed, years }) {
     const players = league.teams.flatMap((t) => t.players), o = players.map((p) => p.overall).sort((a, b) => a - b), str = league.teams.map(rosterStrength).sort((a, b) => a - b);
     const margin = league.teams.map((t) => { const r = s.records[t.id]; return (s.teamStats[t.id].us.pts - s.teamStats[t.id].them.pts) / (r.wins + r.losses); });
     const by = (n) => mean(players.filter((p) => p.year === n).map((p) => p.overall));
-    rows.push({ overall: mean(o), top: at(o, 0.99), best: o.at(-1), strength: mean(str), strengthSd: sd(str), bestTeam: str.at(-1), marginSd: sd(margin), pts: mean(league.teams.map((t) => s.teamStats[t.id].us.pts / (s.records[t.id].wins + s.records[t.id].losses))),
+    rows.push({ overall: mean(o), top: at(o, 0.99), best: o.at(-1), strength: mean(str), strengthSd: sd(str), bestTeam: str.at(-1), marginSd: sd(margin), scorer: Math.max(...players.map((p) => s.stats[p.id]).filter((x) => x?.gp >= 20).map((x) => x.pts / x.gp)), pts: mean(league.teams.map((t) => s.teamStats[t.id].us.pts / (s.records[t.id].wins + s.records[t.id].losses))),
       years: [1, 2, 3, 4].map(by), seed: s.cups.national.field.find((f) => f.teamId === s.cups.national.champion).seed, strengthCoach: mean(players.map((p) => p.ratings.strength)), iq: mean(players.map((p) => p.ratings.iq)), three: mean(players.map((p) => p.ratings.three)), usage: mean(players.map((p) => p.ratings.usage)) });
     for (const p of players) if (p.year === 4 && classes.has(p.id)) ended.push([p.stars, classes.get(p.id), p.overall, p.hidden.pace]);
     gains.push(...players.filter((p) => p.year < 4).map((p) => p.gain ?? 0));
@@ -44,8 +44,8 @@ else (async () => {
   const avg = (y, k) => mean(runs.map((r) => r.rows[y][k]));
   const senior = ended.map((e) => e[2]), good = q(senior, 0.9);
   const text = ["# Player growth", "", `Written by \`node tools/years.js\`. ${a.leagues} leagues, ${a.years} full seasons each. There is no real-world source for the growth numbers yet; they are my estimates, checked for staying steady.`, "",
-    "## Do rosters hold steady?", "", "| Season | Average overall | Top 1% | Best player | Average team | Spread of teams | Best team | Spread of scoring margin | Points | Freshmen | Sophomores | Juniors | Seniors |", "|---:|" + "---:|".repeat(12),
-    ...Array.from({ length: +a.years }, (_, y) => `| ${y + 1} | ${["overall", "top", "best", "strength"].map((k) => f(avg(y, k))).join(" | ")} | ${f(avg(y, "strengthSd"), 2)} | ${f(avg(y, "bestTeam"))} | ${f(avg(y, "marginSd"), 2)} | ${f(avg(y, "pts"))} | ${[0, 1, 2, 3].map((i) => f(mean(runs.map((r) => r.rows[y].years[i])))).join(" | ")} |`), "",
+    "## Do rosters hold steady?", "", "| Season | Average overall | Top 1% | Best player | Average team | Spread of teams | Best team | Spread of scoring margin | Top scorer | Points | Freshmen | Sophomores | Juniors | Seniors |", "|---:|" + "---:|".repeat(13),
+    ...Array.from({ length: +a.years }, (_, y) => `| ${y + 1} | ${["overall", "top", "best", "strength"].map((k) => f(avg(y, k))).join(" | ")} | ${f(avg(y, "strengthSd"), 2)} | ${f(avg(y, "bestTeam"))} | ${f(avg(y, "marginSd"), 2)} | ${f(avg(y, "scorer"))} | ${f(avg(y, "pts"))} | ${[0, 1, 2, 3].map((i) => f(mean(runs.map((r) => r.rows[y].years[i])))).join(" | ")} |`), "",
     `Real teams’ season scoring margins have a spread of about 6.5 (see calibration.md, which checks a new league’s first season). In the last season here it’s ${f(avg(+a.years - 1, "marginSd"))}, so after several years ours are somewhat further apart than real teams.`, "",
     `A class has about ${f(mean(runs.map((r) => r.size)), 0)} players.`, "",
     "## Who leaves each spring", "", (() => { const all = runs.flatMap((r) => r.springs), m = (k) => mean(all.map((x) => x[k])); return [

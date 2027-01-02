@@ -36,7 +36,9 @@ Play people out of position, and teach them new ones.
 
 The History tab keeps every pro draft, the season awards, your record and your players’ career totals.
 
-**Not in yet:** academics. Decisions already made are in
+Every school has an academic rating. Demanding ones draw players who care about their education, and find it harder to keep them eligible.
+
+The decisions behind all of this are in
 [docs/design-notes.md](docs/design-notes.md).
 
 ## Play it
@@ -71,6 +73,7 @@ GitHub Pages serves the main branch as it is, so pushing to main publishes.
 | `js/skills.js` | Archetypes, physical and mental ratings, teammate chemistry |
 | `js/spots.js` | Comfort at each position, who plays where, learning a new one |
 | `js/growth.js` | Growth, potential, stars, redshirts and new classes |
+| `js/academics.js` | Schools’ academics, grades and who can’t play |
 | `js/people.js`, `js/portal.js` | Happiness, and the draft and transfers each spring |
 | `js/season.js` | Ratings, schedule, tournaments, and a season that plays a day at a time |
 | `js/link.js` | Links that replay an exhibition game |

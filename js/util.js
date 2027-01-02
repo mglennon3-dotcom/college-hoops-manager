@@ -144,4 +144,4 @@ const dev = (r) => (r - 50) / 10;
 const POSITION_NAMES = ['', 'PG', 'SG', 'SF', 'PF', 'C'];
 
 /** Bump whenever a change would make an old seed play out differently. Shared links carry it. */
-const ENGINE_VERSION = 7;
+const ENGINE_VERSION = 8;

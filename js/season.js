@@ -342,7 +342,7 @@ const STAT_KEYS = ['pts', 'fgm', 'fga', 'tpm', 'tpa', 'ftm', 'fta', 'orb', 'drb'
 
 /** simulateGame's options for a game in the records, so any game can be shown again. */
 const replayOptions = (g) => ({
-  seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions), packages: g.packages, orders: g.orders, edge: g.edge, rooms: g.rooms, form: g.form, clutch: g.clutch, skills: g.skills, spots: g.spots,
+  seed: g.seed, neutral: g.neutral, out: new Set(g.out), conditions: new Map(g.conditions), packages: g.packages, orders: g.orders, edge: g.edge, rooms: g.rooms, form: g.form, clutch: g.clutch, skills: g.skills, spots: g.spots, share: g.share,
 });
 
 /**
@@ -355,6 +355,7 @@ const replayOptions = (g) => ({
  *   state.stats     player id -> {gp, gs, sec, pm, ...STAT_KEYS}
  *   state.teamStats team id -> {us, them: STAT_KEYS, poss}
  *   state.cases     who is hurt
+ *   state.failed    who failed his classes: player id -> the first day he can play again (js/academics.js)
  *   state.cups      every tournament so far, by id
  *   state.interest  team id -> fan interest, 1-99
  *   state.crowds    team id -> {games, total, seats, full} at home
@@ -414,7 +415,7 @@ class Season {
     const now = this.availability(f.day, today, home, away);
     for (const t of [home, away]) {
       for (const id of this.opts.redshirts?.(t) ?? []) now.out.add(id);
-      for (const p of t.players) if (p.sits) now.out.add(p.id);
+      for (const p of t.players) if (p.sits || cantPlay(s, p.id, f.day)) now.out.add(p.id);
       // Nobody takes the floor with fewer than seven: the least hurt play after all, then anyone else who was sitting.
       const going = () => t.players.filter((p) => !now.out.has(p.id)).length, hurt = [...now.out].filter((id) => t.players.some((p) => p.id === id && !p.sits));
       while (going() < Math.min(7, t.players.length) && hurt.length) now.out.delete(hurt.pop());
@@ -428,6 +429,7 @@ class Season {
       ...(!this.opts.without?.includes('form') && { clutch: true }),
       ...(!this.opts.without?.includes('skills') && { skills: true }),
       ...(!this.opts.without?.includes('spots') && { spots: true }),
+      ...(!this.opts.without?.includes('share') && { share: true }),
       out: [...now.out], conditions: [...now.conditions],
       ...(!f.neutral && gameCrowd(home, away, f, s.interest[f.home], seed, rivalPull(this.opts.heat?.(f.home, f.away) ?? 0, RIVALRY.crowd))),
       ...(f.cup && { cup: f.cup, round: f.round }), ...(plan.packages && { packages: plan.packages }), ...(plan.orders && { orders: plan.orders }),

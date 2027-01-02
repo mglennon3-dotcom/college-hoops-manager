@@ -3,7 +3,7 @@
    No page access here, so tools/test can play whole careers.
 
    A career is plain data: {v, id, engine, coach, teamId, startYear, league, season (see Season), orders, packages,
-   training (player id -> what he works on, see FOCUS), learning (player id -> a position he's practicing), redshirts (ids sitting out this
+   training (player id -> what he works on, see FOCUS), learning (player id -> a position he's practicing), tutors (ids with a tutor), redshirts (ids sitting out this
    season), inbox (messages, newest first: {id, year, day, kind, title, read, ...}),
    moods and promises (js/talks.js), plan (how to fill open spots: staff, freshmen or transfers), spring (the weeks after
    the season: {stage, list, report}),
@@ -14,7 +14,7 @@
    book (js/history.js)}. While you coach a game it also has
    live: {game, calls}, the game's id and every call made so far. The league is stored rather than
    rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
-const SAVE_VERSION = 15;
+const SAVE_VERSION = 16;
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
 const MIGRATIONS = {
   // Arenas and fan interest.
@@ -82,6 +82,11 @@ const MIGRATIONS = {
   13: c => { startBook(c); return { ...c, v: 14 }; },
   // More awards, and recruits who notice them.
   14: c => { fillBook(c); return { ...c, v: 15 }; },
+  // Academics. A season past the grades has nobody failing.
+  15: c => {
+    addAcademics(c.league); for (const p of [...Object.values(c.season.gone ?? {}), ...(c.recruiting.class ?? []), ...(c.recruiting.next ?? [])]) addGrades(c.league.seed, p);
+    return { ...c, v: 16, tutors: [] };
+  },
 };
 const NEWS_KEPT = 60;
 
@@ -101,7 +106,7 @@ function newCareer({ id, coach, teamId, league, startYear = 2026 }) {
     v: SAVE_VERSION, id, engine: ENGINE_VERSION, coach, teamId, startYear, league, season: Season.start(league, `${id}|${startYear}`),
     orders: { starters: [], time: {}, style: { pace: step(team.style.pace), threes: step(team.style.threes), crashBoards: step(team.style.crashBoards), pressure: step(team.style.pressure) },
       stars: 0, depth: 0, foulCaution: 0, foulUpThree: null },
-    packages: { ...team.packages }, captain: null, training: {}, learning: {}, redshirts: [], inbox: [], moods: {}, promises: [], plan: "best", spring: null, decisions: {}, stopForInjuries: true, news: [], history: [], book: freshBook(),
+    packages: { ...team.packages }, captain: null, training: {}, learning: {}, tutors: [], redshirts: [], inbox: [], moods: {}, promises: [], plan: "best", spring: null, decisions: {}, stopForInjuries: true, news: [], history: [], book: freshBook(),
   };
   startMoney(c); c.standing = freshStanding();
   startContracts(c);
@@ -232,6 +237,7 @@ function playCareerDay(c, season) {
     note(`${us > them ? "Beat" : "Lost to"} ${opp} ${us}–${them}${g.overtimes ? " in overtime" : ""}${g.round ? ` (${cupName(c, g.cup)}, ${g.round})` : ""}`, { game: g.id, good: us > them });
   }
   recruitingDay(c, today.day);
+  const grades = schoolDay(c, today.day);
   if (c.season.day === 60) refreshMarket(c);
   for (const g of today.games) careerRivalry(c, g);
   const hurt = today.injuries.filter(i => i.teamId === c.teamId);
@@ -249,7 +255,7 @@ function playCareerDay(c, season) {
   }
   if (!c.season.done && c.season.day % TALK.every === 0) { checkPlayers(c); boosterMoods(c); }
   if (c.season.done && !before.done) openSpring(c);
-  return { games, hurt };
+  return { games, hurt, grades };
 }
 const cupName = (c, id) => c.season.cups[id]?.name ?? "Tournament";
 /** The postseason tournament you're in, if any. */
@@ -258,7 +264,7 @@ const ordinal = n => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "
 
 /**
  * A step-by-step sim towards a target from simOptions. step() plays a day and returns null to carry on,
- * or why it stopped: {reason: "arrived" | "injury" | "over", player}.
+ * or why it stopped: {reason: "arrived" | "injury" | "grades" | "over", player, text}.
  */
 function simulation(c, target) {
   openSeason(c);
@@ -277,6 +283,7 @@ function simulation(c, target) {
       // Only injuries that cost real time to someone you lean on are worth stopping for.
       const key = c.stopForInjuries && target !== "game" ? result.hurt.find(i => i.days >= 8 && isRegular(c, i.playerId)) : null;
       if (key) return { reason: "injury", player: key };
+      if (c.stopForInjuries && target !== "game" && result.grades) return { reason: "grades", text: result.grades };
       if (arrived(result)) return { reason: "arrived" };
       // Nothing of yours is left to wait for.
       if (target === "game" && !nextGame(c) && s.selection) return { reason: "arrived" };
@@ -319,13 +326,14 @@ function nextSeason(c) {
   const moved = movesSummer(c, c.startYear - 1);
   for (const p of team.players) { const pos = c.learning[p.id]; if (pos && learnSpots(p, { practicing: pos, teaching: team.staff.development.ratings.positionTraining, summer: true })[pos]) (summer.learned ??= []).push({ id: p.id, name: p.name, pos, now: comfortAt(p, pos) }); }
   c.learning = keepHere(c.learning); if (Object.keys(c.orders.spots ?? {}).some(id => !here.has(id))) c.orders.spots = {};
-  c.training = keepHere(c.training); c.redshirts = []; c.spring = null;
+  c.tutors = c.tutors.filter(id => here.has(id)); c.training = keepHere(c.training); c.redshirts = []; c.spring = null;
   c.moods = Object.fromEntries(Object.entries(keepHere(c.moods)).map(([id, m]) => [id, { v: m.v / 2, patience: 0 }]));
   // Promises made in the spring start now.
   c.promises = c.promises.filter(x => x.next && here.has(x.id)).map(x => ({ ...x, next: false }));
   c.orders.starters = c.orders.starters.filter(id => here.has(id)); c.orders.time = keepHere(c.orders.time);
   if (!here.has(c.captain)) c.captain = null;
   Object.assign(c, { season: Season.start(c.league, `${c.id}|${c.startYear}`, interest), decisions: {}, news: [], engine: ENGINE_VERSION });
+  springGrades(c);
   // The schedule comes first: the school's goal depends on it.
   careerSeason(c).add(buildSchedule(c.league, c.season.seed, rivalDates(c.league, c.startYear))); c.season.ready = true;
   openRecruiting(c); refreshMarket(c);
@@ -369,6 +377,38 @@ const INBOX_KEPT = 40;
 function send(c, message) {
   const id = 1 + Math.max(0, ...c.inbox.map(m => m.id));
   c.inbox.unshift({ id, year: c.startYear, day: c.season.day, read: false, ...message }); c.inbox.length = Math.min(c.inbox.length, INBOX_KEPT);
+}
+/* ---------- school ---------- */
+/** Your players' odds this term, worst first: [{player, chance, tutor}]. Nobody who's sitting for his grades already. */
+const classroom = c => careerTeam(c).players.filter(p => !sittingFor(c, p)).map(p => ({ player: p, chance: failChance(careerTeam(c), p, c.tutors.includes(p.id)), tutor: c.tutors.includes(p.id) })).sort((a, b) => b.chance - a.chance);
+/** When he can play again if he's failing: a day, or null. */
+const sittingFor = (c, p) => { const day = nextGame(c)?.day ?? c.season.day; return cantPlay(c.season, p.id, day) ? c.season.failed[p.id] : null; };
+/** Gives a player a tutor, or takes him away. Returns why not, or "". */
+function setTutor(c, id, on) {
+  if (!on) { c.tutors = c.tutors.filter(x => x !== id); return ""; }
+  if (c.tutors.length >= ACADEMICS.tutors) return `You have ${ACADEMICS.tutors} tutors.`;
+  if (!c.tutors.includes(id)) c.tutors.push(id); return "";
+}
+/** Warnings before the fall grades, and the grades themselves. Returns what's worth stopping for, or "". */
+function schoolDay(c, day) {
+  const A = ACADEMICS, team = careerTeam(c);
+  if (day === A.warn) {
+    const list = classroom(c).filter(x => x.chance >= A.shaky && !x.tutor); if (!list.length) return "";
+    send(c, { kind: "classes", title: "Grades are coming", list: list.map(x => ({ id: x.player.id, name: x.player.name, danger: x.chance >= A.danger })) });
+    return list.some(x => x.chance >= A.danger) ? `${list[0].player.name} is in danger of failing. A tutor would help` : "";
+  }
+  if (day !== A.grades) return "";
+  const failed = termGrades(c.league, c.season.seed, "fall", c.tutors, c.season.failed), ours = team.players.filter(p => p.id in failed), back = team.players.filter(p => c.season.failed?.[p.id] === A.grades);
+  c.season.failed = { ...c.season.failed, ...failed };
+  if (ours.length || back.length) send(c, { kind: "grades", title: ours.length ? `${ours.map(p => p.name).join(" and ")} failed ${ours.length === 1 ? "his" : "their"} classes` : "Back in good standing", list: ours.map(p => ({ id: p.id, name: p.name, until: failed[p.id] })), back: back.map(p => ({ id: p.id, name: p.name })) });
+  for (const p of ours) c.news.unshift({ day, text: `${p.name} failed his classes and can’t play`, good: false });
+  return ours.length ? `${ours.map(p => p.name).join(" and ")} failed ${ours.length === 1 ? "his" : "their"} classes and can’t play` : "";
+}
+/** Spring grades, which count from the next season's first game. Freshmen haven't had any. */
+function springGrades(c) {
+  const failed = termGrades(c.league, c.season.seed, "spring", c.tutors), ours = careerTeam(c).players, new_ = new Set(c.league.teams.flatMap(t => t.players).filter(p => !p.past.length).map(p => p.id));
+  c.season.failed = Object.fromEntries(Object.entries(failed).filter(([id]) => !new_.has(id)));
+  const mine = ours.filter(p => p.id in c.season.failed); if (mine.length) send(c, { kind: "grades", title: `${mine.map(p => p.name).join(" and ")} failed ${mine.length === 1 ? "his" : "their"} spring classes`, list: mine.map(p => ({ id: p.id, name: p.name, until: ACADEMICS.grades })), back: [] });
 }
 /* ---------- redshirts ---------- */
 /** Why a player can't redshirt this season, or "". Once in a career, and only if he hasn't played, or is out for the season after a few games. */
@@ -452,7 +492,7 @@ function switchProblem(c, p, pos) {
 const SWITCH_AT = 80;
 function switchPosition(c, id, pos) { const p = roster(c).find(x => x.id === id), no = switchProblem(c, p, pos); if (no) return no; movePosition(p, pos); delete c.learning[id]; c.orders.spots = {}; return ""; }
 /** Who can play the next game, allowing for injuries and your calls on them. */
-const availablePlayers = c => { const out = new Set([...c.redshirts, ...roster(c).filter(p => p.sits).map(p => p.id), ...hurtList(c).filter(h => !h.plays).map(h => h.player.id)]); return careerTeam(c).players.filter(p => !out.has(p.id)); };
+const availablePlayers = c => { const out = new Set([...c.redshirts, ...roster(c).filter(p => p.sits || sittingFor(c, p)).map(p => p.id), ...hurtList(c).filter(h => !h.plays).map(h => h.player.id)]); return careerTeam(c).players.filter(p => !out.has(p.id)); };
 
 /* ---------- ratings and stats ---------- */
 /** Current strength of every team, best first: {id, net}. Starts from the rosters and leans on results as they come in. */

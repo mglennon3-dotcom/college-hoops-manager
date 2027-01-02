@@ -143,6 +143,8 @@ class Game {
     this.skills = opts.skills ?? false;
     /** Players have a comfort at every position. Older games are played again without. */
     this.spots = opts.spots ?? false;
+    /** Defenses load up on a star, so the ball spreads out more. Older games are played again without. */
+    this.share = opts.share ?? false;
     this.events = opts.log ? [] : undefined;
     this.live = opts.live ?? false;
     this.done = false;
@@ -602,7 +604,7 @@ class Game {
   }
   // ---------------------------------------------------------- turnovers and fouls
   turnover(off, def) {
-    const who = this.weighted(off.floor, (l) => exp(0.35 * l.usage + 0.3 * l.pass - 0.35 * l.handle));
+    const who = this.weighted(off.floor, (l) => exp(0.35 * this.wantsBall(l) + 0.3 * l.pass - 0.35 * l.handle));
     who.line.tov++;
     const roll = this.rng.next();
     if (roll < TUNING.stealShare) {
@@ -690,9 +692,11 @@ class Game {
     return this.period >= this.rules.periods && this.clock <= TUNING.clutch.seconds
       && Math.abs(this.home.box.score - this.away.box.score) <= TUNING.clutch.margin;
   }
+  /** How much a player looks for his shot. Above average, each step counts for less than the one before. */
+  wantsBall(l) { const u = l.usage; return this.share && u > 0 ? TUNING.usageMost * (1 - exp(-u / TUNING.usageMost)) : u; }
   pickShooter(off) {
     const ball = this.isLate() ? TUNING.clutch.ball : 0;
-    return this.weighted(off.floor, (l) => exp(ball * l.clutch + TUNING.usageSkill * off.offense.stars * (1 + TUNING.orders.starFocus * (off.orders.stars ?? 0)) * l.usage));
+    return this.weighted(off.floor, (l) => exp(ball * l.clutch + TUNING.usageSkill * off.offense.stars * (1 + TUNING.orders.starFocus * (off.orders.stars ?? 0)) * this.wantsBall(l)));
   }
   /** The offense gets the ball to its best free-throw shooters when it expects a foul. */
   pickFouledHandler(off) {

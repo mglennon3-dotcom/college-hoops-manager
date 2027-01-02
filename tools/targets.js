@@ -4,6 +4,11 @@
  * `derived` ones are arithmetic on sourced numbers. Tolerances were set before tuning.
  */
 const SOURCES = {
+  LEAD: {
+    title: 'Wikipedia, List of NCAA Division I men’s basketball season scoring leaders (2009-10 to 2025-26)',
+    url: 'https://en.wikipedia.org/wiki/List_of_NCAA_Division_I_men%27s_basketball_season_scoring_leaders',
+    read: 'read through a summary of the page',
+  },
   NCAAATT: {
     title: 'NCAA, Men’s Basketball Attendance Records through 2025-26 (361 teams, 5,523 home games; median and top tenth worked out from the 353 team averages that could be read)',
     url: 'https://s3.amazonaws.com/fs.ncaa.org/Docs/stats/m_basketball_RB/Attend.pdf',
@@ -135,6 +140,7 @@ const TARGETS = [
   { key: 'fillRest', label: 'Seats filled, everyone else', group: 'Crowds', value: 0.456, tolerance: 0.05, digits: 1, percent: true, sources: ['FILL'] },
   // Averages of 2023-24, 2024-25 and 2025-26: spread 6.44, 6.49, 6.70; best 18.0, 20.5, 18.1; worst 22.3, 29.8, 20.5.
   { key: 'marginSd', label: 'Spread in season scoring margin', group: 'Differences between teams', value: 6.54, tolerance: 0.5, digits: 2, sources: ['TRM'], note: 'standard deviation across all teams, average of three seasons' },
+  { key: 'topScorer', label: 'Top scorer in the country, points a game', group: 'Differences between teams', value: 26.5, tolerance: 3.5, digits: 1, sources: ['LEAD'], note: 'average of 2009-10 to 2025-26; the range is how far single years went, 23.1 to 30.1' },
   { key: 'bestMargin', label: 'Best season scoring margin', group: 'Differences between teams', value: 18.9, tolerance: 3, digits: 1, sources: ['TRM'], note: 'average of three seasons; highest was +20.5' },
   { key: 'worstMargin', label: 'Worst season scoring margin', group: 'Differences between teams', value: -24.2, tolerance: 4, digits: 1, sources: ['TRM'], note: 'average of three seasons; lowest was −29.8' },
   // Standard deviations across the 364 teams. Allowed: 20% either way.
