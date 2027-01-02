@@ -4,7 +4,7 @@ const UI = {
   away: "", home: "", neutral: false, seed: "", offense: { away: "", home: "" }, defense: { away: "", home: "" },
   report: "", decisions: {}, open: {}, notice: "",
   screen: "careers", page: "home", who: null, stack: [], menu: false, confirm: null, conf: "all", find: "", choose: { state: "all", job: "all", offense: "all", sort: "strength" }, pick: null, coach: "",
-  group: "offense", rosterView: "stats", moneyView: "books", hireJob: "offense", hire: {}, fire: null, recruitTab: "hs", recruitView: "board", portalView: "portal", scout: { pos: "all", level: "mine" }, recfind: "", homeView: "today", book: { view: "program", year: null, stat: "pts" }, rec: { sort: "stars", stars: "all", pos: "all", state: "all", cares: "all", open: "open" }, port: { pos: "all", show: "real" }, standConf: null, cup: null, region: "0", more: {},
+  group: "offense", rosterView: "stats", moneyView: "books", hireJob: "offense", hire: {}, fire: null, recruitTab: "hs", recruitView: "board", portalView: "portal", scout: { pos: "all", level: "mine" }, recfind: "", homeView: "today", schedView: "games", planList: "rivals", planFind: "", book: { view: "program", year: null, stat: "pts" }, rec: { sort: "stars", stars: "all", pos: "all", state: "all", cares: "all", open: "open" }, port: { pos: "all", show: "real" }, standConf: null, cup: null, region: "0", more: {},
 };
 const LEAGUE = generateLeague("1");  // one fixed league for now, so links only need team names and a game seed
 const TEAMS = new Map(LEAGUE.teams.map(t => [t.id, t]));

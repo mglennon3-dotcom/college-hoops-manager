@@ -98,16 +98,17 @@ const emptyYear = () => ({ tickets: 0, merch: 0, gameday: 0, travel: 0, feesIn: 
 /** Once the schedule is out the school sets its goal, and boosters say what they want. */
 function openBooks(c) {
   if (c.money.goal) return;
-  c.money.goal = { wins: Math.max(3, Math.round(expectedWins(c) - 0.5)) };
+  c.money.goal = { wins: schoolGoal(c) };
   if (!c.season.done) askBoosters(c);
 }
-/** Regular-season wins the rosters point to. */
+const schoolGoal = (c) => Math.max(3, Math.round(expectedWins(c) - 0.5));
+/** Regular-season wins the rosters point to. The later days of a November tournament count as even games. */
 function expectedWins(c) {
   const s = c.season.strength ?? Object.fromEntries(c.league.teams.map((t) => [t.id, rosterStrength(t)]));
   return [...myGames(c), ...c.season.fixtures.filter((f) => mine(c, f))].filter((g) => !g.cup).reduce((t, g) => {
     const edge = 0.69 * LEAGUE_TUNING.pointsPerDeviation / 10 * (s[g.home] - s[g.away]) + (g.neutral ? 0 : 3), p = logistic(edge / 7.5);
     return t + (g.home === c.teamId ? p : 1 - p);
-  }, 0);
+  }, 0.5 * eventGamesLeft(c.season, c.teamId));
 }
 const regularWins = (c) => myGames(c).filter((g) => !g.cup && (g.home === c.teamId) === (g.homeScore > g.awayScore)).length;
 

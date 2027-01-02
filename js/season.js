@@ -90,8 +90,11 @@ function conferenceFixtures(rng, ids) {
     day: Math.round(last - (games - 1 - r) * SCHEDULE_TUNING.conferenceGap),
   })));
 }
-/** `dates` are games to play whatever else happens: [[home id, away id]] from different conferences. */
-function buildSchedule(league, seed, dates = []) {
+/**
+ * Everybody's regular season, as fixtures in order with `.events` on the list. `dates` are games to play whatever else happens:
+ * [[home id, away id, neutral]] from different conferences. `mine` is {teamId, event}: the November tournament you chose, or null for none.
+ */
+function buildSchedule(league, seed, dates = [], mine = null) {
   const rng = new Rng(`schedule|${seed}`);
   const conference = league.conferences.flatMap((c) => conferenceFixtures(rng, c.teamIds));
   const need = new Map(league.teams.map((t) => [t.id, SCHEDULE_TUNING.gamesPerTeam]));
@@ -111,14 +114,17 @@ function buildSchedule(league, seed, dates = []) {
     spend(away.id);
     nonconference.push({ home: home.id, away: away.id, neutral, day, kind: 'nonconference' });
   };
-  let day = 2; const busy = new Map(), by = new Map(league.teams.map((t) => [t.id, t]));
-  // Between two ordinary rounds, so nobody plays twice in a day.
-  for (const [h, a] of dates) { const n = Math.max(busy.get(h) ?? 0, busy.get(a) ?? 0); busy.set(h, n + 1); busy.set(a, n + 1); day = 10 + 12 * n; if (ok(by.get(h), by.get(a))) add(by.get(h), by.get(a), false); }
+  let day = 2; const by = new Map(league.teams.map((t) => [t.id, t])), count = new Map();
+  const events = makeEvents(league, seed, strength, mine), away = new Map(events.flatMap((e) => e.teams.map((id) => [id, e.day])));
+  for (const v of events) for (const a of v.teams) { for (const b of v.teams) if (a < b) played.add(`${a}|${b}`); for (let i = 0; i < 3; i++) spend(a); }
+  for (const [h, a, neutral] of dates) { const n = Math.max(count.get(h) ?? 0, count.get(a) ?? 0); day = 3 + (n * 5) % 50; if (need.get(h) > 0 && need.get(a) > 0 && ok(by.get(h), by.get(a))) { count.set(h, n + 1); count.set(a, n + 1); add(by.get(h), by.get(a), !!neutral); } }
   day = 0;
   for (let round = 0; round < 60; round++, day += SCHEDULE_TUNING.nonconferenceGap) {
-    const open = league.teams.filter((t) => need.get(t.id) > 0);
-    if (open.length < 2)
+    const open = league.teams.filter((t) => need.get(t.id) > 0 && !(away.get(t.id) <= day + 2 && away.get(t.id) + 4 >= day));
+    if (open.length < 2) {
+      if (league.teams.some((t) => need.get(t.id) > 0)) continue;
       break;
+    }
     if (rng.chance(SCHEDULE_TUNING.buyGameShare)) {
       // The stronger half hosts the weaker half.
       const ranked = open
@@ -152,12 +158,26 @@ function buildSchedule(league, seed, dates = []) {
       }
     }
   }
-  // Late rounds only fill gaps, so squeeze them in before conference play.
+  // Late rounds only fill gaps, so they go wherever there's room before conference play.
   const end = SCHEDULE_TUNING.conferenceDay - 2;
-  const stretch = Math.min(1, end / Math.max(1, ...nonconference.map((g) => g.day)));
-  for (const g of nonconference)
-    g.day = Math.round(g.day * stretch);
-  return [...nonconference, ...conference].sort((a, b) => a.day - b.day);
+  for (const g of nonconference) g.day = Math.min(end, g.day);
+  // Teams with fewer of these games space them out, so December isn't empty.
+  const last = new Map(); for (const g of nonconference) for (const id of [g.home, g.away]) last.set(id, Math.max(last.get(id) ?? 1, g.day));
+  for (const g of nonconference) g.day = Math.round(g.day * clamp(Math.min(...[g.home, g.away].map((id) => (end - 4) / last.get(id))), 1, 1.7));
+  spreadOut(nonconference, events, end);
+  const list = [...nonconference, ...events.flatMap(eventFixtures), ...conference].sort((a, b) => a.day - b.day); list.events = events; return list;
+}
+
+/** Moves games off days when either team is at its November tournament, or plays the day before or after. */
+function spreadOut(games, events, end) {
+  const taken = new Map(), days = (id) => { if (!taken.has(id)) taken.set(id, new Set()); return taken.get(id); };
+  for (const e of events) for (const id of e.teams) for (let d = -1; d < 4; d++) days(id).add(e.day + d);
+  const free = (g, d, gap) => { for (let x = d - gap; x <= d + gap; x++) if (days(g.home).has(x) && (x === d || !isEdge(x, g.home)) || days(g.away).has(x) && (x === d || !isEdge(x, g.away))) return false; return true; };
+  const edges = new Map(); for (const e of events) for (const id of e.teams) edges.set(id, [e.day - 1, e.day + 3]); const isEdge = (x, id) => edges.get(id)?.includes(x) ?? false;
+  for (const g of games) {
+    let best = null; for (const gap of [1, 0]) { for (let k = 0; k <= end && best === null; k++) for (const d of [g.day - k, g.day + k]) if (d >= 0 && d <= end && free(g, d, gap)) { best = d; break; } if (best !== null) break; }
+    if (best !== null) g.day = best; days(g.home).add(g.day); days(g.away).add(g.day);
+  }
 }
 
 /* ---------- picking and seeding the tournaments ---------- */
@@ -388,6 +408,8 @@ class Season {
       interest: interest ?? Object.fromEntries(league.teams.map((t) => [t.id, t.arena.support])),
     };
   }
+  /** Puts a whole season on an empty calendar. */
+  setSchedule(list) { const s = this.state; s.fixtures = []; s.nextId = 0; s.events = list.events; this.add(list); s.ready = true; }
   /** Adds games to the calendar, which stays sorted by day. */
   add(fixtures) {
     const s = this.state;
@@ -397,10 +419,10 @@ class Season {
   /** Plays every game on the next day. Returns what happened: {day, games, injuries}. */
   playDay() {
     const s = this.state;
-    if (!s.ready) { this.add(buildSchedule(this.league, s.seed)); s.ready = true; }
+    if (!s.ready) this.setSchedule(buildSchedule(this.league, s.seed));
     const today = { day: s.day, games: [], injuries: [] };
     while (s.fixtures.length && s.fixtures[0].day <= s.day) this.playFixture(s.fixtures.shift(), today);
-    this.advanceCups(today.games);
+    this.advanceCups(today.games); this.add(advanceEvents(s.events, today.games));
     s.day++;
     if (s.day === CALENDAR.conferenceTournament) this.startConferenceCups();
     if (s.standings && !s.selection && this.league.conferences.every((c) => s.cups[c.id].champion)) this.selectFields();
@@ -432,7 +454,7 @@ class Season {
       ...(!this.opts.without?.includes('share') && { share: true }),
       out: [...now.out], conditions: [...now.conditions],
       ...(!f.neutral && gameCrowd(home, away, f, s.interest[f.home], seed, rivalPull(this.opts.heat?.(f.home, f.away) ?? 0, RIVALRY.crowd) * (this.opts.show?.(f, 'crowd') ?? 1))),
-      ...(f.cup && { cup: f.cup, round: f.round }), ...(plan.packages && { packages: plan.packages }), ...(plan.orders && { orders: plan.orders }),
+      ...(f.cup && { cup: f.cup, round: f.round }), ...(f.event && { event: f.event, round: f.round }), ...(plan.packages && { packages: plan.packages }), ...(plan.orders && { orders: plan.orders }),
     };
   }
   playFixture(f, today) {

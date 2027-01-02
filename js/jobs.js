@@ -18,7 +18,7 @@ const jobWord = (v) => (v >= 75 ? 'Very safe' : v >= 55 ? 'Safe' : v >= JOB.shak
 /** The school you coached in a past season. */
 const myTeamIn = (c, year) => (year === c.startYear && c.filed !== year ? c.teamId : c.history.find((h) => h.year === year)?.teamId ?? c.teamId);
 /** Your wins so far and where you're heading: {won, goal, pace}. */
-function jobPace(c) { const won = regularWins(c), left = c.season.fixtures.filter((f) => mine(c, f) && !f.cup).length, played = myGames(c).filter((g) => !g.cup).length, goal = c.money.goal?.wins ?? null, hope = played + left ? (goal ?? 0) / (played + left) : 0; return { won, goal, pace: Math.round(won + left * (played ? (won + 6 * hope) / (played + 6) : hope)) }; }
+function jobPace(c) { const won = regularWins(c), left = c.season.fixtures.filter((f) => mine(c, f) && !f.cup).length + eventGamesLeft(c.season, c.teamId), played = myGames(c).filter((g) => !g.cup).length, goal = c.money.goal?.wins ?? null, hope = played + left ? (goal ?? 0) / (played + left) : 0; return { won, goal, pace: Math.round(won + left * (played ? (won + 6 * hope) / (played + 6) : hope)) }; }
 
 /* ---------- the season's verdict ---------- */
 /** What the season was worth, in points of security. */

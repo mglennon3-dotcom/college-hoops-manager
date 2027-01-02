@@ -38,6 +38,8 @@ A national pregame show picks a big game every week, and recruits visit for a ho
 
 Your school judges you every year. Win and bigger schools call. Lose and you’ll be looking for work.
 
+Play in a November tournament, and choose your own non-conference opponents before the season.
+
 The History tab keeps every pro draft, the season awards, your record and your players’ career totals.
 
 Every school has an academic rating. Demanding ones draw players who care about their education, and find it harder to keep them eligible.
@@ -79,6 +81,7 @@ GitHub Pages serves the main branch as it is, so pushing to main publishes.
 | `js/growth.js` | Growth, potential, stars, redshirts and new classes |
 | `js/academics.js` | Schools’ academics, grades and who can’t play |
 | `js/people.js`, `js/portal.js` | Happiness, and the draft and transfers each spring |
+| `js/events.js`, `js/scheduling.js` | November tournaments, and choosing your opponents |
 | `js/season.js` | Ratings, schedule, tournaments, and a season that plays a day at a time |
 | `js/link.js` | Links that replay an exhibition game |
 | `js/career.js` | Careers: choosing a program, orders, simming, lineups, stats, save versions |

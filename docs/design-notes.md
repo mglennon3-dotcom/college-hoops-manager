@@ -433,9 +433,19 @@ Asked for by the project owner: schools can fire the coach, and others can offer
 - **Hot seat.** In January, if the job looks shaky, it gets out, and recruits hear it. Denying it calms them more, but costs his word if he's let go.
 - **Coaching tree.** A good assistant sometimes gets a school of his own. He shows up when you play him, and recruits think better of how you develop people.
 
+## November tournaments and your own schedule (built, `js/events.js`, `js/scheduling.js`)
+
+Asked for by the project owner.
+
+- **Sixteen tournaments** of eight teams, in made-up places, two for the best teams, four for good ones and ten for everybody else. No two teams from one conference.
+  Everyone plays three games in three days on a neutral floor, and they count as ordinary regular-season games. Winning one lifts fan interest.
+- **Choosing.** Until the season's first game, the coach can pick a tournament that wants him, or stay home, and ask schools for home, away or neutral games. Much better teams
+  won't visit, much weaker ones want to be paid, and visiting a bigger school pays. Rivals say yes to anything. The staff fills the rest.
+- The school's goal for wins follows the schedule, so an easy one isn't a shortcut. The selection committee already rewards hard ones.
+
 ## Still to come
 
-Chosen by the project owner: November tournaments and choosing non-conference opponents, then famous buzzer-beaters, revenge games, Cinderella runs, senior night,
+Chosen by the project owner: famous buzzer-beaters, revenge games, Cinderella runs, senior night,
 locker room feuds and court storming.
 
 ## History (built, `js/history.js`)

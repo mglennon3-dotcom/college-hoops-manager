@@ -14,7 +14,7 @@
    book (js/history.js), job and tree (js/jobs.js), filed (the last season written into the history)}. While you coach a game it also has
    live: {game, calls}, the game's id and every call made so far. The league is stored rather than
    rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
-const SAVE_VERSION = 18;
+const SAVE_VERSION = 19;
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
 const MIGRATIONS = {
   // Arenas and fan interest.
@@ -91,6 +91,8 @@ const MIGRATIONS = {
   16: c => ({ ...c, v: 17, season: { ...c.season, show: null, shown: [] } }),
   // Your job. A season that's already over isn't judged.
   17: c => { c.league.coaches ??= {}; return { ...c, v: 18, job: { ...freshJob(careerTeam(c), c.history.at(-1)?.year ?? c.startYear), judged: c.spring ? c.startYear : null }, tree: [], filed: null }; },
+  // November tournaments. A season under way goes on without them.
+  18: c => ({ ...c, v: 19, season: { ...c.season, events: c.season.events ?? [], wishes: null } }),
 };
 const NEWS_KEPT = 60;
 
@@ -203,7 +205,7 @@ const nextGame = c => c.season.fixtures.find(f => mine(c, f)) ?? null;
 const myGames = c => c.season.games.filter(g => mine(c, g));
 /** Before the first day is played the calendar is empty; this fills it so you can see your schedule. */
 function openSeason(c) {
-  if (!c.season.ready) { careerSeason(c).add(buildSchedule(c.league, c.season.seed)); c.season.ready = true; }
+  if (!c.season.ready) { careerSeason(c).setSchedule(buildSchedule(c.league, c.season.seed)); }
   openBooks(c);
 }
 
@@ -242,9 +244,9 @@ function playCareerDay(c, season) {
   if (better.length || worse.length || learned.length) send(c, { kind: "progress", learned, title: today.day === GROWTH.checks[0] ? "Early-season progress" : "Late-season progress", changes: [...better, ...worse].map(p => ({ id: p.id, name: p.name, position: p.position, before: p.overall - grown[p.id], after: p.overall })) });
   for (const g of games) {
     const home = g.home === c.teamId, us = home ? g.homeScore : g.awayScore, them = home ? g.awayScore : g.homeScore, opp = name(home ? g.away : g.home);
-    note(`${us > them ? "Beat" : "Lost to"} ${opp} ${us}–${them}${g.overtimes ? " in overtime" : ""}${g.round ? ` (${cupName(c, g.cup)}, ${g.round})` : ""}`, { game: g.id, good: us > them });
+    note(`${us > them ? "Beat" : "Lost to"} ${opp} ${us}–${them}${g.overtimes ? " in overtime" : ""}${g.round ? ` (${cupName(c, g.cup ?? g.event)}, ${g.round})` : ""}`, { game: g.id, good: us > them });
   }
-  afterShow(c, today.games); visitDay(c, today.day, today.games);
+  eventDay(c); afterShow(c, today.games); visitDay(c, today.day, today.games);
   recruitingDay(c, today.day);
   const grades = schoolDay(c, today.day); jobTalk(c, today.day);
   if (c.season.day === 60) refreshMarket(c);
@@ -266,7 +268,7 @@ function playCareerDay(c, season) {
   if (c.season.done && !before.done) openSpring(c);
   return { games, hurt, grades };
 }
-const cupName = (c, id) => c.season.cups[id]?.name ?? "Tournament";
+const cupName = (c, id) => c.season.cups[id]?.name ?? c.season.events?.find(e => e.id === id)?.name ?? "Tournament";
 /** The postseason tournament you're in, if any. */
 const myCup = c => Object.values(c.season.cups).find(k => k.field?.some(e => e.teamId === c.teamId)) ?? null;
 const ordinal = n => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
@@ -347,7 +349,7 @@ function nextSeason(c) {
   Object.assign(c, { season: Season.start(c.league, `${c.id}|${c.startYear}`, interest), decisions: {}, news: [], engine: ENGINE_VERSION });
   springGrades(c);
   // The schedule comes first: the school's goal depends on it.
-  careerSeason(c).add(buildSchedule(c.league, c.season.seed, [...homecoming(c), ...rivalDates(c.league, c.startYear)])); c.season.ready = true;
+  careerSeason(c).setSchedule(buildSchedule(c.league, c.season.seed, [...homecoming(c), ...rivalDates(c.league, c.startYear)]));
   openRecruiting(c); refreshMarket(c);
   openYear(c, back);
   for (const x of signed) {
