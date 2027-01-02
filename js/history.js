@@ -91,7 +91,7 @@ function fileDraft(c, picks, info) {
   c.book.drafts = [{ year: c.startYear, picks: picks.map((x) => { const p = info.get(x.id); return { pick: x.pick, id: x.id, name: p.name, position: p.position, year: p.year, overall: p.overall, stars: p.stars, teamId: p.teamId }; }).sort((a, b) => a.pick - b.pick) }, ...c.book.drafts.filter((d) => d.year !== c.startYear)];
   markPicks(c, c.book.drafts[0]);
 }
-function markPicks(c, d) { for (const x of d.picks) { const p = c.book.players[x.id]; if (p && x.teamId === c.teamId) { p.pick = x.pick; p.drafted = d.year; } } }
+function markPicks(c, d) { for (const x of d.picks) { const p = c.book.players[x.id]; if (p && x.teamId === myTeamIn(c, d.year)) { p.pick = x.pick; p.drafted = d.year; } } }
 /** A book for a save from before there was one: this season if it's over, and the drafts still in the inbox. */
 function startBook(c) {
   c.book = freshBook(); const by = new Map(c.league.teams.map((t) => [t.school, t.id])), S = c.spring;
@@ -123,7 +123,7 @@ function bookPlayers(c) {
 }
 /** Everything you've done as a coach, in numbers. The season under way counts for wins. */
 function coachTotals(c) {
-  const now = c.season.records[c.teamId], sum = (f) => c.history.reduce((t, h) => t + f(h), 0), done = c.season.done, cup = done ? myCup(c) : null, own = c.book.drafts.flatMap((d) => d.picks).filter((x) => x.teamId === c.teamId);
-  return { seasons: c.history.length + 1, wins: sum((h) => h.wins) + now.wins, losses: sum((h) => h.losses) + now.losses, trips: sum((h) => +(h.tournament?.name === "National Tournament")) + +(cup?.id === "national"),
-    conf: sum((h) => +h.confChampion) + +(done && c.season.cups[careerTeam(c).conferenceId].champion === c.teamId), titles: sum((h) => +(h.champion === c.teamId)) + +(done && c.season.cups.national.champion === c.teamId), picks: own.length, first: own.filter((x) => x.pick <= ROUND).length };
+  const filed = c.filed === c.startYear, now = filed ? { wins: 0, losses: 0 } : c.season.records[c.teamId], sum = (f) => c.history.reduce((t, h) => t + f(h), 0), done = c.season.done && !filed, cup = done ? myCup(c) : null, own = c.book.drafts.flatMap((d) => d.picks.filter((x) => x.teamId === myTeamIn(c, d.year)));
+  return { seasons: c.history.length + !filed, wins: sum((h) => h.wins) + now.wins, losses: sum((h) => h.losses) + now.losses, trips: sum((h) => +(h.tournament?.name === "National Tournament")) + +(cup?.id === "national"),
+    conf: sum((h) => +h.confChampion) + +(done && c.season.cups[careerTeam(c).conferenceId].champion === c.teamId), titles: sum((h) => +(h.champion === (h.teamId ?? c.teamId))) + +(done && c.season.cups.national.champion === c.teamId), picks: own.length, first: own.filter((x) => x.pick <= ROUND).length };
 }

@@ -71,7 +71,8 @@ const ACTIONS = {
   pick: id => { UI.pick = id; setTimeout(() => document.getElementById("program")?.scrollIntoView({ block: "nearest" }), 0); },
   clearchoose: () => { UI.conf = "all"; UI.find = ""; Object.assign(UI.choose, { state: "all", job: "all", offense: "all" }); },
   surprise: () => { const l = chosenPrograms(); if (l.length) UI.pick = l[Math.floor(Math.random() * l.length)][0].team.id; else toast("No school matches"); },
-  go: page => { Object.assign(UI, { page, stack: [], menu: false, notice: "" }); scrollTo(0, 0); },
+  go: page => { if (page === "home") UI.homeView = "today"; Object.assign(UI, { page, stack: [], menu: false, notice: "" }); scrollTo(0, 0); },
+  homeview: v => { UI.homeView = v; },
   bookview: v => { UI.book.view = v; },
   opendraft: () => { UI.book.view = "draft"; UI.book.year = null; ACTIONS.go("history"); },
   player: id => visit("player", id), team: id => visit("team", id), box: id => visit("box", +id),
@@ -110,6 +111,9 @@ const ACTIONS = {
   staffanswer: v => { const [id, o] = v.split(":"), no = answerStaff(C, +id, o); if (no) toast(no); keepSaved(); },
   wobble: v => { const [id, k] = v.split(":"), no = answerWobble(C, +id, k); if (no) toast(no); keepSaved(); },
   recoffer: v => { const i = v.lastIndexOf(":"), b = onBoard(C, v.slice(0, i)); b.offer = v.slice(i + 1) === "1"; toast(b.offer ? "Scholarship offered" : "Offer taken back"); keepSaved(); },
+  askjob: id => { UI.confirmJob = id || null; },
+  takejob: id => { const no = takeJob(C, id); UI.confirmJob = null; G = null; if (!no) { Object.assign(UI, { page: "spring", stack: [] }); scrollTo(0, 0); } toast(no || `Welcome to ${careerTeam(C).school}`); keepSaved(); },
+  rumor: v => { const [id, o] = v.split(":"); answerRumor(C, +id, o); keepSaved(); },
   recvisit: id => { const v = document.getElementById("visitgame").value, no = makeMove(C, id, "official", v === "now" ? null : +v); toast(no || (v === "now" ? "He saw the campus and met the team" : "He’ll be there")); keepSaved(); },
   recmove: v => { const i = v.lastIndexOf(":"), id = v.slice(0, i), k = v.slice(i + 1), no = makeMove(C, id, k); toast(no || `${{ school: "His coach told you all about him", coach: "His coach had plenty to say", home: "His family liked you", teammate: "They talked for an hour", official: "He enjoyed the visit" }[k]}${EARS[findRecruit(C, id).ear]?.by === k ? ". You’ve won over the person he listens to" : ""}`); keepSaved(); },
   event: id => { const no = goToEvent(C, id); if (no) toast(no); else if (C.recruiting.booked?.includes(id)) toast("Booked. A report arrives that day"); else { const m = C.inbox[0]; m.read = true; ACTIONS.go("inbox"); UI.message = m.id; } keepSaved(); },
@@ -160,7 +164,7 @@ async function simulate(target) {
     }
   } finally { simming = false; busy.hidden = true; }
   const played = C.season.games.slice(from).filter(g => mine(C, g)), won = played.filter(g => (g.home === C.teamId) === (g.homeScore > g.awayScore)).length;
-  Object.assign(UI, { page: "home", stack: [] });
+  Object.assign(UI, { page: "home", homeView: "today", stack: [] });
   if (target === "game" && played.length) visit("box", played[played.length - 1].id);
   else UI.notice = `${stop.reason === "grades" ? `Stopped: ${stop.text}. ` : ""}${stop.reason === "injury" ? `Stopped: ${stop.player.name} is hurt (${stop.player.kind}, ${stop.player.severity === "season" ? "out for the season" : `about ${stop.player.days} days`}). ` : ""}${played.length ? `You went ${won}–${played.length - won}.` : "You had no games."}`;
   render(); scrollTo(0, 0); keepSaved();

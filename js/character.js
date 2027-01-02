@@ -71,8 +71,9 @@ const COACH_STYLES = {
 };
 function rivalCoach(league, teamId) {
   const all = rivalCoach.league === league.seed ? rivalCoach.all : new Map(); rivalCoach.league = league.seed; rivalCoach.all = all;
-  if (!all.has(teamId)) { const rng = new Rng(`headcoach|${league.seed}|${teamId}`), name = `${rng.pick(FIRST_NAMES)} ${rng.pick(LAST_NAMES)}`; let roll = rng.next(); all.set(teamId, { name, style: Object.keys(COACH_STYLES).find((k) => (roll -= COACH_STYLES[k].chance) < 0) ?? 'steady' }); }
-  return all.get(teamId);
+  const now = league.coaches?.[teamId], key = now ? `${teamId}|${now.n}|${now.name ?? ''}` : teamId;
+  if (!all.has(key)) { const rng = new Rng(`headcoach|${league.seed}|${teamId}${now ? `|${now.n}` : ''}`), drawn = `${rng.pick(FIRST_NAMES)} ${rng.pick(LAST_NAMES)}`, name = now?.name ?? drawn; let roll = rng.next(); all.set(key, { name, style: Object.keys(COACH_STYLES).find((k) => (roll -= COACH_STYLES[k].chance) < 0) ?? 'steady' }); }
+  return all.get(key);
 }
 /** Bond a strong finisher gains each week in the last two before a decision, and what a talker costs you each week. */
 const LATE_PUSH = 8, BADMOUTH = 1.6;
@@ -108,7 +109,7 @@ function yearStanding(c, reports, picks) {
 /** Everything about you, rather than your school, that counts with a recruit. */
 function personalPull(c, r, b) {
   const s = c.standing, S = STANDING;
-  return (b.ear ? EAR.worth : 0) + PIPE.worth * pipeline(c, r) + (b.offer && r.story ? STORIES[r.story].offered ?? 0 : 0)
+  return rumorPull(c) + (b.ear ? EAR.worth : 0) + PIPE.worth * pipeline(c, r) + (b.offer && r.story ? STORIES[r.story].offered ?? 0 : 0)
     + S.word * (s.word - 50) / 50 * (r.cares === 'loyal' ? 1.6 : 1) + S.pros * (s.pros - 50) / 50 * (r.oneAndDone || r.story === 'brother' ? 1.8 : r.cares === 'title' || r.cares === 'growth' ? 1 : 0.5);
 }
 

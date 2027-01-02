@@ -11,10 +11,10 @@
    recruiting (js/recruiting.js), standing (js/character.js),
    market and alums (js/hiring.js), moves (js/realign.js),
    captain (a player id, or null for the staff's pick), decisions (player id -> {since, play}), stopForInjuries, news, history,
-   book (js/history.js)}. While you coach a game it also has
+   book (js/history.js), job and tree (js/jobs.js), filed (the last season written into the history)}. While you coach a game it also has
    live: {game, calls}, the game's id and every call made so far. The league is stored rather than
    rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
-const SAVE_VERSION = 17;
+const SAVE_VERSION = 18;
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
 const MIGRATIONS = {
   // Arenas and fan interest.
@@ -89,6 +89,8 @@ const MIGRATIONS = {
   },
   // The pregame show, and visits for a game you pick. Both start with the next week.
   16: c => ({ ...c, v: 17, season: { ...c.season, show: null, shown: [] } }),
+  // Your job. A season that's already over isn't judged.
+  17: c => { c.league.coaches ??= {}; return { ...c, v: 18, job: { ...freshJob(careerTeam(c), c.history.at(-1)?.year ?? c.startYear), judged: c.spring ? c.startYear : null }, tree: [], filed: null }; },
 };
 const NEWS_KEPT = 60;
 
@@ -101,14 +103,17 @@ function programList(league) {
   list.forEach((p, i) => { p.rank = i + 1; p.confRank = seen[p.conference.id] = (seen[p.conference.id] ?? 0) + 1; });
   return list;
 }
+/** Orders and packages to start with at a school: its own style. */
+function freshOrders(team) {
+  const step = v => clamp(Math.round(v), -2, 2), s = team.style;
+  return { orders: { starters: [], time: {}, style: { pace: step(s.pace), threes: step(s.threes), crashBoards: step(s.crashBoards), pressure: step(s.pressure) }, stars: 0, depth: 0, foulCaution: 0, foulUpThree: null }, packages: { ...team.packages } };
+}
 function newCareer({ id, coach, teamId, league, startYear = 2026 }) {
-  const team = league.teams.find(t => t.id === teamId), step = v => clamp(Math.round(v), -2, 2);
+  const team = league.teams.find(t => t.id === teamId); league.coaches ??= {};
   startRealign(addRivalries(league), startYear);
   const c = {
     v: SAVE_VERSION, id, engine: ENGINE_VERSION, coach, teamId, startYear, league, season: Season.start(league, `${id}|${startYear}`),
-    orders: { starters: [], time: {}, style: { pace: step(team.style.pace), threes: step(team.style.threes), crashBoards: step(team.style.crashBoards), pressure: step(team.style.pressure) },
-      stars: 0, depth: 0, foulCaution: 0, foulUpThree: null },
-    packages: { ...team.packages }, captain: null, training: {}, learning: {}, tutors: [], redshirts: [], inbox: [], moods: {}, promises: [], plan: "best", spring: null, decisions: {}, stopForInjuries: true, news: [], history: [], book: freshBook(),
+    ...freshOrders(team), captain: null, training: {}, learning: {}, tutors: [], redshirts: [], inbox: [], moods: {}, promises: [], plan: "best", spring: null, decisions: {}, stopForInjuries: true, news: [], history: [], book: freshBook(), job: freshJob(team, startYear), tree: [], filed: null,
   };
   startMoney(c); c.standing = freshStanding();
   startContracts(c);
@@ -241,7 +246,7 @@ function playCareerDay(c, season) {
   }
   afterShow(c, today.games); visitDay(c, today.day, today.games);
   recruitingDay(c, today.day);
-  const grades = schoolDay(c, today.day);
+  const grades = schoolDay(c, today.day); jobTalk(c, today.day);
   if (c.season.day === 60) refreshMarket(c);
   for (const g of today.games) careerRivalry(c, g);
   const hurt = today.injuries.filter(i => i.teamId === c.teamId);
@@ -297,11 +302,8 @@ function simulation(c, target) {
 }
 const isRegular = (c, id) => [...careerTeam(c).players].sort((a, b) => b.overall - a.overall).slice(0, 8).some(p => p.id === id);
 
-/** Files the finished season in the career's history, then a summer passes: seniors leave, players grow, a new class arrives. */
-function nextSeason(c) {
-  if (c.spring?.stage !== "done") { if (!c.spring) openSpring(c); closeSpring(c); }
-  settleSeason(c); settleStaff(c);
-  const books = closeBooks(c), signed = newDeals(c);
+/** Writes this season into your history. */
+function fileYear(c, books) {
   const r = c.season.records[c.teamId], conf = careerTeam(c).conferenceId, cup = myCup(c);
   c.history.unshift({
     year: c.startYear, teamId: c.teamId, conf: conf, wins: r.wins, losses: r.losses, confWins: r.confWins, confLosses: r.confLosses,
@@ -309,6 +311,12 @@ function nextSeason(c) {
     tournament: cup ? { name: cup.name, seed: cup.field.find(e => e.teamId === c.teamId).seed, result: cupResult(cup, c.teamId) } : null,
     champion: c.season.cups.national.champion, reputation: reputation(careerTeam(c)), crowd: averageCrowd(c.season, c.teamId), books,
   });
+}
+/** Files the finished season in the career's history, then a summer passes: seniors leave, players grow, a new class arrives. */
+function nextSeason(c) {
+  if (c.spring?.stage !== "done") { if (!c.spring) openSpring(c); closeSpring(c); }
+  settleSeason(c); settleStaff(c);
+  const books = closeBooks(c), signed = newDeals(c); if (c.filed !== c.startYear) fileYear(c, books);
   coolRivalries(c.league, c.startYear); const staffGrew = staffSummer(c);
   c.startYear++;
   // Summer: fan interest drifts most of the way back, buildings wear, and building work gets done.
@@ -339,7 +347,7 @@ function nextSeason(c) {
   Object.assign(c, { season: Season.start(c.league, `${c.id}|${c.startYear}`, interest), decisions: {}, news: [], engine: ENGINE_VERSION });
   springGrades(c);
   // The schedule comes first: the school's goal depends on it.
-  careerSeason(c).add(buildSchedule(c.league, c.season.seed, rivalDates(c.league, c.startYear))); c.season.ready = true;
+  careerSeason(c).add(buildSchedule(c.league, c.season.seed, [...homecoming(c), ...rivalDates(c.league, c.startYear)])); c.season.ready = true;
   openRecruiting(c); refreshMarket(c);
   openYear(c, back);
   for (const x of signed) {

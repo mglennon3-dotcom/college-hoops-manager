@@ -419,8 +419,24 @@ Asked for by the project owner: a pregame show before big games, and picking the
 - **Others host him too.** Up to three schools book their own visits, shown on the board. If one of them leads on that day, he commits on the spot three times in ten.
   The same can happen for the coach: up to four times in ten after a huge win.
 
-**Still to come**, chosen by the project owner from a list: the coach's own job (firing, offers from other schools, hot seat rumors, playing the old school, assistants who become
-head coaches), famous buzzer-beaters, revenge games, Cinderella runs, senior night, locker room feuds and court storming.
+## Your job (built, `js/jobs.js`)
+
+Asked for by the project owner: schools can fire the coach, and others can offer him jobs. The sizes are my estimates.
+
+- **Job security** and **your name** both run 1 to 99. After every season the school compares regular-season wins with its goal, then counts the conference tournament
+  and the national one. Falling short costs more at a big school. Below 20 the coach is let go, but never in his first season at a school.
+- **Other schools** change coaches too, about 40 a year. With a name of 54 or more, up to three of those a step above may call. A coach who's let go always has at least two
+  smaller schools to choose from.
+- **Moving** happens in the spring, before the portal opens. He keeps his name, his standing with recruits and his history. He gets the new school's players, staff, books and boosters.
+  Recruits who know him well may follow.
+- **The old school** becomes a rival, and the first season includes a trip back there.
+- **Hot seat.** In January, if the job looks shaky, it gets out, and recruits hear it. Denying it calms them more, but costs his word if he's let go.
+- **Coaching tree.** A good assistant sometimes gets a school of his own. He shows up when you play him, and recruits think better of how you develop people.
+
+## Still to come
+
+Chosen by the project owner: November tournaments and choosing non-conference opponents, then famous buzzer-beaters, revenge games, Cinderella runs, senior night,
+locker room feuds and court storming.
 
 ## History (built, `js/history.js`)
 
