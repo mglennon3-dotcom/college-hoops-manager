@@ -82,7 +82,7 @@ function addToBoard(c, id) {
   const R = c.recruiting, r = findRecruit(c, id); if (!r || R.board[id]) return '';
   if (r.commit) return 'He has already picked a school.';
   if (Object.keys(R.board).filter((k) => !findRecruit(c, k)?.commit).length >= SCOUT.mostBoard) return `Your board is full at ${SCOUT.mostBoard}. Drop somebody first.`;
-  R.board[id] = { hours: Math.min(2, Math.max(0, staffHours(c) - hoursUsed(c))), bond: SCOUT.start + (r.home === careerTeam(c).place.state ? SCOUT.sameState : 0) + (R.seen?.[id] ? SCOUT.seen : 0), offer: false, nil: 0.75, promise: null, done: {} };
+  R.board[id] = { hours: Math.min(2, Math.max(0, staffHours(c) - hoursUsed(c))), bond: SCOUT.start + (r.home === careerTeam(c).place.state ? SCOUT.sameState : 0) + (R.seen?.[id] ? SCOUT.seen : 0) + Math.round(PIPE.bond * pipeline(c, r)), offer: false, nil: 0.75, promise: null, done: {} };
   return '';
 }
 function dropFromBoard(c, id) { delete c.recruiting.board[id]; }
@@ -95,10 +95,14 @@ function payRecruiting(c, cost) { if (cost > spendable(c)) return false; c.money
  * b.done remembers them.
  */
 const MOVES = {
-  coach: { name: 'Talk to his travel ball coach', what: 'You learn what else he cares about and how good he is, and a good word helps.', needs: 0, cost: () => 500, bond: () => 5, learn: 1 },
+  school: { name: 'Talk to his high school coach', what: 'You learn his story, who he listens to, and how good he is today.', needs: 0, cost: () => 300, bond: () => 4, learn: 0.8 },
+  coach: { name: 'Talk to his travel ball coach', what: 'You learn what else he cares about, who he listens to, and how good he could be.', needs: 0, cost: () => 500, bond: () => 5, learn: 1 },
   home: { name: 'Visit him at home', what: 'You meet his family. It means most to players who care about home or trust.', needs: 15, cost: (miles) => 800 + 4 * miles, bond: (c, r) => 11 + ([r.cares, r.second].some((k) => k === 'home' || k === 'loyal') ? 5 : 0), learn: 0.3 },
+  teammate: { name: 'Have one of your players call him', what: 'Your best leader makes the call, or someone from his state.', needs: 10, cost: () => 0, bond: (c, r) => { const p = caller(c, r); return 4 + clamp(Math.round(dev(p?.ratings.leadership ?? 50) * 3), -2, 5) + (p?.home === r.home ? 4 : 0); }, learn: 0 },
   official: { name: 'Official visit', what: 'He sees the campus and a game. A loud arena helps.', needs: 20, cost: (miles) => 1500 + 3 * miles, bond: (c) => 15 + clamp((c.season.interest[c.teamId] - 50) / 5, -3, 5), learn: 0.5 },
 };
+/** Who'd call him: somebody from his state if you have one, or your best leader. */
+const caller = (c, r) => [...roster(c)].sort((a, b) => (b.home === r.home) * 20 + b.ratings.leadership - (a.home === r.home) * 20 - a.ratings.leadership)[0] ?? null;
 const moveCost = (c, r, kind) => roundMoney(MOVES[kind].cost(milesHome(r, careerTeam(c))));
 /** Why you can't make a move with him now, or "". */
 function moveProblem(c, id, kind) {
@@ -115,6 +119,7 @@ function makeMove(c, id, kind) {
   const no = moveProblem(c, id, kind); if (no) return no;
   const b = onBoard(c, id), r = findRecruit(c, id); payRecruiting(c, moveCost(c, r, kind));
   b.done = { ...b.done, [kind]: true }; b.moved = weekOf(c); b.bond = Math.round(clamp(b.bond + MOVES[kind].bond(c, r), 0, 100)); learn(c, id, MOVES[kind].learn);
+  if (r.ear && EARS[r.ear].by === kind) { b.ear = true; b.bond = Math.min(100, b.bond + EAR.bond); }
   return '';
 }
 /** Whether you know the second thing he cares about: from his coach, or from getting to know him. */
@@ -154,6 +159,8 @@ function recruitingWeek(c) {
   for (const id of Object.keys(R.watch ?? {})) R.watch[id] = Math.min(WATCH.most, Math.round(100 * (R.watch[id] + WATCH.learn * share * (1 + 0.1 * dev(skill.talentEvaluation)))) / 100);
   for (const [id, b] of Object.entries(R.board)) {
     const r = findRecruit(c, id); if (!r || r.commit) { b.hours = 0; continue; }
+    // Some coaches talk you down, and it works better if your word isn't good.
+    for (const [team] of r.after) if (team !== c.teamId && rivalCoach(c.league, team).style === 'talker') b.bond = Math.max(0, b.bond - BADMOUTH * (1 - (c.standing.word - 50) / 80));
     const do_ = CONTACT[b.hours], h = do_.bond * share;
     b.bond = Math.round(10 * clamp(b.bond + (h ? S.call * h * (1 + 0.1 * dev(skill.persuasion)) * (1 - b.bond / 100) : -S.fades), 0, 100)) / 10;
     if (h) learn(c, id, S.hour * do_.learn * share * (1 + 0.1 * dev(skill.talentEvaluation)));
@@ -165,10 +172,11 @@ function recruitingWeek(c) {
 const offerNil = (c, r, b) => Math.min(b.nil, Math.max(0, nilLeft(c)) / recruitWorth(r));
 const myFit = (c, r, b) => {
   const f = fitParts(r, careerTeam(c), nextYearPlayers(c).filter((p) => p !== r), { nil: offerNil(c, r, b), promise: b.promise });
+  f.growth = clamp(f.growth + STANDING.develops * (c.standing.develops - 50) / 50, 0, 1);
   if (b.plan) f.growth = Math.min(1, f.growth + (weakest(r) === b.plan ? PLAN.right : PLAN.any));
   return f;
 };
-const myScore = (c, r, b) => appeal(r, careerTeam(c), myFit(c, r, b), b.bond);
+const myScore = (c, r, b) => appeal(r, careerTeam(c), myFit(c, r, b), b.bond) + personalPull(c, r, b);
 /** The schools after him and you: {list: [{id, score, share}], chance, rank}. `chance` is how likely he'd pick you if he chose today, or with `soon`, once you've got to know him and offered what he's worth. */
 function raceFor(c, r, soon = false) {
   const teams = raceFor.teams?.league === c.league ? raceFor.teams.map : new Map(c.league.teams.map((t) => [t.id, t])), b = onBoard(c, r.id) ?? { bond: soon ? SCOUT.soon : SCOUT.start, nil: soon ? 1 : 0.75, promise: null }, places = raceFor.places?.key === c.season.day + c.id + c.recruiting.class.length + (c.spring?.week ?? 'x') ? raceFor.places.map : openPlaces(c.league, c.recruiting.class, c.teamId);
@@ -194,6 +202,9 @@ function recruitThoughts(c, r) {
   if (b.plan) add('growth', true, weakest(r) === b.plan ? 'Your development plan is just what he needs' : 'You have a plan to make him better'); else if (f.growth > 0.56) add('growth', true, 'Players get better here'); else if (f.growth < 0.44) add('growth', false, 'He isn’t sure he’d improve here');
   if (miles < 250) add('home', true, 'Close to home'); else if (miles > 900) add('home', false, `${miles.toLocaleString('en-US')} miles from home`);
   const nil = offerNil(c, r, b); if (nil > 1.1) add('money', true, 'Your money is better than most'); else if (nil < 0.85) add('money', false, 'Others would pay him more');
+  if (b.ear) add(r.cares, true, `You’ve won over ${EARS[r.ear].name === 'nobody but himself' ? 'the man himself' : EARS[r.ear].name}`); else if (r.ear && knowsEar(c, r) && r.ear !== 'self') add(r.second, false, `You haven’t won over ${EARS[r.ear].name} yet`);
+  if (knowsStory(c, r)) { const pull = storyPull(r, t, f, b.bond) + (b.offer ? STORIES[r.story]?.offered ?? 0 : 0); if (Math.abs(pull) >= 0.8) add(r.second, pull > 0, pull > 0 ? 'His story points to you' : 'His story points somewhere else'); }
+  if (c.standing.word < 38) add('loyal', false, 'He’s heard you break promises'); else if (c.standing.word > 64) add('loyal', true, 'He’s heard you keep your word');
   if (b.bond > 60) add('loyal', true, 'He knows you well'); else if (b.bond < 35) add('loyal', false, 'He hardly knows you');
   return out.sort((x, y) => y.weight - x.weight);
 }
@@ -219,15 +230,16 @@ const addNews = (c, text, more = {}) => { c.news.unshift({ day: c.season.day, te
 function afterCommits(c, done) {
   const team = careerTeam(c), school = (id) => c.league.teams.find((t) => t.id === id).school;
   for (const r of done) {
-    const b = onBoard(c, r.id), buzz = signingBuzz(c, r);
+    const b = onBoard(c, r.id), buzz = signingBuzz(c, r), day = b && !c.recruiting.staff ? decisionDay(c, r) : null;
     if (r.commit === c.teamId) {
       const next = r.after.filter(([id]) => id !== c.teamId).sort((x, y) => y[1] - x[1])[0]; if (b && next) rivalFight(c, next[0], RIVALRY.duel);
-      if (b) { b.deal = roundMoney(offerNil0(c, r, b) * recruitWorth(r)); b.hours = 0; }
+      const pipes = (c.recruiting.pipes ??= {}), club = clubOf(c.league, r); pipes[club.id] = Math.round(100 * ((pipes[club.id] ?? 0) + 1)) / 100;
+      if (b) { b.joined = c.season.day + 1; b.deal = roundMoney(offerNil0(c, r, b) * recruitWorth(r)); b.hours = 0; }
       addNews(c, `${r.name}, a ${starWords(r.stars)} ${POSITION_NAMES[r.position]} from ${STATES[r.home][0]}, picks you`, { good: true });
       if (buzz >= 3) { addNews(c, `Fans are excited about ${r.name}`, { good: true }); for (const x of c.money.boosters) changeBooster(x, 2); }
       if (r.mr === team.place.state) homeHero(c, r);
-      send(c, { kind: 'signed', title: `${r.name} is coming`, recruit: r.id, name: r.name, stars: r.stars, position: r.position, home: r.home, deal: b?.deal ?? null, promise: b?.promise ?? null, buzz: buzz >= 3 });
-    } else if (b) { addNews(c, `${r.name} picks ${school(r.commit)}`, { good: b.offer ? false : undefined }); b.hours = 0; if (b.offer) rivalFight(c, r.commit, RIVALRY.recruit); }
+      send(c, { kind: 'signed', title: `${r.name} is coming`, recruit: r.id, name: r.name, stars: r.stars, position: r.position, home: r.home, deal: b?.deal ?? null, promise: b?.promise ?? null, buzz: buzz >= 3, ...day });
+    } else if (b) { addNews(c, `${r.name} picks ${school(r.commit)}`, { good: b.offer ? false : undefined }); b.hours = 0; if (b.offer) { rivalFight(c, r.commit, RIVALRY.recruit); send(c, { kind: 'decision', title: `${r.name} has picked a school`, recruit: r.id, name: r.name, stars: r.stars, position: r.position, to: r.commit, ...day }); } }
   }
 }
 /** Gives a recruit a development plan. Returns why not, or "". */
@@ -238,7 +250,10 @@ function homeHero(c, r) { addNews(c, `${STATES[r.mr][0]}’s Mr. Basketball is s
 /** Recruiting on one day of the season. */
 function recruitingDay(c, day) {
   const R = c.recruiting; if (!R.class.length) return;
-  if (day % 7 === 6) { rivalWeek(c.league, R.class, day); recruitingWeek(c); trackBoard(c); }
+  if (day % 7 === 6) {
+    for (const r of rivalWobbles(c.league, R.class, c.season, day, R.staff ? null : c.teamId)) if (onBoard(c, r.id)) addNews(c, `${r.name} has backed out of his commitment to ${c.league.teams.find((t) => t.id === r.left).school}`, { good: true });
+    myWobbles(c, day); rivalWeek(c.league, R.class, day); recruitingWeek(c); trackBoard(c);
+  }
   if (R.booked?.length) for (const e of eventsOf(c)) if (e.day === day && R.booked.includes(e.id)) { R.booked = R.booked.filter((x) => x !== e.id); attendEvent(c, e); }
   afterCommits(c, decideRecruits(c.league, R.class, day, mySide(c)));
   if (day === MR_DAY) {
@@ -288,7 +303,7 @@ function transferChance(c, p, from, offer = c.spring.offers[p.id] ?? { nil: 1, p
   return 1 / (1 + all.reduce((t, s) => t + seen * exp((s - mine) / (S.taste * 0.78)), 0));
 }
 const transferNil = (c, p, offer) => Math.min(offer.nil, Math.max(0, nilLeft(c)) / nilPrice(p));
-const transferLike = (c, p, offer) => transferLikes(p, careerTeam(c), { nil: transferNil(c, p, offer), promise: offer.promise }) + 0.5 * dev(careerTeam(c).staff.recruiting.ratings.persuasion) + WATCH.like * (c.recruiting.watch?.[p.id] ?? 0);
+const transferLike = (c, p, offer) => transferLikes(p, careerTeam(c), { nil: transferNil(c, p, offer), promise: offer.promise }) + 0.5 * dev(careerTeam(c).staff.recruiting.ratings.persuasion) + WATCH.like * (c.recruiting.watch?.[p.id] ?? 0) + 0.8 * (c.standing.word - 50) / 50;
 function offerTransfer(c, id, offer) {
   const S = c.spring; if (S?.stage !== 'portal') return '';
   if (!offer) { delete S.offers[id]; return ''; }
@@ -334,7 +349,7 @@ const newDeals = (c) => c.spring?.signed ?? [...(c.recruiting?.class ?? []).filt
 function openSummer(c) { c.recruiting.next = makeClass(c.league, c.id, c.startYear + 2, 0, false); Object.assign(c.recruiting, { trips: 0, events: [], booked: [], watch: {}, board: {}, scout: {}, seen: {} }); }
 /** A new season: schools start chasing this year's class. */
 function openRecruiting(c) {
-  const R = c.recruiting; R.class = startChase(c.league, R.next ?? makeClass(c.league, c.id, c.startYear + 1, 0, false), R.staff ? null : c.teamId); R.next = null;
+  const R = c.recruiting; R.pipes = Object.fromEntries(Object.entries(R.pipes ?? {}).map(([k, v]) => [k, Math.round(100 * v * PIPE.keeps) / 100]).filter((x) => x[1] >= 0.2)); R.class = startChase(c.league, R.next ?? makeClass(c.league, c.id, c.startYear + 1, 0, false), R.staff ? null : c.teamId); R.next = null;
 }
 /** Tells you about the new class and how many places you have. */
 function welcomeClass(c) {

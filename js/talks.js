@@ -54,7 +54,7 @@ function checkPlayers(c) {
     c.promises = c.promises.filter((x) => x !== pr);
     const so = here.has(pr.id) ? promiseSoFar(c, pr) : null; if (!so) continue;
     const kept = so.now >= pr.target * 0.92;
-    changeMood(c, pr.id, kept ? T.kept : T.broken);
+    changeMood(c, pr.id, kept ? T.kept : T.broken); moveStanding(c, 'word', kept ? STANDING.kept : STANDING.broken);
     send(c, { kind: 'promise', title: `${pr.name}: promise ${kept ? 'kept' : 'broken'}`, player: pr.id, name: pr.name, about: pr.kind, target: pr.target, now: so.now, kept });
   }
   for (const m of c.inbox) if (m.kind === 'talk' && !m.answer && (m.year !== c.startYear || day - m.day >= T.ignored)) { m.answer = 'ignored'; if (here.has(m.player)) changeMood(c, m.player, T.ignoredMood); }
@@ -137,7 +137,7 @@ function finishSpring(c) {
   for (const x of r.transferred) x.to = to.has(x.id) ? school(to.get(x.id)) : null;
   r.joined = S.out.joined.filter((x) => x.to === c.teamId).map((x) => { const p = mineNow.get(x.id); return { id: p.id, name: p.name, position: p.position, overall: p.overall, year: p.year, stars: p.stars, school: school(x.from), sits: !!p.sits }; });
   r.lost = S.out.lost.length; r.signed = c.recruiting.class.filter((x) => x.commit === c.teamId).map((x) => ({ id: x.id, name: x.name, position: x.position, stars: x.stars, home: x.home }));
-  c.spring = { stage: 'done', list: S.list, report: r, signed: newDeals(c) };
+  c.spring = { stage: 'done', list: S.list, report: r, picks: [...r.graduated, ...r.drafted].filter((x) => x.pick).length, signed: newDeals(c) };
   send(c, { kind: 'spring', title: 'Spring moves', ...r });
   c.moods = Object.fromEntries(Object.entries(c.moods).filter(([id]) => mineNow.has(id))); c.promises = c.promises.filter((x) => mineNow.has(x.id));
   openSummer(c);

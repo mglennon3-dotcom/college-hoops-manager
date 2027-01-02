@@ -8,11 +8,11 @@
    moods and promises (js/talks.js), plan (how to fill open spots: staff, freshmen or transfers), spring (the weeks after
    the season: {stage, list, report}),
    money (js/money.js and js/boosters.js),
-   recruiting (js/recruiting.js),
+   recruiting (js/recruiting.js), standing (js/character.js),
    captain (a player id, or null for the staff's pick), decisions (player id -> {since, play}), stopForInjuries, news, history}. While you coach a game it also has
    live: {game, calls}, the game's id and every call made so far. The league is stored rather than
    rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
-const SAVE_VERSION = 9;
+const SAVE_VERSION = 10;
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
 const MIGRATIONS = {
   // Arenas and fan interest.
@@ -57,8 +57,15 @@ const MIGRATIONS = {
     if (over) for (const r of list) r.day = SPRING_DAY;
     c.recruiting = freshRecruiting(list);
     if (c.plan === "staff") c.plan = "best";
+    c.standing = freshStanding();
     if (moved) openSummer(c); else if (!over) welcomeClass(c);
     return { ...c, v: 9 };
+  },
+  // Stories, who recruits listen to, and what they hear about you.
+  9: c => {
+    c.standing ??= freshStanding();
+    for (const list of [c.recruiting.class, c.recruiting.next]) if (list?.length && !list[0].story) addStories(c.league, list, `${c.id}|late|${c.startYear}`);
+    return { ...c, v: 10 };
   },
 };
 const NEWS_KEPT = 60;
@@ -81,7 +88,7 @@ function newCareer({ id, coach, teamId, league, startYear = 2026 }) {
       stars: 0, depth: 0, foulCaution: 0, foulUpThree: null },
     packages: { ...team.packages }, captain: null, training: {}, redshirts: [], inbox: [], moods: {}, promises: [], plan: "best", spring: null, decisions: {}, stopForInjuries: true, news: [], history: [],
   };
-  startMoney(c);
+  startMoney(c); c.standing = freshStanding();
   c.recruiting = freshRecruiting(makeClass(league, id, startYear + 1)); startChase(league, c.recruiting.class, teamId);
   welcomeClass(c);
   return c;
@@ -282,7 +289,8 @@ function nextSeason(c) {
   otherArenas(c.league, last, team.id, new Rng(`summer|${c.id}|${c.startYear}`));
   c.lastCrowds = last.crowds[team.id] ?? null;
   const net = powerRatings(c.league.teams.map(t => t.id), last.games).net;
-  const report = summerRosters(c.league, last, c.startYear, (t, p) => (t.id === c.teamId ? c.training[p.id] : null) ?? "balanced", net, { team: c.teamId, ids: c.redshirts }, true, c.recruiting.class.length ? c.recruiting.class : null)[team.id];
+  const reports = summerRosters(c.league, last, c.startYear, (t, p) => (t.id === c.teamId ? c.training[p.id] : null) ?? "balanced", net, { team: c.teamId, ids: c.redshirts }, true, c.recruiting.class.length ? c.recruiting.class : null), report = reports[team.id];
+  yearStanding(c, reports, c.spring.picks ?? 0);
   summerPackages(c.league, `${c.id}|${c.startYear}`, c.teamId);
   // Forget anyone who has left.
   const here = new Set(team.players.map(p => p.id)), keepHere = o => Object.fromEntries(Object.entries(o).filter(([id]) => here.has(id)));

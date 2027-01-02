@@ -264,7 +264,11 @@ function summerRosters(league, season, year, focus = () => 'balanced', results =
     const used = new Set(stay.map((p) => p.name)), arrived = (signed.get(team.id) ?? []).map(enroll), size = Object.values(GROWTH.positions).reduce((a, b) => a + b, 0), older = recruits ? SPRING.movers : 1 - SPRING.freshmen;
     for (const p of arrived) used.add(p.name);
     const have = (pos) => [...stay, ...arrived].filter((p) => p.position === +pos).length, add = (pos) => arrived.push(makeFreshman(league, team, year, arrived.length + 1, +pos, used, portal && rng.chance(older) ? rng.int(2, 3) : 1));
-    for (const pos in GROWTH.positions) if (!have(pos)) add(pos);
+    for (const pos in GROWTH.positions) if (!have(pos)) {
+      // A full roster with nobody at a position lets its weakest returning player go.
+      if (stay.length + arrived.length >= GROWTH.mostPlayers) { const cut = [...stay].sort((a, b) => a.overall - b.overall).find((p) => have(p.position) > 1); if (cut) { stay.splice(stay.indexOf(cut), 1); grew.splice(grew.findIndex((g) => g[0] === cut.id), 1); } }
+      add(pos);
+    }
     for (const [pos, want] of Object.entries(GROWTH.positions)) while (have(pos) < want && stay.length + arrived.length < size) add(pos);
     for (const p of arrived) quirk.set(p, 50 + 6 * rng.normal() + 10 * (ARCHETYPE_SHIFTS[p.position][p.archetype].usage ?? 0));
     team.players = [...stay, ...arrived];

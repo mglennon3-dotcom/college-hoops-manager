@@ -71,6 +71,7 @@ GitHub Pages serves the main branch as it is, so pushing to main publishes.
 | `js/money.js`, `js/boosters.js` | Your program's books, NIL deals, sponsors, and boosters |
 | `js/recruits.js`, `js/recruiting.js` | The map, recruiting classes and how recruits decide; your board, scouting, offers and the portal |
 | `js/rivals.js` | Rivalries |
+| `js/character.js` | Recruits’ stories, who they listen to, clubs, rival coaches, changes of heart, and your name as a coach |
 | `js/save.js` | Saving careers in the browser |
 | `js/ui.js` | Exhibition page, box scores, and drawing the page |
 | `js/pages.js` | The career screens |

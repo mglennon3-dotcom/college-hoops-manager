@@ -86,7 +86,7 @@ function makeClass(league, seed, year, from = 0, chase = true) {
   }
   rateClass(new Rng(`stars|${league.seed}|${seed}|${year}`), list, undefined, true);
   planAhead(league.seed, list);
-  watchList(list);
+  watchList(list); addStories(league, list, `${seed}|${year}`);
   return chase ? startChase(league, list) : list;
 }
 /** Schools pick who they're going after. */
@@ -157,7 +157,7 @@ const stage = (r) => RECRUIT.level * clamp(1 + (r.hidden.look - RECRUIT.ahead - 
 function appeal(r, t, parts, bond) {
   const R = RECRUIT; let score = stage(r) * t.level * (r.cares === 'title' ? R.title : 1) + R.bond * (bond - 50) / 50 * (r.cares === 'loyal' ? R.loyalBond : 1);
   for (const k of Object.keys(CARES)) score += R.weigh * (k === r.cares ? R.cares : k === r.second ? R.second : R.other) * (parts[k] - 0.5);
-  return score;
+  return score + storyPull(r, t, parts, bond);
 }
 const taste = (r, teamId) => new Rng(`taste|${r.id}|${teamId}`).normal(0, RECRUIT.taste);
 /** What a rival pays him, as a share of what he's worth. */
@@ -167,7 +167,10 @@ const rivalScore = (r, t, bond, list) => appeal(r, t, fitParts(r, t, nextRoster(
 /** A week of other schools' recruiting: some push harder and some lose interest. */
 function rivalWeek(league, list, week, mine = null) {
   const rng = new Rng(`push|${league.seed}|${list[0]?.id}|${week}`), R = RECRUIT;
-  for (const r of list) if (!r.commit) for (const x of r.after) if (x[0] !== mine) x[1] = Math.round(clamp(x[1] + R.settles * (R.rivalBond[0] - x[1]) + rng.normal(0, R.drift), 5, 98));
+  for (const r of list) if (!r.commit) for (const x of r.after) if (x[0] !== mine) {
+    const style = rivalCoach(league, x[0]).style, late = style === 'closer' && r.day - week <= 14 ? LATE_PUSH : 0;
+    x[1] = Math.round(clamp(x[1] + R.settles * (COACH_STYLES[style].target(r) - x[1]) + late + rng.normal(0, R.drift), 5, 98));
+  }
 }
 /* ---------- decisions ---------- */
 /**
@@ -189,12 +192,12 @@ function decideRecruits(league, list, day, mine = null, places = openPlaces(leag
       for (const [id, bond] of [...r.after, ...staff]) { const s = rivalScore(r, teams.get(id), bond, list) + taste(r, id); if (s > top) { top = s; best = id; } }
     }
     r.commit = best; if (best !== mine?.teamId) { const n = places.get(best); n[r.position]--; if (n.left !== undefined) n.left--; }
-    out.push(r);
+    tellTwin(list, r); out.push(r);
   }
   return out;
 }
 /** A recruit becomes a player: what only mattered while he was being recruited goes. */
-function enroll(r) { for (const k of ['day', 'after', 'commit', 'second', 'watch']) delete r[k]; delete r.hidden.look; return r; }
+function enroll(r) { for (const k of ['day', 'after', 'commit', 'second', 'watch', 'story', 'ear', 'twin', 'twinAt', 'legacy', 'left']) delete r[k]; delete r.hidden.look; return r; }
 
 /* ---------- Mr. Basketball ---------- */
 /** Early March, when each state names its Mr. Basketball. */

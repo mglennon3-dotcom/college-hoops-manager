@@ -108,7 +108,18 @@ Checked over 19 simulated years in four leagues: about 90% of five-stars go to o
 different schools get one each year, a third of them two years running, and more than 110 over the whole time. About 73% of recruits stay within
 1,000 miles of home, close to the real figure of nearly three in four [1]. Teams no longer drift apart over the years, as they did before.
 
-Not built: recruits changing their minds after committing, and academics.
+**Recruits with character (built).** The project owner asked for recruiting to feel less generic, and added the talk with his high school coach. `js/character.js`:
+
+- Each recruit has a story (13 kinds, such as twins who want to play together, a parent who played somewhere, or a grandmother who raised him) that
+  moves how he sees schools, and a person he listens to most, whom the right move wins over. High school coaches know the story, travel ball coaches
+  know his second priority, and both know who has his ear. You learn these things; nothing hidden about ratings is shown.
+- Travel ball clubs: sign a player and the next one from there starts warmer. It fades by a quarter a year.
+- Rival head coaches have five styles, which change how hard they push, when, and for whom.
+- Commitments can wobble until mid-February or so. Yours come to the inbox first, with a reason and a choice of answers.
+- What recruits hear about you: promises kept, players improved against other schools, and players drafted, each from 1 to 99.
+- Decision day shows up to three hats and what settled it.
+
+Not built: academics.
 
 ## Rivalries (built)
 
