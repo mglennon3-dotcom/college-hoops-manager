@@ -9,11 +9,11 @@
    the season: {stage, list, report}),
    money (js/money.js and js/boosters.js),
    recruiting (js/recruiting.js), standing (js/character.js),
-   market and alums (js/hiring.js),
+   market and alums (js/hiring.js), moves (js/realign.js),
    captain (a player id, or null for the staff's pick), decisions (player id -> {since, play}), stopForInjuries, news, history}. While you coach a game it also has
    live: {game, calls}, the game's id and every call made so far. The league is stored rather than
    rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
-const SAVE_VERSION = 11;
+const SAVE_VERSION = 12;
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
 const MIGRATIONS = {
   // Arenas and fan interest.
@@ -70,6 +70,8 @@ const MIGRATIONS = {
   },
   // Contracts, and people looking for work. What each coach knows and does stays the same.
   10: c => { startContracts(c); return { ...c, v: 11 }; },
+  // Conferences that reshuffle now and then.
+  11: c => { startRealign(c.league, c.startYear); return { ...c, v: 12, moves: null }; },
 };
 const NEWS_KEPT = 60;
 
@@ -84,7 +86,7 @@ function programList(league) {
 }
 function newCareer({ id, coach, teamId, league, startYear = 2026 }) {
   const team = league.teams.find(t => t.id === teamId), step = v => clamp(Math.round(v), -2, 2);
-  addRivalries(league);
+  startRealign(addRivalries(league), startYear);
   const c = {
     v: SAVE_VERSION, id, engine: ENGINE_VERSION, coach, teamId, startYear, league, season: Season.start(league, `${id}|${startYear}`),
     orders: { starters: [], time: {}, style: { pace: step(team.style.pace), threes: step(team.style.threes), crashBoards: step(team.style.crashBoards), pressure: step(team.style.pressure) },
@@ -94,7 +96,7 @@ function newCareer({ id, coach, teamId, league, startYear = 2026 }) {
   startMoney(c); c.standing = freshStanding();
   startContracts(c);
   c.recruiting = freshRecruiting(makeClass(league, id, startYear + 1)); startChase(league, c.recruiting.class, teamId);
-  welcomeClass(c);
+  welcomeClass(c); rumors(c);
   return c;
 }
 /** Checks a save from disk or a file and brings it up to date. Throws with a reason a player can read. */
@@ -280,7 +282,7 @@ function nextSeason(c) {
   const books = closeBooks(c), signed = newDeals(c);
   const r = c.season.records[c.teamId], conf = careerTeam(c).conferenceId, cup = myCup(c);
   c.history.unshift({
-    year: c.startYear, teamId: c.teamId, wins: r.wins, losses: r.losses, confWins: r.confWins, confLosses: r.confLosses,
+    year: c.startYear, teamId: c.teamId, conf: conf, wins: r.wins, losses: r.losses, confWins: r.confWins, confLosses: r.confLosses,
     place: c.season.standings[conf].indexOf(c.teamId) + 1, confChampion: c.season.cups[conf].champion === c.teamId,
     tournament: cup ? { name: cup.name, seed: cup.field.find(e => e.teamId === c.teamId).seed, result: cupResult(cup, c.teamId) } : null,
     champion: c.season.cups.national.champion, reputation: reputation(careerTeam(c)), crowd: averageCrowd(c.season, c.teamId), books,
@@ -303,6 +305,7 @@ function nextSeason(c) {
   const summer = { staff: staffGrew, reputation: report.reputation, left: report.left, arrived: report.arrived.map(by).map(p => ({ id: p.id, name: p.name, position: p.position, overall: p.overall, stars: p.stars, movedUp: !!p.movedUp, oneAndDone: !!p.oneAndDone })),
     grew: report.grew.map(([id, before, after, changes, redshirt]) => ({ id, name: by(id).name, position: by(id).position, before, after, changes, redshirt })) };
   const back = [...c.spring.list.filter(x => x.choice === "stay" && here.has(x.id)), ...signed.filter(x => x.deal !== null && here.has(x.id))];
+  const moved = movesSummer(c, c.startYear - 1);
   c.training = keepHere(c.training); c.redshirts = []; c.spring = null;
   c.moods = Object.fromEntries(Object.entries(keepHere(c.moods)).map(([id, m]) => [id, { v: m.v / 2, patience: 0 }]));
   // Promises made in the spring start now.
@@ -311,7 +314,7 @@ function nextSeason(c) {
   if (!here.has(c.captain)) c.captain = null;
   Object.assign(c, { season: Season.start(c.league, `${c.id}|${c.startYear}`, interest), decisions: {}, news: [], engine: ENGINE_VERSION });
   // The schedule comes first: the school's goal depends on it.
-  careerSeason(c).add(buildSchedule(c.league, c.season.seed)); c.season.ready = true;
+  careerSeason(c).add(buildSchedule(c.league, c.season.seed, rivalDates(c.league, c.startYear))); c.season.ready = true;
   openRecruiting(c); refreshMarket(c);
   openYear(c, back);
   for (const x of signed) {
@@ -320,6 +323,8 @@ function nextSeason(c) {
     if (role && !p.sits) { makePromise(c, p, role === "star" ? "role" : "minutes", true, ROLES[role].target); c.promises.at(-1).next = false; }
   }
   welcomeClass(c);
+  rumors(c);
+  if (moved) send(c, moved);
   send(c, { kind: "summer", title: "Summer report", ...summer });
   if (built) c.news.unshift({ day: 0, text: ARENA_PROJECTS[built].room ? `The new ${FACILITY_NAMES[ARENA_PROJECTS[built].room].toLowerCase()} is open` : built === "fresh" ? `${team.arena.name} opens: ${team.arena.seats.toLocaleString("en-US")} seats` : `Work on ${team.arena.name} is finished: ${ARENA_PROJECTS[built].name.toLowerCase()}`, good: true });
 }

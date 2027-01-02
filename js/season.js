@@ -90,7 +90,8 @@ function conferenceFixtures(rng, ids) {
     day: Math.round(last - (games - 1 - r) * SCHEDULE_TUNING.conferenceGap),
   })));
 }
-function buildSchedule(league, seed) {
+/** `dates` are games to play whatever else happens: [[home id, away id]] from different conferences. */
+function buildSchedule(league, seed, dates = []) {
   const rng = new Rng(`schedule|${seed}`);
   const conference = league.conferences.flatMap((c) => conferenceFixtures(rng, c.teamIds));
   const need = new Map(league.teams.map((t) => [t.id, SCHEDULE_TUNING.gamesPerTeam]));
@@ -110,7 +111,10 @@ function buildSchedule(league, seed) {
     spend(away.id);
     nonconference.push({ home: home.id, away: away.id, neutral, day, kind: 'nonconference' });
   };
-  let day = 0;
+  let day = 2; const busy = new Map(), by = new Map(league.teams.map((t) => [t.id, t]));
+  // Between two ordinary rounds, so nobody plays twice in a day.
+  for (const [h, a] of dates) { const n = Math.max(busy.get(h) ?? 0, busy.get(a) ?? 0); busy.set(h, n + 1); busy.set(a, n + 1); day = 10 + 12 * n; if (ok(by.get(h), by.get(a))) add(by.get(h), by.get(a), false); }
+  day = 0;
   for (let round = 0; round < 60; round++, day += SCHEDULE_TUNING.nonconferenceGap) {
     const open = league.teams.filter((t) => need.get(t.id) > 0);
     if (open.length < 2)

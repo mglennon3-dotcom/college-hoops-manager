@@ -41,7 +41,7 @@ and periods of time.
 
 **Build order, set by the project owner:** the first list is done (packages, staff, injuries, season mode, live
 coaching, facilities, momentum, new ratings and archetypes, player growth). Player happiness, the draft and transfers out are
-done as well. Finances, recruiting, choosing transfers and rivalries are done too. Next, in no set order: academics, conference moves, and playing out of position. Hiring staff is done too.
+done as well. Finances, recruiting, choosing transfers and rivalries are done too. Next, in no set order: academics, and playing out of position. Hiring staff and conference moves are done too.
 
 ## Recruiting (built)
 
@@ -128,7 +128,7 @@ Not built: academics.
 Every school starts with a rival or a few in its conference, chosen by distance and standing. Heat rises with close games, tournament meetings, upsets
 and fights over recruits or transfers, falls a little after routs, and cools each summer. Above 40 two schools are rivals. Over 16 simulated years schools keep about two rivals
 each, and about half of the first ones last. Rival games draw up to 30% more fans, matter more to fan interest, and please or annoy boosters
-(`js/rivals.js`). Not built: a yearly game against a rival in another conference.
+(`js/rivals.js`). A hot rival in another conference is on the schedule once a year.
 
 ## What players want (built, except academics)
 
@@ -609,18 +609,27 @@ Agreed: keep both modest so talent still wins out most years. They widen the gap
 upsets, so re-run the calibration: the spread in season scoring margin and the No. 1 seed checks are
 the ones most likely to move.
 
-## Conference moves (not built)
+## Conference moves (built)
 
-**Decided by the project owner:** teams can move between conferences, but it does not happen often.
-Reshuffles come every 7-10 years, read as a wave in which several teams move at once, with little or
-no movement in between.
+**Decided by the project owner:** teams can move between conferences, but it does not happen often. Reshuffles come every 7-10 years, read as a
+wave in which several teams move at once, with no movement in between, and moves are based on program performance and location.
 
-- Moves are based on program performance and location (also the owner's decision).
-- Needs multi-season play first, and a place on the map for every school, which none has today.
-  Recruits' distance from home would use the same locations.
-- Conference size is not fixed in the schedule or tournament code, but an odd-sized conference has
-  to play a full double round robin, so a move that leaves one with 13 or more teams and an odd
-  count would need a schedule change. Conference strength would come from its members.
+**How it works** (`js/realign.js`). Sizes are my estimates.
+
+- A new career's first wave comes after three to eight seasons, then every seven to ten.
+- The season before, the inbox says the conferences are talking, and the standings page shows which stronger conferences would take the coach's
+  school, and whether its own is losing patience. Whatever that page shows when the season ends is what happens: up to three invitations, or being
+  voted out with a choice of two places to go. The coach can turn invitations down.
+- Everyone else moves by how well they suit a conference: the gap between their reputation and its members', and the miles to them. Programs that have
+  outgrown a league go up, ones far below it drop, and a few move for shorter trips. When sizes don't allow a single move, two teams swap.
+- Conferences keep 8 to 14 or 16 teams, because an odd number above 13 doesn't fit the schedule.
+- In tests a wave moved 8 to 23 schools. CBS counted nearly 20 programs changing conference in 2023 [27].
+- A move changes TV and tournament money, costs and crowds at once. The school keeps 60% of the gain, or covers 60% of the loss.
+- Hot rivals in different conferences still play once a year, so a move doesn't end a rivalry by itself.
+
+Not built: exit fees, and new or folding conferences.
+
+[27] [CBS Sports, realignment tracker 2023-24](https://www.cbssports.com/college-basketball/news/conference-realignment-tracker-ranking-top-moves-for-the-2023-2024-college-basketball-season)
 
 ## Names
 

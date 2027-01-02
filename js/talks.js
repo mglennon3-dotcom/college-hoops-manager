@@ -96,7 +96,7 @@ const PITCHES = {
 };
 /** The season is over: everyone with eligibility left tells you what he's thinking. */
 function openSpring(c) {
-  settleSeason(c); staffSpring(c);
+  settleSeason(c); staffSpring(c); movesSpring(c);
   const team = careerTeam(c), s = c.season, board = draftBoard(c.league, s.seed), missed = missedGames(s, c.teamId);
   c.spring = { stage: 'talks', list: roster(c).filter((p) => p.year < 4 || c.redshirts.includes(p.id) || (p.sits && !p.redshirted)).map((p) => ({ id: p.id, ...springChoice(s.seed, team, s, p, board, moodOf(c, p, missed)), ask: nilAsk(c, p), pitch: null, worked: null, price: nilPrice(p, board.get(p.id) ?? null) })) };
   const going = c.spring.list.filter((x) => x.choice !== 'stay').length;

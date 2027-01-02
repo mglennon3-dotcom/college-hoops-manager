@@ -67,7 +67,7 @@ select,input[type=text]{font:inherit;padding:8px;min-height:42px;border-radius:8
 .chk{display:inline-flex;gap:8px;align-items:center;min-height:42px;margin-right:6px}
 .chk input{width:18px;height:18px;accent-color:var(--accent)}
 details{min-width:0}
-details[open]{display:grid;gap:10px}
+details[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 summary{cursor:pointer;font-family:var(--f-display);font-weight:700;font-size:17px;letter-spacing:.03em;text-transform:uppercase;padding:4px 0}
 .hurt{display:grid;gap:4px;padding-top:8px;border-top:1px solid var(--line)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--board);color:var(--board-ink);padding:10px 16px;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
@@ -240,3 +240,4 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .filters{display:flex;flex-wrap:wrap;gap:10px 14px;margin:10px 0}.filters .f{flex:1 1 170px;max-width:320px}
 ul.plain{list-style:none;margin:0;padding:0}ul.plain li{padding:4px 0}
 .steps{margin:8px 0;padding-left:22px;max-width:70ch}.steps li{padding:3px 0}
+.msg>*{min-width:0}

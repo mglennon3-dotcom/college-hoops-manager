@@ -30,7 +30,9 @@ the portal opens. Each one cares about different things. Rivalries heat up and c
 
 Hire, extend and fire your assistants. Some get better every year, and bigger schools notice.
 
-**Not in yet:** academics, conference moves, and playing out of position.
+Every seven to ten years the conferences reshuffle. Win enough and a bigger one may invite you.
+
+**Not in yet:** academics, and playing out of position.
 Decisions already made about all of these are in
 [docs/design-notes.md](docs/design-notes.md).
 
@@ -73,6 +75,7 @@ GitHub Pages serves the main branch as it is, so pushing to main publishes.
 | `js/money.js`, `js/boosters.js` | Your program's books, NIL deals, sponsors, and boosters |
 | `js/recruits.js`, `js/recruiting.js` | The map, recruiting classes and how recruits decide; your board, scouting, offers and the portal |
 | `js/hiring.js` | Staff contracts, candidates, hiring and firing |
+| `js/realign.js` | Conference moves |
 | `js/rivals.js` | Rivalries |
 | `js/character.js` | Recruits’ stories, who they listen to, clubs, rival coaches, changes of heart, and your name as a coach |
 | `js/save.js` | Saving careers in the browser |
