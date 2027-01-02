@@ -88,7 +88,7 @@ function springPlaces(league, recruits = []) {
 function transferLikes(p, t, offer = {}) {
   const S = SPRING, rank = t.players.filter((x) => x.overall > p.overall).length, wantsBall = p.cares === 'minutes' || p.cares === 'role';
   const pitched = ROLES[roleId(offer.promise)], minutes = pitched ? pitched.mins : PEOPLE.expected[rank] ?? 1;
-  return S.level * t.level * (p.cares === 'title' ? 1.8 : 1) + S.minutes * minutes * (wantsBall ? 1.7 : 1) + (pitched === ROLES.star && p.cares === 'role' ? 2 : 0) + (p.cares === 'home' ? S.home * closeness(p, t) : 0) + S.money * clamp((offer.nil ?? 1) - 1, -0.6, 0.8) * (p.cares === 'money' ? 2 : 1) + honorsPull(p, t) + (p.cares === 'academics' ? ACADEMICS.transfer * academicPull(t) : 0);
+  return S.level * (t.level + (p.cares === 'title' ? 0.8 * winningAt(p, t) : 0)) + S.minutes * minutes * (wantsBall ? 1.7 : 1) + (pitched === ROLES.star && p.cares === 'role' ? 2 : 0) + (p.cares === 'home' ? S.home * closeness(p, t) : 0) + S.money * clamp((offer.nil ?? 1) - 1, -0.6, 0.8) * (p.cares === 'money' ? 2 : 1) + honorsPull(p, t) + (p.cares === 'academics' ? ACADEMICS.transfer * academicPull(t) : 0);
 }
 /** Whether a school would take a transfer, if it has a place at his position. */
 const wouldTake = (p, t, from, slack = SPRING.slack) => t.id !== from && p.overall >= 50 + 10 * t.level - slack && !((p.transfers ?? 0) >= 1 && t.players.filter((x) => x.sits).length >= SPRING.mostSitting) && !t.players.some((x) => x.name === p.name);

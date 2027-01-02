@@ -123,6 +123,7 @@ function freshOrders(team) {
 function newCareer({ id, coach, teamId, league, startYear = 2026 }) {
   const team = league.teams.find(t => t.id === teamId); league.coaches ??= {};
   startRealign(addRivalries(league), startYear);
+  setEdges(league);
   const c = {
     v: SAVE_VERSION, id, engine: ENGINE_VERSION, coach, teamId, startYear, league, season: Season.start(league, `${id}|${startYear}`),
     ...freshOrders(team), captain: null, training: {}, learning: {}, tutors: [], redshirts: [], inbox: [], moods: {}, promises: [], plan: "best", spring: null, decisions: {}, stopForInjuries: true, news: [], history: [], book: freshBook(), past: [], job: freshJob(team, startYear), tree: [], filed: null,
@@ -138,6 +139,7 @@ function loadCareer(data) {
   if (!data || typeof data !== "object" || !data.league?.teams || !data.season?.records || !data.teamId) throw new Error("That file isn’t a save from The Program.");
   if (!(data.v <= SAVE_VERSION)) throw new Error("That save is from a newer version of the game. Refresh the page and try again.");
   while (data.v < SAVE_VERSION) data = MIGRATIONS[data.v](data);
+  setEdges(data.league);
   return data;
 }
 /** What a team has learned of each offense and defense so far. */
@@ -360,6 +362,7 @@ function nextSeason(c) {
   c.promises = c.promises.filter(x => x.next && here.has(x.id)).map(x => ({ ...x, next: false }));
   c.orders.starters = c.orders.starters.filter(id => here.has(id)); c.orders.time = keepHere(c.orders.time);
   if (!here.has(c.captain)) c.captain = null;
+  setEdges(c.league);
   Object.assign(c, { season: Season.start(c.league, `${c.id}|${c.startYear}`, interest), decisions: {}, news: [], engine: ENGINE_VERSION });
   springGrades(c);
   // The schedule comes first: the school's goal depends on it.

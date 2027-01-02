@@ -218,7 +218,7 @@ improving, promises kept or broken, and the coach's decisions (benching, an unwa
 
 Built in `js/people.js` (what players care about) and `js/talks.js` (talks, promises and the spring, for the coach's own team).
 
-- Each player cares most about one thing: playing time, a big role, winning a title, getting better, loyalty or money. It weighs
+- Each player cares most about one thing: playing time, a big role, winning, getting better, loyalty or money. Winning means a national title to four- and five-star players, making the national tournament to three-star players, and winning the conference to the rest. It weighs
   about twice as much for him. Home isn't one of them until schools and players have a place on the map.
 - From December an unhappy player may come to see the coach. A promise lifts him at once and is checked four weeks later;
   breaking it costs far more than keeping it earns. Ignoring him costs too.

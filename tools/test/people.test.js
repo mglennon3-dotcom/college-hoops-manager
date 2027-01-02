@@ -84,3 +84,14 @@ test("a team always has enough players to take the floor", () => {
   go(c, "month"); const g = c.season.games.filter(x => x.home === t.id || x.away === t.id); expect(g.length).toBeGreaterThan(3);
   for (const x of g) expect(t.players.filter(p => !x.out.includes(p.id)).length).toBeGreaterThanOrEqual(7); expect(t.players.slice(0, 4).every(p => !c.season.stats[p.id]) || g.length > 0).toBe(true);
 });
+test("what winning means depends on how good he is, and so does the school it points him to", () => {
+  const { goalOf, caresName, winningAt, fitParts, appeal, transferLikes } = sim, c = begin("goals"), l = c.league, kid = stars => ({ ...c.recruiting.class[0], stars, cares: "title", second: "home" });
+  expect([1, 2, 3, 4, 5].map(stars => goalOf({ stars }))).toEqual(["conference", "conference", "tournament", "national", "national"]); expect(caresName(kid(2))).toBe("Winning the conference"); expect(caresName({ ...kid(2), cares: "money" })).toBe("Money");
+  for (const conf of l.conferences) expect(Math.abs(l.teams.filter(t => t.conferenceId === conf.id).reduce((a, t) => a + t.edge, 0))).toBeLessThan(0.02);
+  // The best of a small league against a school near the bottom of a strong one.
+  const small = [...l.teams].filter(t => t.level < 0).sort((a, b) => b.edge - a.edge)[0], big = [...l.teams].filter(t => t.edge < 0).sort((a, b) => b.level - a.level)[0]; expect(big.level).toBeGreaterThan(small.level);
+  const gap = stars => winningAt({ stars }, small) - winningAt({ stars }, big); expect(gap(2)).toBeGreaterThan(0); expect(gap(5)).toBeLessThan(0); expect(gap(3)).toBeLessThan(gap(2)); expect(gap(3)).toBeGreaterThan(gap(5));
+  const like = (x, t) => appeal(x, t, fitParts(x, t, []), 50), pull = stars => like(kid(stars), small) - like(kid(stars), big); expect(pull(2)).toBeGreaterThan(pull(5) + 1);
+  const p = stars => ({ ...l.teams[5].players[0], stars, cares: "title" }); expect(transferLikes(p(2), small) - transferLikes(p(2), big)).toBeGreaterThan(transferLikes(p(5), small) - transferLikes(p(5), big));
+  const old = copy(c); for (const t of old.league.teams) delete t.edge; expect(sim.loadCareer(old).league.teams[9].edge).toBe(l.teams[9].edge);
+});

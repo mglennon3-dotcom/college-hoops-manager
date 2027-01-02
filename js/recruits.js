@@ -143,7 +143,7 @@ function fitParts(p, t, mates, offer = {}) {
   return {
     minutes: pitched ? pitched.minutes : minutes / 30,
     role: pitched ? (pitched === ROLES.star ? pitched.role : Math.max(pitched.role, [0.8, 0.7, 0.62][better.length] ?? 0)) : [1, 0.8, 0.62, 0.5, 0.4, 0.3][better.length] ?? 0.2,
-    title: clamp(0.5 + t.level / 2.5, 0, 1),
+    title: clamp(0.5 + winningAt(p, t) / 2.5, 0, 1),
     growth: clamp((d.skillTeaching + d.youngPlayers + (t.facilities.practice ?? 50)) / 300, 0, 1),
     money: clamp(0.5 + 0.9 * ((offer.nil ?? 1) - 1), 0, 1.2),
     home: clamp(closeness(p, t) * 1.15, 0, 1),
@@ -162,7 +162,7 @@ const HONORS = { points: { player: 1, freshman: 0.6, defender: 0.6, sixth: 0.3, 
 const honorsPull = (p, t) => HONORS.worth * (t.honors ?? 0) * (p.cares === 'growth' || p.cares === 'title' ? HONORS.keen : 1);
 /** How much a recruit likes a school. Differences of a point or two are close calls. */
 function appeal(r, t, parts, bond) {
-  const R = RECRUIT; let score = stage(r) * t.level * (r.cares === 'title' ? R.title : 1) + R.bond * (bond - 50) / 50 * (r.cares === 'loyal' ? R.loyalBond : 1);
+  const R = RECRUIT; let score = stage(r) * (t.level + (r.cares === 'title' ? (R.title - 1) * winningAt(r, t) : 0)) + R.bond * (bond - 50) / 50 * (r.cares === 'loyal' ? R.loyalBond : 1);
   for (const k of Object.keys(CARES)) score += R.weigh * (k === r.cares ? R.cares : k === r.second ? R.second : R.other) * (parts[k] - 0.5);
   return score + honorsPull(r, t) + storyPull(r, t, parts, bond);
 }
