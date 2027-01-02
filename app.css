@@ -174,7 +174,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .playmenu label{display:flex;gap:8px;align-items:center;padding:9px 10px;border-top:1px solid var(--line);margin-top:4px;font-size:14px}
 .playmenu input{flex:none}
 .tabs{display:flex;overflow-x:auto;scrollbar-width:none}
-.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 11px 8px;font-family:var(--f-display);font-weight:700;font-size:15px;letter-spacing:.05em;text-transform:uppercase;color:var(--board-muted);white-space:nowrap}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 8px 8px;font-family:var(--f-display);font-weight:700;font-size:15px;letter-spacing:.04em;text-transform:uppercase;color:var(--board-muted);white-space:nowrap}
 .tabs button[aria-current="page"]{color:var(--board-ink);border-bottom-color:var(--accent)}
 .tabs button:hover{color:var(--board-ink)}
 
@@ -235,3 +235,5 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .msg>button{border:0;background:none;text-align:left;display:flex;justify-content:space-between;gap:12px;padding:12px 0 8px;font-weight:400}.msg.new>button b::before{content:"● ";color:var(--accent)}
 .msg h3{margin:6px 0}
 .hurt{padding-bottom:10px}
+.card p+.offer{margin-top:10px}
+@media (max-width:600px){.offer:has(>.row){display:block}.offer>.row{margin-top:8px}}

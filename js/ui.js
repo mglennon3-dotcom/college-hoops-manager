@@ -4,7 +4,7 @@ const UI = {
   away: "", home: "", neutral: false, seed: "", offense: { away: "", home: "" }, defense: { away: "", home: "" },
   report: "", decisions: {}, open: {}, notice: "",
   screen: "careers", page: "home", who: null, stack: [], menu: false, confirm: null, conf: "all", find: "", pick: null, coach: "",
-  group: "offense", rosterView: "stats", standConf: null, cup: null, region: "0", more: {},
+  group: "offense", rosterView: "stats", moneyView: "books", standConf: null, cup: null, region: "0", more: {},
 };
 const LEAGUE = generateLeague("1");  // one fixed league for now, so links only need team names and a game seed
 const TEAMS = new Map(LEAGUE.teams.map(t => [t.id, t]));

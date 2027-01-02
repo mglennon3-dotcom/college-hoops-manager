@@ -72,7 +72,7 @@ test("rooms start average, stay average over the years, and wear down without wo
 });
 test("upgrading a room is a project like any other", () => {
   const c = newCareer({ id: "up", coach: "T", teamId: league.teams[120].id, league: copy(league) }); openSeason(c);
-  careerTeam(c).facilities = { weight: 40, medical: 90 };
+  careerTeam(c).facilities = { weight: 40, medical: 90 }; expect(startProject(c, "weight")).toBe("You can’t afford your share yet."); c.money.building = 1e7;
   expect(startProject(c, "medical").length).toBeGreaterThan(0); expect(startProject(c, "weight")).toBe(""); expect(startProject(c, "student").length).toBeGreaterThan(0);
   const seats = careerTeam(c).arena.seats; finish(c); nextSeason(c);
   expect(careerTeam(c).facilities).toEqual({ weight: 62, medical: 87 }); expect(careerTeam(c).arena.seats).toBe(seats); expect(c.news.some(n => n.text.includes("weight room"))).toBe(true);

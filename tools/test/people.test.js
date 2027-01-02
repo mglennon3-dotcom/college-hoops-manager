@@ -1,7 +1,7 @@
 "use strict";
 const sim = require("../load.js");
 const { test, expect, league } = require("./helpers.js");
-const { CARES, PEOPLE, SPRING, TALK, TOPICS, GROWTH, happiness, springMoves, draftBoard, newCareer, openSeason, simulation, nextSeason, careerTeam, loadCareer, happyOf, answerTalk, checkPlayers, pitch, closeSpring, openSpring, springOutlook, teamSpirit, changeMood, nilLeft, nilPot, makePromise } = sim;
+const { CARES, PEOPLE, SPRING, TALK, TOPICS, GROWTH, happiness, springMoves, draftBoard, newCareer, openSeason, simulation, nextSeason, careerTeam, loadCareer, happyOf, answerTalk, checkPlayers, pitch, closeSpring, openSpring, springOutlook, teamSpirit, changeMood, nilLeft, makePromise } = sim;
 const copy = x => JSON.parse(JSON.stringify(x)), all = league.teams.flatMap(t => t.players), mean = l => l.reduce((a, b) => a + b, 0) / l.length;
 const begin = (id, n = 120) => { const c = newCareer({ id, coach: "T", teamId: league.teams[n].id, league: copy(league) }); openSeason(c); c.stopForInjuries = false; return c; };
 const go = (c, to) => { const s = simulation(c, to); while (!s.step()); };
@@ -50,10 +50,10 @@ test("the spring: talks, one try each, and last season's games still show as pla
   const again = loadCareer(copy(c)); nextSeason(c); nextSeason(again); expect(careerTeam(c).players).toEqual(careerTeam(again).players); expect(careerTeam(c).players).toHaveLength(13); expect(c.spring).toBeNull();
 });
 test("NIL money persuades, costs what it says, and runs out", () => {
-  let yes = 0, n = 0; const c = copy(ended), pot = nilPot(careerTeam(c)); expect(nilLeft(c)).toBe(pot);
+  let yes = 0, n = 0; const c = copy(ended), free = copy(ended); for (const x of c.spring.list) x.choice = "transfer"; const pot = nilLeft(c); expect(pot).toBe(sim.nilTotal(c)); expect(nilLeft(free)).toBeLessThan(pot);
   for (const x of c.spring.list) { Object.assign(x, { choice: "transfer", why: "money", price: 1000 }); n++; yes += pitch(c, x.id, "nil"); }
   expect(yes / n).toBeGreaterThan(0.3); expect(nilLeft(c)).toBe(pot - 1000 * yes);
-  const d = copy(ended), y = d.spring.list[0]; Object.assign(y, { choice: "transfer", why: "money", price: pot + 1 }); expect(pitch(d, y.id, "nil")).toBe(false); expect(y.pitch).toBeNull();
+  const d = copy(ended), y = d.spring.list[0]; Object.assign(y, { choice: "transfer", why: "money", price: nilLeft(d) + 1e6 }); expect(pitch(d, y.id, "nil")).toBe(false); expect(y.pitch).toBeNull();
 });
 test("unhappy players come to talk, answers matter, and promises are checked", () => {
   const c = begin("talk"), p = [...careerTeam(c).players].sort((a, b) => b.overall - a.overall)[2]; c.orders.time[p.id] = -2; p.cares = "minutes"; go(c, "month"); go(c, "week"); go(c, "week");
@@ -62,7 +62,7 @@ test("unhappy players come to talk, answers matter, and promises are checked", (
   const kept = copy(c), high = happyOf(c, p).score; kept.orders.time[p.id] = 2; for (const x of [c, kept]) { go(x, "month"); go(x, "week"); go(x, "week"); }
   const note = x => x.inbox.find(y => y.kind === "promise" && y.player === p.id); expect(note(c).kept).toBe(false); expect(note(kept).kept).toBe(true);
   expect(c.moods[p.id].v).toBeLessThan(0); expect(kept.moods[p.id].v).toBeGreaterThan(c.moods[p.id].v + 10); expect(high).toBeGreaterThan(0);
-  for (const t in TOPICS) for (const [id, label] of TOPICS[t].options) { expect(typeof id).toBe("string"); expect(label({ target: 5 }).length).toBeGreaterThan(3); }
+  for (const t in TOPICS) for (const [id, label] of TOPICS[t].options) { expect(typeof id).toBe("string"); expect(label({ target: 5, worth: "$5K" }).length).toBeGreaterThan(3); }
 });
 test("a happy team plays a little better, never by much", () => {
   const c = begin("spirit"); for (const p of careerTeam(c).players) changeMood(c, p.id, 30); const up = teamSpirit(c); for (const p of careerTeam(c).players) changeMood(c, p.id, -60);

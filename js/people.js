@@ -11,7 +11,7 @@ const PEOPLE = {
   expected: [31, 30, 29, 27, 25, 20, 16, 12, 8, 4, 2, 1, 1],
   starBonus: 3, seniorBonus: 2, freshmanPatience: 4,
   /** How much each part weighs for everyone, and how much more when it's what he cares about. */
-  weights: { minutes: 1.25, role: 0.45, winning: 0.55, growth: 0.35 }, caresMore: 2.1,
+  weights: { minutes: 1.25, role: 0.45, winning: 0.55, growth: 0.35, money: 0.3 }, caresMore: 2.1,
   base: 51, scale: 9,
   /** Games before the season's facts count fully. */
   settle: 3,
@@ -47,7 +47,7 @@ const expectedMinutes = (team, p) => {
  * How happy a player is: {score, parts, minutes, expects}. Each part is about -2.5 to 2, weighed for him. `mood` is
  * added at the end. `out` is true for someone who agreed to sit the season out.
  */
-function happiness(team, state, p, { missed = missedGames(state, team.id), mood = 0, captain = false, out = false } = {}) {
+function happiness(team, state, p, { missed = missedGames(state, team.id), mood = 0, captain = false, out = false, fair = null } = {}) {
   const P = PEOPLE, r = state.records[team.id], played = r.wins + r.losses, x = state.stats[p.id], t = state.teamStats[team.id];
   const could = Math.max(0, played - (missed.get(p.id) ?? 0)), sure = played / (played + P.settle), had = could / (could + P.settle);
   const minutes = could ? (x?.sec ?? 0) / 60 / could : 0, expects = expectedMinutes(team, p);
@@ -60,6 +60,8 @@ function happiness(team, state, p, { missed = missedGames(state, team.id), mood 
     winning: sure * step((played ? r.wins / played - 0.52 : 0) / 0.2),
     growth: step(((p.summer ?? 2) + 2 * (p.gain ?? 0) - 2) / 3.5) * 0.8,
   };
+  // Your own players know what they're worth. `fair` is a deal as a share of that.
+  if (fair !== null) parts.money = clamp(ln(Math.max(0.01, fair) / 0.85) / 0.35, -2.5, 1);
   const key = { title: 'winning' }[p.cares] ?? p.cares;
   let score = P.base + mood + (captain ? P.captain : 0) + (p.cares === 'loyal' ? 5 : 0);
   for (const k in parts) { parts[k] *= P.weights[k] * (k === key ? P.caresMore : 1); score += P.scale * parts[k]; }

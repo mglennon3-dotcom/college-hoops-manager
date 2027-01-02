@@ -5,6 +5,7 @@
      condition   wears down each year; a tired building draws smaller crowds
      base        people who'd come to an ordinary game at interest 50
      support     where fan interest settles when results are what fans expect
+     price       your ticket price against the normal one (see js/money.js); missing means normal
      project     {kind, summers} while building work is under way
    team.facilities = {weight, medical, practice}: see FACILITY_TUNING for what each does.
    Fan interest itself changes all season, so it lives in the season: state.interest[teamId]. */
@@ -74,10 +75,12 @@ function addArenas(league) {
   }
   return league;
 }
+/** Where fan interest settles: dear tickets cost a little goodwill, cheap ones earn some. */
+const settlesAt = (a) => (a.price && a.price !== 1 ? a.support - MONEY.resent * (a.price - 1) : a.support);
 /** Seats open now: big building work closes some. */
 const openSeats = (a) => Math.round(a.seats * (1 - (a.project?.started ? ARENA_PROJECTS[a.project.kind].closes ?? 0 : 0)));
 /** How many people want to see an ordinary game here. */
-const demand = (a, interest) => a.base * exp(ARENA_TUNING.interest * (interest - 50) + ARENA_TUNING.condition * (a.condition - 50));
+const demand = (a, interest) => a.base * exp(ARENA_TUNING.interest * (interest - 50) + ARENA_TUNING.condition * (a.condition - 50)) * (a.price && a.price !== 1 ? exp(-MONEY.resist * ln(a.price)) : 1);
 /** What a crowd is worth: 1 is an ordinary home edge. */
 function crowdEdge(a, crowd) {
   const T = ARENA_TUNING, fill = crowd / openSeats(a);
@@ -114,9 +117,9 @@ const ARENA_PROJECTS = {
   medical: { name: 'Upgrade the medical center', room: 'medical', summers: 1, what: 'Hurt players come back sooner, with fewer setbacks.', needs: (x) => needRoom(x.facilities.medical) },
   practice: { name: 'Upgrade the practice facility', room: 'practice', summers: 1, what: 'Players improve faster every summer.', needs: (x) => needRoom(x.facilities.practice) },
   student: { name: 'Bigger student section', summers: 1, what: 'Students stand right by the floor. Louder, for a few fewer seats.', needs: (x) => (x.arena.atmosphere < 85 ? '' : 'It’s already as loud as a building gets.') },
-  renovate: { name: 'Renovate', summers: 1, what: 'New seats, lights and concourses. People come more often to a better building.', needs: (x) => (x.arena.condition < 75 ? '' : 'The building is in good shape already.') },
-  small: { name: 'Add 10% more seats', summers: 1, what: 'Room for bigger crowds. The payoff is ticket money, once finances are in the game.', needs: (x) => needFill(x, 0.85) },
-  large: { name: 'Add 25% more seats', summers: 2, closes: 0.15, what: 'A new deck, and ticket money once finances are in the game. 15% of seats close for the season in between.', needs: (x) => needFill(x, 0.95) },
+  renovate: { name: 'Renovate the arena', summers: 1, what: 'New seats, lights and concourses. People come more often to a better building.', needs: (x) => (x.arena.condition < 75 ? '' : 'The building is in good shape already.') },
+  small: { name: 'Add 10% more seats', summers: 1, what: 'Room for bigger crowds, and more ticket money.', needs: (x) => needFill(x, 0.85) },
+  large: { name: 'Add 25% more seats', summers: 2, closes: 0.15, what: 'A new deck, and more ticket money. 15% of seats close for the season in between.', needs: (x) => needFill(x, 0.95) },
   fewer: { name: 'Close off the upper seats', summers: 1, what: 'A fifth fewer seats. A smaller, fuller building is louder.', needs: (x) => (x.fill === null ? 'The school wants to see a few home crowds first.' : x.fill < 0.6 ? '' : 'The school only does this when the arena is under 60% full.') },
   fresh: { name: 'Build a new arena', summers: 3, what: 'Sized for your crowds, in perfect shape, and built to be loud. You stay in the old one until it opens.',
     needs: (x) => (x.interest < 60 ? 'The school wants fan interest at 60 or more first.' : x.arena.condition < 40 || (x.fill ?? 0) >= 0.95 ? '' : 'The school wants a building in poor shape (under 40) or 95% full first.') },

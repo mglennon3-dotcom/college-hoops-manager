@@ -7,10 +7,11 @@
    season), inbox (messages, newest first: {id, year, day, kind, title, read, ...}),
    moods and promises (js/talks.js), plan (how to fill open spots: staff, freshmen or transfers), spring (the weeks after
    the season: {stage, list, report}),
+   money (js/money.js and js/boosters.js),
    captain (a player id, or null for the staff's pick), decisions (player id -> {since, play}), stopForInjuries, news, history}. While you coach a game it also has
    live: {game, calls}, the game's id and every call made so far. The league is stored rather than
    rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
-const SAVE_VERSION = 7;
+const SAVE_VERSION = 8;
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
 const MIGRATIONS = {
   // Arenas and fan interest.
@@ -37,6 +38,17 @@ const MIGRATIONS = {
     planAhead(c.league.seed, c.league.teams.flatMap(t => t.players.filter(p => p.year === 1)));
     return { ...c, v: 7, moods: {}, promises: [], plan: "staff", spring: null };
   },
+  // Finances and boosters. The books start from the games already played.
+  7: c => {
+    startMoney(c);
+    const by = new Map(careerTeam(c).players.map(p => [p.id, p]));
+    for (const x of c.spring?.list ?? []) {
+      const p = by.get(x.id);
+      Object.assign(x, { ask: p ? nilAsk(c, p) : 0 });
+      if (x.pitch === "nil" && x.worked) x.deal = x.price; else if (p) x.price = nilPrice(p, x.projection);
+    }
+    return { ...c, v: 8 };
+  },
 };
 const NEWS_KEPT = 60;
 
@@ -51,16 +63,18 @@ function programList(league) {
 }
 function newCareer({ id, coach, teamId, league, startYear = 2026 }) {
   const team = league.teams.find(t => t.id === teamId), step = v => clamp(Math.round(v), -2, 2);
-  return {
+  const c = {
     v: SAVE_VERSION, id, engine: ENGINE_VERSION, coach, teamId, startYear, league, season: Season.start(league, `${id}|${startYear}`),
     orders: { starters: [], time: {}, style: { pace: step(team.style.pace), threes: step(team.style.threes), crashBoards: step(team.style.crashBoards), pressure: step(team.style.pressure) },
       stars: 0, depth: 0, foulCaution: 0, foulUpThree: null },
     packages: { ...team.packages }, captain: null, training: {}, redshirts: [], inbox: [], moods: {}, promises: [], plan: "staff", spring: null, decisions: {}, stopForInjuries: true, news: [], history: [],
   };
+  startMoney(c);
+  return c;
 }
 /** Checks a save from disk or a file and brings it up to date. Throws with a reason a player can read. */
 function loadCareer(data) {
-  if (!data || typeof data !== "object" || !data.league?.teams || !data.season?.records || !data.teamId) throw new Error("That file isn’t a College Hoops Manager save.");
+  if (!data || typeof data !== "object" || !data.league?.teams || !data.season?.records || !data.teamId) throw new Error("That file isn’t a save from The Program.");
   if (!(data.v <= SAVE_VERSION)) throw new Error("That save is from a newer version of the game. Refresh the page and try again.");
   while (data.v < SAVE_VERSION) data = MIGRATIONS[data.v](data);
   return data;
@@ -140,6 +154,7 @@ const myGames = c => c.season.games.filter(g => mine(c, g));
 /** Before the first day is played the calendar is empty; this fills it so you can see your schedule. */
 function openSeason(c) {
   if (!c.season.ready) { careerSeason(c).add(buildSchedule(c.league, c.season.seed)); c.season.ready = true; }
+  openBooks(c);
 }
 
 const phaseOf = c => {
@@ -167,6 +182,7 @@ function playCareerDay(c, season) {
   const before = { standings: !!c.season.standings, selection: !!c.season.selection, done: c.season.done };
   const today = season.playDay(), games = today.games.filter(g => mine(c, g));
   if (games.length) delete c.live;
+  for (const g of games) bookGame(c, g);
   const grown = GROWTH.checks.includes(today.day) ? seasonGrowth(c.league, c.season) : {};
   const note = (text, more = {}) => { c.news.unshift({ day: today.day, text, ...more }); c.news.length = Math.min(c.news.length, NEWS_KEPT); };
   const name = id => c.league.teams.find(t => t.id === id).school;
@@ -189,7 +205,7 @@ function playCareerDay(c, season) {
     const cup = myCup(c);
     note(cup ? `You’re in the ${cup.name} as a No. ${cup.field.find(e => e.teamId === c.teamId).seed} seed` : "No postseason tournament picked you", { good: !!cup });
   }
-  if (!c.season.done && c.season.day % TALK.every === 0) checkPlayers(c);
+  if (!c.season.done && c.season.day % TALK.every === 0) { checkPlayers(c); boosterMoods(c); }
   if (c.season.done && !before.done) openSpring(c);
   return { games, hurt };
 }
@@ -231,12 +247,14 @@ const isRegular = (c, id) => [...careerTeam(c).players].sort((a, b) => b.overall
 /** Files the finished season in the career's history, then a summer passes: seniors leave, players grow, a new class arrives. */
 function nextSeason(c) {
   if (c.spring?.stage !== "done") { if (!c.spring) openSpring(c); closeSpring(c); }
+  settleSeason(c);
+  const books = closeBooks(c);
   const r = c.season.records[c.teamId], conf = careerTeam(c).conferenceId, cup = myCup(c);
   c.history.unshift({
     year: c.startYear, teamId: c.teamId, wins: r.wins, losses: r.losses, confWins: r.confWins, confLosses: r.confLosses,
     place: c.season.standings[conf].indexOf(c.teamId) + 1, confChampion: c.season.cups[conf].champion === c.teamId,
     tournament: cup ? { name: cup.name, seed: cup.field.find(e => e.teamId === c.teamId).seed, result: cupResult(cup, c.teamId) } : null,
-    champion: c.season.cups.national.champion, reputation: reputation(careerTeam(c)), crowd: averageCrowd(c.season, c.teamId),
+    champion: c.season.cups.national.champion, reputation: reputation(careerTeam(c)), crowd: averageCrowd(c.season, c.teamId), books,
   });
   c.startYear++;
   // Summer: fan interest drifts most of the way back, buildings wear, and building work gets done.
@@ -253,6 +271,7 @@ function nextSeason(c) {
   const by = id => team.players.find(p => p.id === id);
   const summer = { reputation: report.reputation, left: report.left, arrived: report.arrived.map(by).map(p => ({ id: p.id, name: p.name, position: p.position, overall: p.overall, stars: p.stars, movedUp: !!p.movedUp, oneAndDone: !!p.oneAndDone })),
     grew: report.grew.map(([id, before, after, changes, redshirt]) => ({ id, name: by(id).name, position: by(id).position, before, after, changes, redshirt })) };
+  const back = c.spring.list.filter(x => x.choice === "stay" && here.has(x.id));
   c.training = keepHere(c.training); c.redshirts = []; c.spring = null;
   c.moods = Object.fromEntries(Object.entries(keepHere(c.moods)).map(([id, m]) => [id, { v: m.v / 2, patience: 0 }]));
   // Promises made in the spring start now.
@@ -260,7 +279,9 @@ function nextSeason(c) {
   c.orders.starters = c.orders.starters.filter(id => here.has(id)); c.orders.time = keepHere(c.orders.time);
   if (!here.has(c.captain)) c.captain = null;
   Object.assign(c, { season: Season.start(c.league, `${c.id}|${c.startYear}`, interest), decisions: {}, news: [], engine: ENGINE_VERSION });
-  openSeason(c);
+  // The schedule comes first: the school's goal depends on it.
+  careerSeason(c).add(buildSchedule(c.league, c.season.seed)); c.season.ready = true;
+  openYear(c, back);
   send(c, { kind: "summer", title: "Summer report", ...summer });
   if (built) c.news.unshift({ day: 0, text: ARENA_PROJECTS[built].room ? `The new ${FACILITY_NAMES[ARENA_PROJECTS[built].room].toLowerCase()} is open` : built === "fresh" ? `${team.arena.name} opens: ${team.arena.seats.toLocaleString("en-US")} seats` : `Work on ${team.arena.name} is finished: ${ARENA_PROJECTS[built].name.toLowerCase()}`, good: true });
 }
@@ -275,10 +296,11 @@ function arenaState(c) {
 function startProject(c, kind) {
   const x = arenaState(c); if (x.arena.project) return "One project at a time.";
   const no = ARENA_PROJECTS[kind].needs(x); if (no) return no;
-  x.arena.project = { kind, summers: ARENA_PROJECTS[kind].summers, started: false };
+  const paid = payForBuilding(c, buildCost(c, kind).yours); if (!paid) return "You can’t afford your share yet.";
+  x.arena.project = { kind, summers: ARENA_PROJECTS[kind].summers, started: false, paid };
   return "";
 }
-function cancelProject(c) { const a = careerTeam(c).arena; if (a.project && !a.project.started) a.project = null; }
+function cancelProject(c) { const a = careerTeam(c).arena; if (a.project && !a.project.started) { refundBuilding(c, a.project.paid); a.project = null; } }
 /** How far a team got: "Champions", "Lost in the Second Round", or "Still in it". */
 function cupResult(cup, teamId) {
   if (cup.champion === teamId) return "Champions";

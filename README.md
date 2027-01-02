@@ -1,4 +1,4 @@
-# College Hoops Manager
+# The Program
 
 A men's college basketball game in the browser. Every school, conference and player is invented.
 
@@ -22,7 +22,10 @@ Scouts only estimate potential, so some five-stars bust and some two-stars becom
 Players care about different things and tell you when they're unhappy. Each spring some head for the draft or the transfer portal,
 and you can try to talk them out of it.
 
-**Not in yet:** recruiting, choosing which transfers to sign, and finances.
+You run the program's money too: ticket prices, a NIL budget, building work, a sponsor, the school's goal for the season, and
+boosters who each want something different.
+
+**Not in yet:** recruiting, and choosing which transfers to sign.
 Your staff signs each new class until recruiting exists. Decisions already made about all of these are in
 [docs/design-notes.md](docs/design-notes.md).
 
@@ -62,6 +65,7 @@ GitHub Pages serves the main branch as it is, so pushing to main publishes.
 | `js/link.js` | Links that replay an exhibition game |
 | `js/career.js` | Careers: choosing a program, orders, simming, lineups, stats, save versions |
 | `js/talks.js` | Talks with your players, promises and spring decisions |
+| `js/money.js`, `js/boosters.js` | Your program's books, NIL deals, sponsors, and boosters |
 | `js/save.js` | Saving careers in the browser |
 | `js/ui.js` | Exhibition page, box scores, and drawing the page |
 | `js/pages.js` | The career screens |

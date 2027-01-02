@@ -90,12 +90,18 @@ const ACTIONS = {
   pitch: v => { const i = v.lastIndexOf(":"); pitch(C, v.slice(0, i), v.slice(i + 1)); keepSaved(); },
   closespring: () => { closeSpring(C); C.inbox[0].read = true; G = null; scrollTo(0, 0); keepSaved(); },
   growth: () => { Object.assign(UI, { page: "roster", rosterView: "growth", stack: [], menu: false }); scrollTo(0, 0); },
-  build: kind => { const no = startProject(C, kind); toast(no || "Approved. Work starts this summer."); keepSaved(); },
+  build: kind => { const no = startProject(C, kind); toast(no || "Approved and paid. Work starts this summer."); keepSaved(); },
+  mview: v => { UI.moneyView = v; },
+  openmoney: v => { ACTIONS.go("finances"); UI.moneyView = v; },
+  price: v => { setTicketPrice(C, +v); keepSaved(); toast("Ticket price set"); },
+  sponsor: i => { chooseSponsor(C, +i); keepSaved(); toast(`Signed with ${C.money.sponsor.name}`); },
+  host: id => { const no = hostBooster(C, id); toast(no || "That went well"); keepSaved(); },
+  askextra: id => { const b = C.money.boosters.find(x => x.id === id), yes = askExtra(C, id); toast(yes ? `${b.name} said yes` : `${b.name} said no`); keepSaved(); },
   unbuild: () => { cancelProject(C); keepSaved(); },
   export: () => {
     const a = document.createElement("a"), t = careerTeam(C);
     a.href = URL.createObjectURL(new Blob([JSON.stringify(C)], { type: "application/json" }));
-    a.download = `college-hoops-${t.id}-${C.startYear}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); return false;
+    a.download = `the-program-${t.id}-${C.startYear}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); return false;
   },
 };
 const clearLink = () => { if (location.search) history.pushState(null, "", location.pathname); };
@@ -147,6 +153,7 @@ const CHANGES = {
   stopinj: (_, el) => { C.stopForInjuries = el.checked; keepSaved(); },
   package: (kind, el) => { C.packages[kind] = el.value; keepSaved(); },
   training: (id, el) => { if (el.value === "balanced") delete C.training[id]; else C.training[id] = el.value; keepSaved(); },
+  nilnext: (_, el) => { setNilNext(C, +el.value); keepSaved(); },
   plan: (_, el) => { C.plan = el.value; keepSaved(); },
   captain: (_, el) => { C.captain = el.value || null; keepSaved(); },
   time: (id, el) => { C.orders.time[id] = +el.value; keepSaved(); },
@@ -160,7 +167,7 @@ const CHANGES = {
   import: async (_, el) => {
     try {
       const c = loadCareer(JSON.parse(await el.files[0].text())); c.id = newId(); openCareer(c); await keepSaved();
-    } catch (e) { UI.notice = e instanceof SyntaxError ? "That file isn’t a College Hoops Manager save." : e.message; }
+    } catch (e) { UI.notice = e instanceof SyntaxError ? "That file isn’t a save from The Program." : e.message; }
   },
 };
 document.addEventListener("click", e => {

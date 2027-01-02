@@ -1,7 +1,7 @@
 "use strict";
 /* The career screens: your careers, choosing a program, and every page inside a career. C is the career being played. */
 let C = null;
-const PAGES = [["home", "Home"], ["inbox", "Inbox"], ["roster", "Roster"], ["lineup", "Lineup"], ["tactics", "Tactics"], ["staff", "Staff"], ["facilities", "Facilities"], ["schedule", "Schedule"], ["standings", "Standings"], ["rankings", "Rankings"], ["tournaments", "Tournaments"], ["stats", "Stats"]];
+const PAGES = [["home", "Home"], ["inbox", "Inbox"], ["roster", "Roster"], ["lineup", "Lineup"], ["tactics", "Tactics"], ["staff", "Staff"], ["facilities", "Facilities"], ["finances", "Finances"], ["schedule", "Schedule"], ["standings", "Standings"], ["rankings", "Rankings"], ["tournaments", "Tournaments"], ["stats", "Stats"]];
 const YEARS = ["", "Fr", "So", "Jr", "Sr"];
 const seasonLabel = y => `${y}–${String(y + 1).slice(2)}`;
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -39,7 +39,7 @@ function viewCareers() {
       <label class="btn" for="import">Import a save</label><input type="file" id="import" data-c="import" accept=".json,application/json" class="vh"></div>
     ${DB.db ? "" : '<p class="notice">This browser isn’t letting the game store anything, so careers will be lost when you close the page.</p>'}</main>`;
 }
-const shellHead = (title, side) => `<header class="mast"><div class="wrap gut mast-in"><div class="ident"><img src="icon.svg" alt="" width="40" height="40"><div><h1>College Hoops Manager</h1><p class="eyebrow">${title}</p></div></div>${side}</div></header>`;
+const shellHead = (title, side) => `<header class="mast"><div class="wrap gut mast-in"><div class="ident"><img src="icon.svg" alt="" width="40" height="40"><div><h1>The Program</h1><p class="eyebrow">${title}</p></div></div>${side}</div></header>`;
 
 /* ---------- choosing a program ---------- */
 const PROGRAMS = programList(LEAGUE);
@@ -74,7 +74,14 @@ function programHtml(p) {
     <h3>Facilities</h3>${arenaFacts(t.arena, t.arena.support)}${roomFacts(t)}
     <h3>Roster</h3>${ratingsTable(t, UI.group)}
     <h3>Staff</h3><div class="grid2">${STAFF_JOBS.map(j => coachHtml(t, j)).join("")}</div><p class="small muted">Ratings marked * don’t do anything yet.</p>
-    <p class="small muted">Academics, finances and location will join this page as they’re added to the game.</p></section>`;
+    <h3>Money</h3>${programMoney(t)}
+    <p class="small muted">Academics and location will join this page as they’re added to the game.</p></section>`;
+}
+/** Every program's ordinary budget, biggest first. Worked out once. */
+const BUDGETS = () => (BUDGETS.list ??= LEAGUE.teams.map(t => ({ id: t.id, ...usualYear(LEAGUE, t) })).sort((a, b) => b.budget - a.budget));
+function programMoney(t) {
+  const list = BUDGETS(), i = list.findIndex(x => x.id === t.id), x = list[i], b = startBoosters(LEAGUE, t);
+  return `<dl class="facts"><div><dt>Yearly budget</dt><dd>${money(x.budget)} <small class="muted">${ordinal(i + 1)} in the country</small></dd></div><div><dt>Player NIL deals</dt><dd>${money(x.nil)}</dd></div><div><dt>Boosters</dt><dd>${b.length}${b.some(y => y.rich) ? ' <small class="muted">one of them very rich</small>' : ""}</dd></div></dl><p class="small muted">${x.support > 0 ? `Tickets, TV and the rest don’t cover it, so the school adds about ${money(x.support)} a year.` : `The program earns more than it spends, and about ${money(-x.support)} a year goes to the school’s other sports.`}</p>`;
 }
 const coachHtml = (t, job) => { const c = t.staff[job]; return `<div class="coach"><p class="eyebrow">${STAFF_LABELS[job]}</p><p><b>${esc(c.name)}</b> <span class="small muted">${plural(c.experience, "year")}, $${Math.round(c.salary / 1000)}k</span></p><dl>${
   STAFF_RATINGS[job].map(k => `<div><dt>${words(k)}${ACTIVE_STAFF_RATINGS.has(`${job}.${k}`) ? "" : "*"}</dt><dd>${rate(c.ratings[k])}</dd></div>`).join("")}</dl></div>`; };
@@ -134,7 +141,8 @@ const VIEWS = {
       const end = x.worked ? `<p class="good"><b>He’s staying.</b>${x.pitch === "nil" ? ` It cost ${money(x.price)}.` : x.pitch === "minutes" || x.pitch === "role" ? " He’ll hold you to that promise next season." : ""}</p>` : x.pitch ? `<p class="bad"><b>${x.pitch === "go" ? "You wished him well." : "He’s made up his mind."}</b></p>`
         : `<div class="row">${PITCHES[kind].map(([id, l]) => { const poor = id === "nil" && x.price > nilLeft(C); return `<button class="btn sm" data-a="pitch" data-v="${x.id}:${id}" ${poor ? "disabled" : ""}>${l}${id === "nil" ? `, ${money(x.price)}` : ""}</button>`; }).join("")}</div>`;
       return `<div class="hurt"><p>${playerBtn(p)} ${POSITION_NAMES[p.position]} <span class="small">${facts}</span></p><p class="small"><b>${kind === "draft" ? "Leaning towards the draft" : "Leaning towards the transfer portal"}.</b> ${WHY[x.why]}.${x.projection && (kind === "draft" || x.projection <= 60) ? ` Projected around pick ${x.projection}.` : ""}${kind === "transfer" && p.transfers ? " He’d have to sit out a season." : ""}</p>${end}</div>`; };
-    return `${card("Spring decisions", `<p class="small muted">The portal opens the day after the title game and closes before the offseason. You get one talk with each player who’s thinking of leaving.</p>${going.map(row).join("") || "<p>Nobody is thinking of leaving.</p>"}`, `<span class="small">NIL money left: <b>${money(nilLeft(C))}</b></span>`)}
+    return `${card("Spring decisions", `<p class="small muted">The portal opens the day after the title game and closes before the offseason. You get one talk with each player who’s thinking of leaving.</p>${going.map(row).join("") || "<p>Nobody is thinking of leaving.</p>"}`, `<span class="small">NIL left: <b class="${nilLeft(C) < 0 ? "bad" : ""}">${signed(nilLeft(C))}</b></span>`)}
+      ${card("NIL for next season", nilPlanHtml(), '<button class="lnk small" data-a="openmoney" data-v="nil">All deals</button>')}
       ${stay.length ? card("Coming back", `<p>${stay.map(x => `${playerBtn(by(x.id))} <span class="small muted">${POSITION_NAMES[by(x.id).position]}</span> ${rate(by(x.id).overall)}`).join(", ")}</p>`) : ""}${outlookCard()}`;
   },
   roster() {
@@ -210,22 +218,30 @@ const VIEWS = {
     return `${card("Your team", tbl([["Stat"], ["You"], ["Rank"]], TEAM_STATS.map(([k, name, f, high]) => [name, f(us[k]), where(k, high)])), `<span class="small muted">Rank among ${all.length} teams, ${plural(games, "game")}</span>`)}
       <h2 class="sec">National leaders</h2><div class="grid3">${lead(g("pts"), "Points", v => fx(v))}${lead(x => (x.orb + x.drb) / x.gp, "Rebounds", v => fx(v))}${lead(g("ast"), "Assists", v => fx(v))}${lead(g("stl"), "Steals", v => fx(v))}${lead(g("blk"), "Blocks", v => fx(v))}${lead(x => x.sec / 60 / x.gp, "Minutes", v => fx(v))}</div>`;
   },
+  finances() {
+    const v = UI.moneyView, body = v === "nil" ? nilHtml() : v === "boosters" ? boostersHtml() : booksHtml();
+    return `${seg("mview", [["books", "Books"], ["nil", "NIL"], ["boosters", "Boosters"]], v, "Part of the finances")}${body}`;
+  },
   staff() { const t = careerTeam(C); return card("Coaching staff", `<div class="grid2">${STAFF_JOBS.map(j => coachHtml(t, j)).join("")}</div><p class="small muted">Ratings run from 1 to 99, and 50 is average. Ratings marked * don’t do anything yet. Hiring and firing aren’t in the game yet.</p>`); },
   facilities() {
     const x = arenaState(C), a = x.arena, s = C.season, now = s.crowds[C.teamId], p = a.project, f = arenaForecast(a, x.interest);
     const rank = now && 1 + C.league.teams.filter(t => averageCrowd(s, t.id) > averageCrowd(s, C.teamId)).length;
     const kinds = Object.entries(ARENA_PROJECTS), change = (was, is) => (is === was ? "" : `${was.toLocaleString("en-US")} → ${is.toLocaleString("en-US")}`);
+    const can = spendable(C) + C.money.building;
     const offer = ([k, v]) => {
-      const b = afterProject(a, k, x.interest), r = v.room, g = arenaForecast(b, x.interest), no = v.needs(x);
+      const b = afterProject(a, k, x.interest), r = v.room, g = arenaForecast(b, x.interest), no = v.needs(x), cost = buildCost(C, k), poor = cost.yours > can;
       const facts = r ? [[FACILITY_NAMES[r], change(x.facilities[r], afterUpgrade(x.facilities[r]))], ...ROOM_EFFECTS[r].map(([n, f]) => [n, change(f(x.facilities[r]), f(afterUpgrade(x.facilities[r])))])] : [["Seats", change(a.seats, b.seats)], ["Atmosphere", change(a.atmosphere, b.atmosphere)], ["Condition", change(a.condition, b.condition)], ["Crowd", change(round50(f.crowd), round50(g.crowd))], ["Home edge", change(edgePoints(f.edge), edgePoints(g.edge))]].filter(y => y[1]);
-      return `<div class="offer"><div><b>${v.name}</b> <span class="small muted">${plural(v.summers, "summer")}</span><p class="small muted">${v.what}</p>${no ? `<p class="small">${no}</p>` : `<dl class="small rates">${facts.map(([n, t]) => `<div><dt>${n}</dt><dd class="num">${t}</dd></div>`).join("")}</dl>`}</div>${no ? "" : `<button class="btn" data-a="build" data-v="${k}" aria-label="Start: ${v.name}">Start</button>`}</div>`;
+      facts.unshift(["Your share", `<b>${money(cost.yours)}</b> of ${money(cost.full)}`]);
+      if (!r) { const extra = ticketYear(b) - ticketYear(a); if (Math.abs(extra) >= 500) facts.push(["Tickets", `${extra < 0 ? "−" : "+"}${money(Math.abs(extra))} a year`]); }
+      return `<div class="offer"><div><b>${v.name}</b> <span class="small muted">${plural(v.summers, "summer")}</span><p class="small muted">${v.what}</p>${no ? `<p class="small">${no}</p>` : `<dl class="small rates">${facts.map(([n, t]) => `<div><dt>${n}</dt><dd class="num">${t}</dd></div>`).join("")}</dl>`}</div>${no ? "" : `<button class="btn" data-a="build" data-v="${k}" aria-label="Start: ${v.name}" ${poor ? "disabled" : ""}>${poor ? "Can’t afford" : "Start"}</button>`}</div>`;
     };
+    const ticketYear = y => 15 * Math.min(openSeats({ ...y, project: null }), demand(y, x.interest)) * fanPrice(careerTeam(C)) * (a.price ?? 1);
     const home = s.games.filter(g => g.home === C.teamId && g.crowd !== undefined).slice(-8).reverse();
     return `${card(esc(a.name), `${arenaFacts(a, x.interest, false)}${now ? `<dl class="facts"><div><dt>Average crowd</dt><dd>${averageCrowd(s, C.teamId).toLocaleString("en-US")} <small class="muted">${ordinal(rank)} in the country</small></dd></div><div><dt>Seats filled</dt><dd>${Math.round(100 * now.total / now.seats)}%</dd></div><div><dt>Sellouts</dt><dd>${now.full} <small class="muted">of ${plural(now.games, "home game")}</small></dd></div></dl>` : ""}
       <p class="small muted">Fan interest rises when you win more than your roster says you should, most of all in tournaments, and falls when you don’t. More interest means bigger crowds, and a full, loud building gives a bigger home edge. A big empty one is quiet.</p>`)}
-      ${card("Team facilities", `<div class="grid2">${Object.keys(FACILITY_NAMES).map(k => `<div><dl class="facts">${[[FACILITY_NAMES[k], rate(x.facilities[k])], ...ROOM_EFFECTS[k].map(([n, f]) => [n, f(x.facilities[k])])].map(([n, v]) => `<div><dt>${n}</dt><dd>${v}</dd></div>`).join("")}</dl></div>`).join("")}</div><p class="small muted">Compared with an average school, which is 50. Both wear down a little every year. The practice facility works over the summer.</p>`)}
-      ${card("Building work", p ? `<p><b>${ARENA_PROJECTS[p.kind].name}</b>, ${p.started ? "under way" : "approved"}: ready after ${p.summers === 1 ? "this summer" : `${p.summers} more summers`}.${p.started && ARENA_PROJECTS[p.kind].closes ? ` ${openSeats(a).toLocaleString("en-US")} seats are open for now.` : ""}</p>${p.started ? "" : '<button class="btn" data-a="unbuild">Cancel it</button>'}`
-        : `<p class="small muted">The school pays for one project at a time, and work is done over the summer. Crowd and home edge are for an ordinary conference game at today’s fan interest. Budgets come with finances, later.</p>${kinds.map(offer).join("")}`)}
+      ${card("Team facilities", `<div class="grid2">${Object.keys(FACILITY_NAMES).map(k => `<div><dl class="facts">${[[FACILITY_NAMES[k], rate(x.facilities[k])], ...ROOM_EFFECTS[k].map(([n, f]) => [n, f(x.facilities[k])])].map(([n, v]) => `<div><dt>${n}</dt><dd>${v}</dd></div>`).join("")}</dl></div>`).join("")}</div><p class="small muted">Compared with an average school, which is 50. They wear down a little every year. The practice facility works over the summer.</p>`)}
+      ${card("Building work", p ? `<p><b>${ARENA_PROJECTS[p.kind].name}</b>, ${p.started ? "under way" : "approved"}: ready after ${p.summers === 1 ? "this summer" : `${p.summers} more summers`}.${p.started && ARENA_PROJECTS[p.kind].closes ? ` ${openSeats(a).toLocaleString("en-US")} seats are open for now.` : ""}</p>${p.started ? "" : '<button class="btn" data-a="unbuild">Cancel it and get the money back</button>'}`
+        : `<p class="small muted">One project at a time, and the work is done over the summer. Crowd and home edge are for an ordinary conference game at today’s fan interest. The school pays most of an arena project and half of a room, and your program finds the rest.</p><p>Your program can spend <b>${money(spendable(C))}</b>${C.money.building ? `, plus <b>${money(C.money.building)}</b> in gifts for building work` : ""}.</p>${kinds.map(offer).join("")}`)}
       ${home.length ? card("Last home games", tbl([["Date"], ["Opponent", "", "l"], ["Crowd"], ["Full"], ["", "", ""]], home.map(g => [`<span class="nw">${dateOf(C, g.day)}</span>`, teamBtn(team(g.away)), g.crowd.toLocaleString("en-US"), `${Math.min(100, Math.round(100 * g.crowd / openSeats(a)))}%`, crowdWord(g.edge)]))) : ""}`;
   },
   saves() {
@@ -299,7 +315,7 @@ const MESSAGES = {
     <div>${m.left.length ? "<h3>Graduated</h3>" : ""}${m.left.map(x => `<p>${esc(x.name)} <span class="small muted">${POSITION_NAMES[x.position]}</span> ${rate(x.overall)}</p>`).join("")}</div></div>
     <p class="small muted">Your staff signs each new class for now. Recruiting comes later.</p>`,
   talk: m => { const t = TOPICS[m.topic], here = careerTeam(C).players.some(p => p.id === m.player);
-    return `<p>${t.says(m.facts)}</p>${m.reply ? `<p class="${m.better ? "good" : "bad"}"><b>${esc(m.name)}:</b> ${m.reply}</p>` : m.answer === "ignored" ? '<p class="bad">You didn’t answer, and he noticed.</p>' : here ? `<div class="row">${t.options.map(([id, l]) => `<button class="btn sm" data-a="answer" data-v="${m.id}:${id}">${l(m.facts)}</button>`).join("")}</div>` : "<p>He has left the program.</p>"}`; },
+    return `<p>${t.says(m.facts)}</p>${m.reply ? `<p class="${m.better ? "good" : "bad"}"><b>${esc(m.name)}:</b> ${m.reply}</p>` : m.answer === "ignored" ? '<p class="bad">You didn’t answer, and he noticed.</p>' : here ? `<div class="row">${t.options.map(([id, l]) => `<button class="btn sm" data-a="answer" data-v="${m.id}:${id}" ${id === "raise" && !canRaise(m.player) ? "disabled" : ""}>${l(m.facts)}</button>`).join("")}</div>` : "<p>He has left the program.</p>"}`; },
   promise: m => { const show = v => (m.about === "minutes" ? `${Math.round(v)} minutes a game` : `${Math.round(100 * v)}% of the offense`);
     return `<p>You promised ${esc(m.name)} ${show(m.target)}. He got ${show(m.now)}.</p><p class="${m.kept ? "good" : "bad"}">${m.kept ? "“Thanks for keeping your word, Coach.”" : "“You gave me your word.” He won’t forget it quickly."}</p>`; },
   spring: m => { const line = (x, more) => `<p>${nameOr(x)} <span class="small muted">${POSITION_NAMES[x.position]}, ${YEARS[x.year]}</span> ${rate(x.overall)}${more ? ` <span class="small">${more}</span>` : ""}</p>`, none = "<p>Nobody.</p>", picked = x => (x.pick ? `Drafted, pick ${x.pick}` : "Not drafted");
@@ -307,12 +323,23 @@ const MESSAGES = {
       <div><h3>Left for the draft</h3>${m.drafted.map(x => line(x, picked(x))).join("") || none}<h3>Graduated</h3>${m.graduated.map(x => line(x, x.pick ? picked(x) : "")).join("") || none}</div></div>
       <p class="small muted">${m.portal.toLocaleString("en-US")} players entered the portal across the country, and ${m.lost.toLocaleString("en-US")} of them didn’t find a new school.</p>
       ${fold(`draft${m.id ?? ""}`, "First 30 draft places", tbl([["Pick"], ["Player", "", "l"], ["School", "", "l small"], ["POS", "", ""], ["YR", "", ""], ["OVR", "", ""]], m.draft.filter(x => x.pick <= 30).map(x => [x.pick, esc(x.name), esc(x.school), POSITION_NAMES[x.position], YEARS[x.year], rate(x.overall)])))}`; },
+  budget: m => `<p>The school wants <b>${m.goal} regular-season wins</b> this year. Reach that and its support grows. Fall well short and it shrinks.</p>
+    <dl class="facts"><div><dt>In the fund</dt><dd>${signed(m.fund)}</dd></div><div><dt>${m.support >= 0 ? "School support" : "Share for other sports"}</dt><dd>${money(Math.abs(m.support))}</dd></div><div><dt>NIL deals</dt><dd>${money(m.nil)}</dd></div></dl>
+    ${m.short ? `<p class="bad">${m.short === "back" ? "The NIL budget didn’t cover what your players asked for, so everyone took a cut and the new players got nothing." : "The NIL budget ran short, so your new players got less than they’re worth."}</p>` : ""}
+    ${m.ended ? `<p>The sponsorship deal with ${esc(m.ended.name)} ran out. Three companies want to replace it. <button class="lnk" data-a="openmoney" data-v="books">See the offers</button></p>` : ""}
+    ${m.gone.map(x => `<p><b>${esc(x.name)}</b> has stopped giving: ${x.why === "had enough" ? "fed up with how things went" : "other interests came up"}.</p>`).join("")}${m.came.map(x => `<p class="good"><b>${esc(x.name)}</b> is a new booster: ${x.work}${x.rich ? ", and very rich" : ""}. Will help with: ${GIVES[x.gives].toLowerCase()}.</p>`).join("")}
+    <p><button class="lnk" data-a="openmoney" data-v="boosters">See what each booster wants this season</button></p>`,
+  books: m => `<p class="${m.result === "missed" ? "bad" : m.result === "close" ? "" : "good"}">You won ${m.won} regular-season games. The school wanted ${m.goal}. ${{ beat: "It’s delighted, and will add more next season.", met: "It’s satisfied, and will add a little more next season.", close: "Close enough: its support stays where it is.", missed: "It will give the program less next season." }[m.result]}</p>
+    ${m.bonus ? `<p class="good">${esc(m.sponsor)} paid a bonus of ${money(m.bonus)}.</p>` : ""}<p>Your conference played ${plural(m.units, "national tournament game")} that count. Each one pays the league for the next six years.</p>
+    <h3>Boosters</h3>${m.gifts.map(x => `<p><b>${esc(x.name)}</b> <span class="small muted">${esc(x.text)}:</span> <span class="${x.met ? "good" : "bad"}">${x.met ? "done" : "not done"}</span>. ${x.amount ? `Gave ${money(x.amount)}${x.gives === "anything" ? "" : ` for ${GIVES[x.gives].toLowerCase()}`}.` : "Gave nothing."}</p>`).join("") || "<p>You have no boosters.</p>"}`,
   progress: m => tbl([["Player"], ["POS", "", ""], ["OVR", "Overall, before and after", "num nw"], ["", "", ""]], [...m.changes].sort((a, b) => (b.after - b.before) - (a.after - a.before)).map(x => [nameOr(x), POSITION_NAMES[x.position], `${x.before} → ${x.after}`, changeHtml(x.after - x.before)])),
 };
 /* ---------- happiness and spring ---------- */
-const money = n => (n >= 1e6 ? `$${(n / 1e6).toFixed(2).replace(/0$/, "")}M` : `$${Math.round(n / 1000)}K`);
+const signed = n => `${n < 0 ? "−" : ""}${money(Math.abs(n))}`;
+const canRaise = id => { const p = careerTeam(C).players.find(x => x.id === id); return !!p && nilPrice(p) - (C.money.deals[id] ?? 0) <= nilSpare(C); };
+const money = n => (n < 999.5 ? `$${Math.round(n)}` : n >= 1e6 ? `$${(n / 1e6).toFixed(2).replace(/0$/, "")}M` : `$${Math.round(n / 1000)}K`);
 const happyWord = h => (h >= 70 ? "Very happy" : h >= 58 ? "Happy" : h >= 46 ? "Content" : h >= 34 ? "Unhappy" : "Miserable");
-const PART_WORDS = { minutes: "playing time", role: "his role", winning: "losing", growth: "not improving" };
+const PART_WORDS = { minutes: "playing time", role: "his role", winning: "losing", growth: "not improving", money: "his NIL deal" };
 function happyTable(t) {
   const missed = missedGames(C.season, t.id), list = t.players.map(p => [p, happyOf(C, p, missed)]).sort((a, b) => a[1].score - b[1].score), spirit = teamSpirit(C);
   return `<p class="small muted">Happiness comes from playing time against what he expects, his role, winning and whether he’s improving, and each player cares most about one thing. Promises and your decisions count too. Unhappy players come to see you, and are likelier to leave in the spring. Team spirit is worth ${spirit < 0 ? "−" : "+"}${Math.abs(spirit).toFixed(1)} points per 100 possessions right now.</p>
@@ -320,6 +347,46 @@ function happyTable(t) {
       return [`${playerBtn(p)}${captainOf(C) === p.id ? ' <span class="chip">Captain</span>' : ""}`, POSITION_NAMES[p.position], yearHtml(p), `${rate(h.score)} <small class="muted">${happyWord(h.score).toLowerCase()}</small>`, CARES[p.cares].name, h.out ? "–" : fx(h.minutes), fx(h.expects, 0), b ? PART_WORDS[b] : "–", pr ? promiseText(pr) : "–"]; }))}`;
 }
 const promiseText = pr => (pr.kind === "minutes" ? `${pr.target} minutes a game` : `${Math.round(100 * pr.target)}% of the offense`) + (pr.next ? ", from next season" : `, by ${dateOf(C, pr.due)}`);
+/* ---------- finances ---------- */
+const PRICE_WORDS = { 0.7: "Cheap", 0.85: "A little cheaper", 1: "Normal", 1.15: "A little dearer", 1.3: "Dear" };
+function booksHtml() {
+  const b = ledger(C), M = C.money, t = careerTeam(C), done = C.season.done, interest = C.season.interest[t.id], now = t.arena.price ?? 1, each = fanPrice(t), won = regularWins(C);
+  const rows = (k, name) => { const list = b[k].map(([l, a, z]) => [l, money(a), money(z)]), sum = [`<b>${name}</b>`, `<b>${money(b[`${k}Total`][0])}</b>`, `<b>${money(b[`${k}Total`][1])}</b>`]; sum.cls = "me"; return [...list, sum]; };
+  const cols = h => [[h], ["So far"], [done ? "Season" : "Expected", "For the whole season"]];
+  const price = p => { const crowd = arenaForecast({ ...t.arena, price: p }, interest).crowd; return [PRICE_WORDS[p], `$${(each * p).toFixed(2)}`, crowd.toLocaleString("en-US"), money(crowd * each * p), p === now ? "<b>Now</b>" : `<button class="btn sm" data-a="price" data-v="${p}" aria-label="Use: ${PRICE_WORDS[p]}">Use</button>`]; };
+  const deal = (d, i) => `<div class="offer"><div><b>${esc(d.name)}</b> <span class="small muted">${DEAL_KINDS[d.style].name}, ${plural(d.years, "season")}</span><dl class="small rates">${[["A year", money(d.amount)], ["National tournament bonus", money(d.bonus.cup)], ["Conference title bonus", money(d.bonus.title)]].map(([n, v]) => `<div><dt>${n}</dt><dd class="num">${v}</dd></div>`).join("")}</dl></div>${i === undefined ? "" : `<button class="btn" data-a="sponsor" data-v="${i}" aria-label="Sign with ${esc(d.name)}">Sign</button>`}</div>`;
+  return `${card("This season", `<dl class="facts"><div><dt>In the fund</dt><dd class="${b.now < 0 ? "bad" : ""}">${signed(b.now)}</dd></div>${done ? "" : `<div><dt>Expected at the end</dt><dd class="${b.end < 0 ? "bad" : ""}">${signed(b.end)}</dd></div>`}${M.building ? `<div><dt>Building gifts</dt><dd>${money(M.building)}</dd></div>` : ""}${M.goal ? `<div><dt>School’s goal</dt><dd>${M.goal.wins} wins <small class="muted">${won} so far, regular season</small></dd></div>` : ""}</dl>
+      <div class="grid2 keep-top">${tbl(cols("Money in"), rows("in", "Total in"))}${tbl(cols("Money out"), rows("out", "Total out"))}</div>
+      <p class="small muted">What’s left over stays in the fund for building work, NIL or a bad year, up to ${money(carryMost(C))}. Anything above that goes back to the school when the season ends. Gifts only count once they’re given. Reach the school’s goal and its support grows next season.</p>`)}
+    ${M.offers ? card("Sponsor offers", `<p class="small muted">The staff signed the first one for now. You can change it until the season is ten days old.</p>${M.offers.map(deal).join("")}`) : card("Sponsor", deal(M.sponsor))}
+    ${card("Ticket prices", `${tbl([["Price"], ["Per fan", "The average, with student and free tickets in it"], ["Crowd", "An ordinary conference game at today’s fan interest"], ["Tickets", "Ticket money from that game"], ["", "", ""]], MONEY.prices.map(price))}<p class="small muted">Dearer tickets mean smaller crowds, a weaker home edge and a little less goodwill. They make most sense when you’re selling out.</p>`)}`;
+}
+function nilPlanHtml() {
+  const M = C.money, planned = nilPlanned(C), left = nilLeft(C), list = nilChoices(C);
+  return `<label class="f"><span class="eyebrow">Budget for next season</span><select id="nilnext" data-c="nilnext">${opts(list.map(v => [v, `${money(v)}${v === M.nil ? " (same as now)" : ""}`]), M.nilNext)}</select></label>
+    ${planned < M.nilNext ? `<p class="bad">The school can only sign off on ${money(planned)} with what’s in the books now.</p>` : ""}
+    <dl class="facts">${M.nilGift ? `<div><dt>Booster NIL money</dt><dd>+${money(M.nilGift)}</dd></div>` : ""}<div><dt>${C.spring ? "Players coming back want" : "Players with time left want"}</dt><dd>${money(nilCommitted(C))}</dd></div><div><dt>Left</dt><dd class="${left < 0 ? "bad" : ""}">${signed(left)}</dd></div></dl>
+    <p class="small muted">What’s left pays to keep players who are leaning away, and then your new players. If it runs short, everyone takes a cut, and underpaid players are less happy.</p>`;
+}
+function nilHtml() {
+  const t = careerTeam(C), M = C.money;
+  const list = [...t.players].sort((a, b) => (M.deals[b.id] ?? 0) - (M.deals[a.id] ?? 0));
+  return `${card("NIL for next season", nilPlanHtml())}
+    ${card("This season’s deals", `<dl class="facts"><div><dt>Budget</dt><dd>${money(M.nil)}</dd></div><div><dt>Deals</dt><dd>${money(sumOf(M.deals))}</dd></div><div><dt>Free for raises</dt><dd>${money(nilSpare(C))}</dd></div></dl>
+      ${tbl([["Player"], ["POS", "", ""], ["YR", "Year", "nw"], ["OVR", "Overall"], ["Deal"], ["Worth", "What he’d get on the open market"], ["Wants", "What he’d ask to come back next season"], ["Cares most about", "", "l small"]], list.map(p => { const d = M.deals[p.id] ?? 0, w = nilPrice(p); return [playerBtn(p), POSITION_NAMES[p.position], yearHtml(p), rate(p.overall), `<span class="${d < 0.8 * w ? "bad" : ""}">${money(d)}</span>`, money(w), p.year < 4 || C.redshirts.includes(p.id) ? money(C.spring?.list.find(x => x.id === p.id)?.ask ?? nilAsk(C, p)) : "–", CARES[p.cares].name]; }))}`)}`;
+}
+const boosterWord = m => (m >= 75 ? "Delighted" : m >= 58 ? "Happy" : m >= 42 ? "Content" : m >= 25 ? "Restless" : "Fed up");
+function boostersHtml() {
+  const M = C.money, s = C.season, wait = hostWait(C), cost = hostCost(C);
+  const one = b => { const now = needNow(C, b), next = giftAt(b, clamp(b.mood + (b.need ? (now.met ? BOOSTERS.met : BOOSTERS.missed) : 0), 1, 99));
+    return `<div class="offer"><div><b>${esc(b.name)}</b> ${rate(b.mood)} <small class="muted">${boosterWord(b.mood).toLowerCase()}</small>${b.rich ? ' <span class="chip">Very rich</span>' : ""}<p class="small muted">${b.work[0].toUpperCase() + b.work.slice(1)}. Cares about ${b.wants.map(w => WANTS[w].toLowerCase()).join(" and ")}.</p>
+      ${s.done && M.settled ? "" : `<p><b>This season:</b> ${esc(needText(C, b))}${b.need ? ` <span class="small ${now.met ? "good" : "muted"}">(${now.text})</span>` : ""}</p>`}
+      <dl class="small rates"><div><dt>Will help with</dt><dd>${GIVES[b.gives]}</dd></div>${s.done && M.settled ? "" : `<div><dt>As things stand, will give</dt><dd class="num">${next ? money(next) : "nothing"}</dd></div>`}</dl>
+      ${b.asked ? `<p class="small ${b.asked === "yes" ? "good" : "bad"}">${b.asked === "yes" ? `Said yes to an extra ${money(extraGift(b))}.` : "Said no when you asked for more."}</p>` : ""}</div>
+      <div class="row">${s.done ? "" : `<button class="btn sm" data-a="host" data-v="${b.id}" ${wait ? "disabled" : ""}>Host</button>`}${b.asked ? "" : `<button class="btn sm" data-a="askextra" data-v="${b.id}">Ask for ${money(extraGift(b))}</button>`}</div></div>`; };
+  return card("Boosters", `<p class="small muted">Each booster gives at the end of the season, and how much depends on mood. Doing what they ask helps most, and pleasing one won’t satisfy the rest. You can host one every two weeks for ${money(cost)}${wait ? `, next in ${plural(wait, "day")}` : ""}. You can ask each for something extra once a season. They may say no, and asking costs goodwill either way.</p>
+    ${M.boosters.map(one).join("") || "<p>Nobody is giving right now. Winning and excited fans bring new ones.</p>"}${M.building || M.nilGift ? `<dl class="facts">${M.building ? `<div><dt>Saved for building</dt><dd>${money(M.building)}</dd></div>` : ""}${M.nilGift ? `<div><dt>Saved for NIL</dt><dd>${money(M.nilGift)}</dd></div>` : ""}</dl>` : ""}`);
+}
 function springButton(big) {
   const sp = C.spring, cls = `btn primary${big ? "" : ""}`;
   return !sp || sp.stage === "done" ? `<button class="${cls}" data-a="nextseason">Start ${seasonLabel(C.startYear + 1)}</button>` : UI.page === "spring" ? `<button class="${cls}" data-a="closespring">Close the portal</button>` : `<button class="${cls}" data-a="go" data-v="spring">Spring decisions</button>`;
@@ -429,4 +496,4 @@ function seasonOver() {
   return card("Season over", `<p class="big">${rec(C.teamId)}</p><p>${ordinal(s.standings[conf].indexOf(C.teamId) + 1)} in the ${esc(confOf(careerTeam(C)).name)}${s.cups[conf].champion === C.teamId ? ", and conference tournament champions" : ""}. ${cup ? `${esc(cup.name)}: ${cupResult(cup, C.teamId).toLowerCase()}.` : "No postseason tournament."}</p>
     <p>${teamBtn(champ)} won the national title.</p><p class="small muted">Spring comes first: players decide whether to stay, enter the draft or transfer. Then an offseason to improve, and a new class.</p>${springButton(true)}`);
 }
-const historyCard = () => card("Past seasons", tbl([["Season"], ["Record"], ["Conf."], ["Finish"], ["REP", "Program reputation that season"], ["Postseason", "", "l small"], ["National champion", "", "l small"]], C.history.map(h => [seasonLabel(h.year), `${h.wins}-${h.losses}`, `${h.confWins}-${h.confLosses}`, `${ordinal(h.place)}${h.confChampion ? ", won tournament" : ""}`, h.reputation ?? "–", h.tournament ? `${h.tournament.name}, No. ${h.tournament.seed} seed: ${h.tournament.result.toLowerCase()}` : "None", esc(team(h.champion).school)])));
+const historyCard = () => card("Past seasons", tbl([["Season"], ["Record"], ["Conf."], ["Finish"], ["REP", "Program reputation that season"], ["Fund", "Money left at the end of the season"], ["Postseason", "", "l small"], ["National champion", "", "l small"]], C.history.map(h => [seasonLabel(h.year), `${h.wins}-${h.losses}`, `${h.confWins}-${h.confLosses}`, `${ordinal(h.place)}${h.confChampion ? ", won tournament" : ""}`, h.reputation ?? "–", h.books ? signed(h.books.fund) : "–", h.tournament ? `${h.tournament.name}, No. ${h.tournament.seed} seed: ${h.tournament.result.toLowerCase()}` : "None", esc(team(h.champion).school)])));

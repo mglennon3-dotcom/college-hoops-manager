@@ -1,4 +1,4 @@
-# Design notes
+# The Program: design notes
 
 Decisions and constraints for features, most of them not built yet.
 
@@ -41,7 +41,7 @@ and periods of time.
 
 **Build order, set by the project owner:** the first list is done (packages, staff, injuries, season mode, live
 coaching, facilities, momentum, new ratings and archetypes, player growth). Player happiness, the draft and transfers out are
-done as well. Next: finances, because recruiting needs a budget, then recruiting, including choosing transfers.
+done as well. Finances are done too. Next: recruiting, including choosing transfers.
 
 ## Recruiting (not built)
 
@@ -110,7 +110,7 @@ page shows the spots he'll have to fill. Then every school's moves happen at onc
 - Happy players leave only for a likely draft place, a one-season plan, or now and then money or a fresh start. In a new league's first spring about 1% of
   very happy players want to transfer, 20% of happy ones, two thirds of the merely content and almost everyone unhappy.
 - Happiness doesn't hold a likely top-14 pick, but it does sway players projected later.
-- NIL money is a simple pot by reputation until finances exist: about $250K at reputation 50 and $1M at 70. A player's price follows his ability. My estimates.
+- NIL money comes from the budget described under Finances.
 - The staff signs transfers and freshmen until recruiting exists; the coach can ask for transfers first or freshmen only.
 - About 3 in 10 open spots that transfers don't fill go to older players from smaller colleges.
 
@@ -425,7 +425,7 @@ Experience and salary are facts about everyone rather than ratings.
 
 | Facility | Effect | Can work today? |
 |---|---|---|
-| Arena | Home-court edge, ticket income | Built, except income, which needs finances |
+| Arena | Home-court edge, ticket income | Built |
 | Practice facility | Player development | Built |
 | Weight room | Strength and conditioning | Built for stamina and injury risk; strength waits for the rating |
 | Medical center | Injuries | Built: recovery time and setbacks |
@@ -447,10 +447,8 @@ These sizes are estimates, kept modest: injury-prevention programs cut injuries 
 pooled youth studies, which is the whole gap between training and none. Rooms lose 3 points a year, and an
 upgrade adds 25.
 
-Suggested, awaiting the project owner's edits: the school approves one project at a time and pays for it,
-with conditions such as how full the arena is. Once finances exist, projects should cost money and
-bigger crowds should earn it; until then, extra seats rarely help. Other schools renovate and add
-seats by themselves. Boosters could later pay for work the school turns down.
+One project at a time, with conditions such as how full the arena is. The program finds 20% of an arena project (10% of a
+new building) and half of a room, and the school pays the rest. Other schools renovate and add seats by themselves.
 
 ## Academics (not built)
 
@@ -459,7 +457,7 @@ how much it values academics. Recruits who care about school lean toward higher-
 demanding school may find it harder to keep players eligible. Little changes until recruiting
 exists.
 
-## Finances (not built)
+## Finances (built)
 
 **Decided by the project owner:** finances are part of the game. Suggested, awaiting their edits:
 
@@ -481,7 +479,46 @@ their own requirements, so one may want wins and another a new arena or a say in
 pleasing one does not satisfy the rest. Also suggested: their generosity follows winning and fan interest, and some want something
 back, like a tournament trip or a new arena.
 
-Staff already carry a salary, so the first budget line exists.
+**How it works now** (`js/money.js`, `js/boosters.js`). Only your own program keeps books.
+
+- Steady money (TV, sponsor, salaries, NIL) arrives evenly over the season. Tickets, merchandise, travel and visit fees are
+  booked game by game. What's left carries over, up to 40% of a year's budget.
+- The school fills the gap between what a program earns and spends, so small schools live mostly on support and some big ones pay
+  into other sports. It sets a regular-season win goal from the rosters. Its support moves by +4%, +1.5% or -3% of the budget
+  when you beat, meet or badly miss it, and drifts back. In three test seasons 16-20% of programs beat the goal, 39-46% met it,
+  18-23% came close and 18-20% missed.
+- Ticket prices have five levels. Dearer ones shrink crowds, the home edge and goodwill, so they pay mostly at full arenas.
+- Each player has a one-year NIL deal. You set next season's budget, and the school won't sign off on one that would end in debt.
+  Returning players ask for part of the way to their market value, are paid first, and newcomers share the rest. Underpaid
+  players are less happy and may ask for a raise.
+- Boosters have a mood, one thing they'll pay for, two things they care about and one wish each season: wins, crowds, a building
+  project, ticket prices, minutes for a player, beating a rival, or your time. You can host one every two weeks and ask each for
+  extra once a season. About 6% are very rich, at any size of school.
+
+Not built yet: recruiting's effect on fan interest and boosters, a choice of recruiting budget, hiring staff with the money,
+and consequences for the coach beyond the school's support.
+
+**What the numbers rest on.** Most sizes are my estimates, fitted to a few public figures found in January 2027:
+
+| Figure | Real | In the game |
+|---|---|---|
+| National tournament game ("unit") | About $2M, paid to the conference over six years [20] | The same, split evenly in the conference |
+| Power-conference roster | $4.2M average revenue share, or $7M to $10M with NIL deals, in 2025-26 [21][22] | $4.3M to $6.6M on average in the five strongest conferences |
+| Ticket sales, small | Buffalo, $163K in 2017-18 [23] | $170K at a middling school |
+| Ticket sales, large | Memphis, $5.1M in 2017-18 [24] | $5.2M on average in the strongest conference |
+| Fee to a visiting school | Louisville paid $85,000 each in 2022-23 [25] | $25K to $105K by size |
+| Average program's spending before NIL | $5.8M, from a recruiting guide that gives no source [26] | About $4.3M |
+
+The sources were read as search summaries, not in full, so treat them as rough. Building costs, salaries, travel, sponsors,
+booster gifts and ticket price effects are estimates with no source behind them.
+
+[20] [Front Office Sports](https://frontofficesports.com/ncaa-mens-womens-march-madness-conference-unit-pay-out-millions/)
+[21] [Opendorse](https://biz.opendorse.com/wp-content/uploads/2026/03/FastBreak_NILTheEvolutionOfCollegeHoops.pdf)
+[22] [Sportscasting](https://www.sportscasting.com/news/college-basketball-analyst-says-teams-need-12-million-in-nil-or-more-to-compete/)
+[23] Stadium, 2018-19 attendance and ticket series (Mid-American Conference)
+[24] [Stadium](https://watchstadium.com/american-athletic-conference-college-basketball-attendance-and-ticket-sales-data-from-2018-19-08-20-2019/)
+[25] [On3](https://on3.com/news/louisville-basketball-college-non-conference-schedule-2023-buy-game-guarantees-cal-florida-state)
+[26] [Get Recruited](https://getrecruited.cc/programs/mens-basketball/report)
 
 ## Injuries (built)
 
