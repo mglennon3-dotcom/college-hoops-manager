@@ -204,6 +204,7 @@ function recruitThoughts(c, r) {
   const nil = offerNil(c, r, b); if (nil > 1.1) add('money', true, 'Your money is better than most'); else if (nil < 0.85) add('money', false, 'Others would pay him more');
   if (b.ear) add(r.cares, true, `You’ve won over ${EARS[r.ear].name === 'nobody but himself' ? 'the man himself' : EARS[r.ear].name}`); else if (r.ear && knowsEar(c, r) && r.ear !== 'self') add(r.second, false, `You haven’t won over ${EARS[r.ear].name} yet`);
   if (knowsStory(c, r)) { const pull = storyPull(r, t, f, b.bond) + (b.offer ? STORIES[r.story]?.offered ?? 0 : 0); if (Math.abs(pull) >= 0.8) add(r.second, pull > 0, pull > 0 ? 'His story points to you' : 'His story points somewhere else'); }
+  if ((careerTeam(c).honors ?? 0) >= 0.5) add(r.cares === 'growth' ? 'growth' : 'title', true, 'Your award winners impress him');
   if (c.standing.word < 38) add('loyal', false, 'He’s heard you break promises'); else if (c.standing.word > 64) add('loyal', true, 'He’s heard you keep your word');
   if (b.bond > 60) add('loyal', true, 'He knows you well'); else if (b.bond < 35) add('loyal', false, 'He hardly knows you');
   return out.sort((x, y) => y.weight - x.weight);

@@ -63,7 +63,7 @@ test("a career moves through summers, and old orders are cleaned up", () => {
   expect(c.inbox.find(x => x.kind === "spring").graduated.some(x => x.name === senior.name)).toBe(true); expect(/hidden|potential|pace/.test(JSON.stringify(c.inbox))).toBe(false);
   for (const g of m.grew) { const p = now.players.find(x => x.id === g.id); expect(p.overall).toBe(g.after); for (const [k, a, b] of g.changes) { expect(p.ratings[k]).toBe(b); expect(Math.abs(a - b)).toBeGreaterThanOrEqual(3); } }
   expect(c.inbox.filter(x => x.kind === "progress").length).toBe(2);
-  expect(now.players.find(p => p.id === young.id).past).toHaveLength(1); expect(potentialOf(c, now.players.find(p => p.year === 1)).high).toBeGreaterThan(0);
+  expect(now.players.find(p => p.id === young.id).past).toHaveLength(1); expect(potentialOf(c, now.players.find(p => p.year < 4)).high).toBeGreaterThan(0);
   const r = simulation(c, "month"); while (!r.step()); expect(c.season.games.length).toBeGreaterThan(1000);
 });
 test("an older save keeps its players and can grow them", () => {

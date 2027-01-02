@@ -14,7 +14,7 @@
    book (js/history.js)}. While you coach a game it also has
    live: {game, calls}, the game's id and every call made so far. The league is stored rather than
    rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
-const SAVE_VERSION = 14;
+const SAVE_VERSION = 15;
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
 const MIGRATIONS = {
   // Arenas and fan interest.
@@ -80,6 +80,8 @@ const MIGRATIONS = {
   },
   // The record book.
   13: c => { startBook(c); return { ...c, v: 14 }; },
+  // More awards, and recruits who notice them.
+  14: c => { fillBook(c); return { ...c, v: 15 }; },
 };
 const NEWS_KEPT = 60;
 

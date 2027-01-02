@@ -414,8 +414,15 @@ Asked for by the project owner: a History tab, with the pro draft's results, to 
 - **Your program:** record, titles, tournament trips, players drafted, and a line for every season.
 - **Pro draft:** all 60 places each year, your players, and the schools with the most picks. Places that go to players from abroad say so.
 - **Records:** career totals and best seasons by your players, since you took over.
-- **Awards:** national player, freshman and defender of the year, an All-America five, and your conference's player of the year and five.
-  They come from what players did in their minutes and how strong their team was. The balance is my estimate.
+- **Awards, national:** Player, Freshman, Defender and Sixth Man of the Year, Most Improved Player, Coach of the Year, the national
+  tournament's Most Outstanding Player, and three All-America teams of five.
+- **Awards, conference:** your conference's Player and Coach of the Year, and its best five.
+- Players win on what they did in their minutes and how strong their team was. A sixth man starts less than 30% of his games. Most Improved
+  compares a player with his own last season, so a career's first season has none. Coaches win by climbing furthest from their
+  preseason rank, with climbs near the top counting for more. The balance is my estimate.
+- **Awards help recruiting** (asked for by the project owner). Each adds to its school's pull on recruits and transfers, more for those who care about
+  getting better or winning a title. It works the same for every school, including every conference's Player of the Year. Half is forgotten each year and there's a limit. The most a school
+  can gain is about as much as a recruit's personal taste usually counts for.
 - Seasons finished before this was built have their records, and the first round of any draft still in the inbox. Player totals and awards start with the season under way.
 
 ## New player ratings (built, except those marked later)

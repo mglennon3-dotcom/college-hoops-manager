@@ -40,7 +40,7 @@ function viewCareers() {
     ${DB.db ? "" : '<p class="notice">This browser isn’t letting the game store anything, so careers will be lost when you close the page.</p>'}</main>`;
 }
 /** Shown on the opening screens, to tell which version this is. Goes up by one with every push to main. */
-const BUILD = 42;
+const BUILD = 43;
 const shellHead = (title, side) => `<header class="mast"><div class="wrap gut mast-in"><div class="ident"><img src="icon.svg" alt="" width="40" height="40"><div><h1>The Program</h1><p class="eyebrow">${title} · Build ${BUILD}</p></div></div>${side}</div></header>`;
 
 /* ---------- choosing a program ---------- */
@@ -382,7 +382,7 @@ const MESSAGES = {
     return `<p>${t.says(m.facts)}</p>${m.reply ? `<p class="${m.better ? "good" : "bad"}"><b>${esc(m.name)}:</b> ${m.reply}</p>` : m.answer === "ignored" ? '<p class="bad">You didn’t answer, and he noticed.</p>' : here ? `<div class="row">${t.options.map(([id, l]) => `<button class="btn sm" data-a="answer" data-v="${m.id}:${id}" ${id === "raise" && !canRaise(m.player) ? "disabled" : ""}>${l(m.facts)}</button>`).join("")}</div>` : "<p>He has left the program.</p>"}`; },
   promise: m => { const show = v => (m.about === "minutes" ? `${Math.round(v)} minutes a game` : `${Math.round(100 * v)}% of the offense`);
     return `<p>You promised ${esc(m.name)} ${show(m.target)}. He got ${show(m.now)}.</p><p class="${m.kept ? "good" : "bad"}">${m.kept ? "“Thanks for keeping your word, Coach.”" : "“You gave me your word.” He won’t forget it quickly."}</p>`; },
-  awards: m => `${m.mine.length ? m.mine.map(x => `<p><b>${esc(x.name)}:</b> ${x.won.join(", ")}</p>`).join("") : "<p>None of your players won anything this year.</p>"}${awardsHtml(m.award)}`,
+  awards: m => `${m.you?.length ? `<p class="good"><b>You:</b> ${m.you.join(", ")}</p>` : ""}${m.mine.length ? m.mine.map(x => `<p><b>${esc(x.name)}:</b> ${x.won.join(", ")}</p>`).join("") : "<p>None of your players won anything this year.</p>"}${awardsHtml(m.award)}`,
   spring: m => { const line = (x, more) => `<p>${nameOr(x)} <span class="small muted">${POSITION_NAMES[x.position]}, ${YEARS[x.year]}</span> ${rate(x.overall)}${more ? ` <span class="small">${more}</span>` : ""}</p>`, none = "<p>Nobody.</p>", picked = x => (x.pick ? `Drafted, pick ${x.pick}` : "Not drafted");
     return `<div class="grid2"><div>${m.signed ? `<h3>Recruits signed</h3>${m.signed.map(x => `<p>${nameOr(x)} <span class="small muted">${POSITION_NAMES[x.position]}, ${STATES[x.home][0]}</span> ${starsHtml(x.stars)}</p>`).join("") || none}` : ""}<h3>Joined as transfers</h3>${m.joined.map(x => line(x, `from ${esc(x.school)}${x.sits ? ", sits out this season" : ""}`)).join("") || none}<h3>Transferred out</h3>${m.transferred.map(x => line(x, x.to ? `to ${esc(x.to)}` : "no school found")).join("") || none}</div>
       <div><h3>Left for the draft</h3>${m.drafted.map(x => line(x, picked(x))).join("") || none}<h3>Graduated</h3>${m.graduated.map(x => line(x, x.pick ? picked(x) : "")).join("") || none}</div></div>
@@ -607,10 +607,11 @@ const bookTeam = id => (team(id) ? teamBtn(team(id)) : "–");
 const bookWho = x => (team(x.teamId)?.players.some(p => p.id === x.id) ? playerBtn(x) : esc(x.name));
 const LEADERS = { pts: ["Points", "PTS"], reb: ["Rebounds", "REB"], ast: ["Assists", "AST"], stl: ["Steals", "STL"], blk: ["Blocks", "BLK"], tpm: ["Threes made", "3PM"], gp: ["Games", "GP"] };
 const awardRows = a => [...Object.keys(AWARD_NAMES).filter(k => a[k]).map(k => [AWARD_NAMES[k], a[k]]), ...(a.conf.player ? [[`${confName(a.conf.id)} Player of the Year`, a.conf.player]] : [])];
-const awardLine = x => `${fx(x.pts)} points, ${fx(x.reb)} rebounds, ${fx(x.ast)} assists`;
+const awardLine = x => `${fx(x.pts)} pts, ${fx(x.reb)} reb, ${fx(x.ast)} ast`;
 const markMine = (rows, list) => rows.map((r, i) => { if (list[i].teamId === C.teamId) r.cls = "me"; return r; });
 const awardsHtml = a => { const five = (name, l) => `<div><h3>${name}</h3>${tbl([["Player"], ["School", "", "l small"], ["PTS", "Points a game"], ["REB", "Rebounds a game"], ["AST", "Assists a game"]], markMine(l.map(x => [bookWho(x), bookTeam(x.teamId), fx(x.pts), fx(x.reb), fx(x.ast)]), l))}</div>`, top = awardRows(a);
-  return `${tbl([["Award"], ["Player", "", "l"], ["School", "", "l small"], ["A game", "", "l small"]], markMine(top.map(([name, x]) => [name, bookWho(x), bookTeam(x.teamId), awardLine(x)]), top.map(x => x[1])))}<div class="grid2">${five("All-America team", a.team)}${five(`All-${esc(confName(a.conf.id))} team`, a.conf.team)}</div>`; };
+  const coaches = [["National Coach of the Year", a.coach], [`${confName(a.conf.id)} Coach of the Year`, a.conf.coach]].filter(x => x[1]);
+  return `${tbl([["Award"], ["Player", "", "l"], ["School", "", "l small"], ["A game", "", "l small"]], markMine([...top.map(([name, x]) => [name, bookWho(x), bookTeam(x.teamId), `${awardLine(x)}${x === a.mop ? " in the tournament" : ""}`]), ...coaches.map(([name, x]) => [name, esc(x.name), bookTeam(x.teamId), `Ranked ${ordinal(x.before)} before the season, ${ordinal(x.now)} at the end`])], [...top, ...coaches].map(x => x[1])))}<div class="grid2">${Object.keys(AWARD_TEAMS).filter(k => a[k]).map(k => five(AWARD_TEAMS[k], a[k])).join("")}${five(`All-${esc(confName(a.conf.id))} team`, a.conf.team)}</div>`; };
 const yearSelect = (list, name = seasonLabel) => `<label class="f"><span class="vh">Year</span><select id="bookyear" data-c="bookpick" data-v="year">${opts(list.map(x => [String(x.year), name(x.year)]), UI.book.year ?? String(list[0].year))}</select></label>`;
 const pickYear = list => list.find(x => String(x.year) === UI.book.year) ?? list[0];
 const BOOK_VIEWS = {
@@ -637,8 +638,8 @@ const BOOK_VIEWS = {
   },
   awards() {
     const list = C.book.awards; if (!list.length) return card("Awards", "<p>Awards are handed out when the season ends.</p>");
-    const mine = list.flatMap(a => [...new Map([...awardRows(a).map(x => x[1]), ...a.team, ...a.conf.team].filter(x => x.teamId === C.teamId).map(x => [x.id, x])).values()].map(x => [seasonLabel(a.year), esc(x.name), awardsWon(a, x.id).join(", ")]));
-    return `${card("Season awards", awardsHtml(pickYear(list)), yearSelect(list))}${card("Won by your players", mine.length ? tbl([["Season"], ["Player", "", "l"], ["Award", "", "l small"]], mine) : "<p>Nobody yet.</p>")}`;
+    const mine = list.flatMap(a => [...new Map([...awardRows(a).map(x => x[1]), ...Object.keys(AWARD_TEAMS).flatMap(k => a[k] ?? []), ...a.conf.team].filter(x => x.teamId === C.teamId).map(x => [x.id, x])).values()].map(x => [seasonLabel(a.year), esc(x.name), awardsWon(a, x.id).join(", ")]).concat(coachWon(a, C.teamId).length ? [[seasonLabel(a.year), `Coach ${esc(C.coach)}`, coachWon(a, C.teamId).join(", ")]] : []));
+    return `${card("Season awards", awardsHtml(pickYear(list)), yearSelect(list))}${card("Won by your program", mine.length ? tbl([["Season"], ["Player", "", "l"], ["Award", "", "l small"]], mine) : "<p>Nobody yet.</p>")}`;
   },
 };
 const historyCard = () => card("Past seasons", tbl([["Season"], ["Record"], ["Conference", "", "l small"], ["Conf."], ["Finish"], ["REP", "Program reputation that season"], ["Fund", "Money left at the end of the season"], ["Postseason", "", "l small"], ["National champion", "", "l small"]], C.history.map(h => [seasonLabel(h.year), `${h.wins}-${h.losses}`, esc(confName(h.conf ?? careerTeam(C).conferenceId)), `${h.confWins}-${h.confLosses}`, `${ordinal(h.place)}${h.confChampion ? ", won tournament" : ""}`, h.reputation ?? "–", h.books ? signed(h.books.fund) : "–", h.tournament ? `${h.tournament.name}, No. ${h.tournament.seed} seed: ${h.tournament.result.toLowerCase()}` : "None", esc(team(h.champion).school)])));

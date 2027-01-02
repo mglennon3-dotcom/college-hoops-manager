@@ -153,11 +153,17 @@ function fitParts(p, t, mates, offer = {}) {
 }
 /** How much a program's standing matters to him: the most wanted want the biggest stage. */
 const stage = (r) => RECRUIT.level * clamp(1 + (r.hidden.look - RECRUIT.ahead - 42) / RECRUIT.best, 0.7, 2.5);
+/**
+ * Awards won at a school, as team.honors: what each is worth, how much carries over a year, the most it can reach, and what a
+ * point means to a recruit or transfer. It means more to those who want to get better or to win. Same rules for every school.
+ */
+const HONORS = { points: { player: 1, freshman: 0.6, defender: 0.6, sixth: 0.3, improved: 0.5, mop: 0.6, coach: 0.6, team: 0.5, second: 0.35, third: 0.25, conf: 0.3 }, keeps: 0.5, most: 2.5, worth: 0.5, keen: 1.5 };
+const honorsPull = (p, t) => HONORS.worth * (t.honors ?? 0) * (p.cares === 'growth' || p.cares === 'title' ? HONORS.keen : 1);
 /** How much a recruit likes a school. Differences of a point or two are close calls. */
 function appeal(r, t, parts, bond) {
   const R = RECRUIT; let score = stage(r) * t.level * (r.cares === 'title' ? R.title : 1) + R.bond * (bond - 50) / 50 * (r.cares === 'loyal' ? R.loyalBond : 1);
   for (const k of Object.keys(CARES)) score += R.weigh * (k === r.cares ? R.cares : k === r.second ? R.second : R.other) * (parts[k] - 0.5);
-  return score + storyPull(r, t, parts, bond);
+  return score + honorsPull(r, t) + storyPull(r, t, parts, bond);
 }
 const taste = (r, teamId) => new Rng(`taste|${r.id}|${teamId}`).normal(0, RECRUIT.taste);
 /** What a rival pays him, as a share of what he's worth. */
