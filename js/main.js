@@ -110,6 +110,7 @@ const ACTIONS = {
   staffanswer: v => { const [id, o] = v.split(":"), no = answerStaff(C, +id, o); if (no) toast(no); keepSaved(); },
   wobble: v => { const [id, k] = v.split(":"), no = answerWobble(C, +id, k); if (no) toast(no); keepSaved(); },
   recoffer: v => { const i = v.lastIndexOf(":"), b = onBoard(C, v.slice(0, i)); b.offer = v.slice(i + 1) === "1"; toast(b.offer ? "Scholarship offered" : "Offer taken back"); keepSaved(); },
+  recvisit: id => { const v = document.getElementById("visitgame").value, no = makeMove(C, id, "official", v === "now" ? null : +v); toast(no || (v === "now" ? "He saw the campus and met the team" : "He’ll be there")); keepSaved(); },
   recmove: v => { const i = v.lastIndexOf(":"), id = v.slice(0, i), k = v.slice(i + 1), no = makeMove(C, id, k); toast(no || `${{ school: "His coach told you all about him", coach: "His coach had plenty to say", home: "His family liked you", teammate: "They talked for an hour", official: "He enjoyed the visit" }[k]}${EARS[findRecruit(C, id).ear]?.by === k ? ". You’ve won over the person he listens to" : ""}`); keepSaved(); },
   event: id => { const no = goToEvent(C, id); if (no) toast(no); else if (C.recruiting.booked?.includes(id)) toast("Booked. A report arrives that day"); else { const m = C.inbox[0]; m.read = true; ACTIONS.go("inbox"); UI.message = m.id; } keepSaved(); },
   toffer: v => { const i = v.lastIndexOf(":"), no = offerTransfer(C, v.slice(0, i), v.slice(i + 1) === "1" ? { nil: 1 } : null); if (no) toast(no); keepSaved(); },

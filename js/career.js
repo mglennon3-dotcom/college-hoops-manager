@@ -14,7 +14,7 @@
    book (js/history.js)}. While you coach a game it also has
    live: {game, calls}, the game's id and every call made so far. The league is stored rather than
    rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
-const SAVE_VERSION = 16;
+const SAVE_VERSION = 17;
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
 const MIGRATIONS = {
   // Arenas and fan interest.
@@ -87,6 +87,8 @@ const MIGRATIONS = {
     addAcademics(c.league); for (const p of [...Object.values(c.season.gone ?? {}), ...(c.recruiting.class ?? []), ...(c.recruiting.next ?? [])]) addGrades(c.league.seed, p);
     return { ...c, v: 16, tutors: [] };
   },
+  // The pregame show, and visits for a game you pick. Both start with the next week.
+  16: c => ({ ...c, v: 17, season: { ...c.season, show: null, shown: [] } }),
 };
 const NEWS_KEPT = 60;
 
@@ -136,7 +138,7 @@ function careerSeason(c, state = c.season) {
       if (c.live?.game === f.id) orders.calls = structuredClone(c.live.calls);
       return { packages: { [s]: { ...c.packages } }, orders: { [s]: foulUpThree === null ? orders : { ...orders, foulUpThree } } };
     },
-    heat: (a, b) => heatOf(c.league, a, b),
+    heat: (a, b) => heatOf(c.league, a, b), show: (f, what) => showPull(c, f, SHOW[what]),
     spirit: t => (t.id === c.teamId ? teamSpirit(c) : 0),
     redshirts: t => (t.id === c.teamId ? c.redshirts : null),
     captain: t => (t.id === c.teamId ? captainOf(c) : usualCaptain(t)),
@@ -223,6 +225,7 @@ function simOptions(c) {
 /** Plays one day for a career and notes the news. Returns {games, hurt}: your results and new injuries. */
 function playCareerDay(c, season) {
   const before = { standings: !!c.season.standings, selection: !!c.season.selection, done: c.season.done };
+  if (c.season.day % 7 === 0 && !c.season.standings) chooseShow(c);
   const today = season.playDay(), games = today.games.filter(g => mine(c, g));
   if (games.length) delete c.live;
   for (const g of games) bookGame(c, g);
@@ -236,6 +239,7 @@ function playCareerDay(c, season) {
     const home = g.home === c.teamId, us = home ? g.homeScore : g.awayScore, them = home ? g.awayScore : g.homeScore, opp = name(home ? g.away : g.home);
     note(`${us > them ? "Beat" : "Lost to"} ${opp} ${us}–${them}${g.overtimes ? " in overtime" : ""}${g.round ? ` (${cupName(c, g.cup)}, ${g.round})` : ""}`, { game: g.id, good: us > them });
   }
+  afterShow(c, today.games); visitDay(c, today.day, today.games);
   recruitingDay(c, today.day);
   const grades = schoolDay(c, today.day);
   if (c.season.day === 60) refreshMarket(c);

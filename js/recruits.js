@@ -204,7 +204,7 @@ function decideRecruits(league, list, day, mine = null, places = openPlaces(leag
   return out;
 }
 /** A recruit becomes a player: what only mattered while he was being recruited goes. */
-function enroll(r) { for (const k of ['day', 'after', 'commit', 'second', 'watch', 'story', 'ear', 'twin', 'twinAt', 'legacy', 'left']) delete r[k]; delete r.hidden.look; return r; }
+function enroll(r) { for (const k of ['day', 'after', 'commit', 'second', 'watch', 'story', 'ear', 'twin', 'twinAt', 'legacy', 'left', 'popped']) delete r[k]; delete r.hidden.look; return r; }
 
 /* ---------- Mr. Basketball ---------- */
 /** Early March, when each state names its Mr. Basketball. */

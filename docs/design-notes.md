@@ -407,6 +407,21 @@ How it works. The sizes are my estimates; I found no source that measures this.
 - **Recruits.** Wingspan is public. Which other positions he could play shows once you've scouted him.
 - Games from before this was built still play back as they were.
 
+## Big games (built, `js/gameday.js`)
+
+Asked for by the project owner: a pregame show before big games, and picking the game a recruit comes to see. The sizes are my estimates.
+
+- **The Tip-Off Tour** is a made-up national show. Every Monday it picks the week's biggest game from the rankings and rivalries, never the same campus twice in
+  four weeks. Every fourth week it leaves the five power conferences. Three regulars make picks: one backs the home side, one the favorite, one loves an upset.
+- At the game, up to 20% more fans come, both sides' fans care half as much again about the result, and every recruit on the coach's board warms to him, more after a win.
+- **Official visits** are for a home game the coach picks, up to three recruits a game. A win adds 9 to 24 to the bond by the size of the game, and a loss adds 6 or takes up to 6 away.
+  A blowout is worse and a close loss better. Or he can come for a weekend without a game, for about 10.
+- **Others host him too.** Up to three schools book their own visits, shown on the board. If one of them leads on that day, he commits on the spot three times in ten.
+  The same can happen for the coach: up to four times in ten after a huge win.
+
+**Still to come**, chosen by the project owner from a list: the coach's own job (firing, offers from other schools, hot seat rumors, playing the old school, assistants who become
+head coaches), famous buzzer-beaters, revenge games, Cinderella runs, senior night, locker room feuds and court storming.
+
 ## History (built, `js/history.js`)
 
 Asked for by the project owner: a History tab, with the pro draft's results, to show which programs produce pros.

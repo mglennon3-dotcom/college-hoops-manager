@@ -40,7 +40,7 @@ function viewCareers() {
     ${DB.db ? "" : '<p class="notice">This browser isn’t letting the game store anything, so careers will be lost when you close the page.</p>'}</main>`;
 }
 /** Shown on the opening screens, to tell which version this is. Goes up by one with every push to main. */
-const BUILD = 45;
+const BUILD = 46;
 const shellHead = (title, side) => `<header class="mast"><div class="wrap gut mast-in"><div class="ident"><img src="icon.svg" alt="" width="40" height="40"><div><h1>The Program</h1><p class="eyebrow">${title} · Build ${BUILD}</p></div></div>${side}</div></header>`;
 
 /* ---------- choosing a program ---------- */
@@ -179,7 +179,7 @@ const VIEWS = {
   home() {
     const t = careerTeam(C), s = C.season, next = nextGame(C), last = myGames(C).slice(-5).reverse(), hurt = hurtList(C);
     return `${s.done ? seasonOver() : next ? nextCard(next) : card("Next game", `<p>${s.selection ? "Your season is over, but the tournaments play on." : s.standings ? "You’re out of the conference tournament. The national brackets come out once every league has a champion." : "Your regular season is over. Conference tournaments start soon."}</p>`)}
-      ${inboxCard()}${formCard()}${hurt.length ? card("Injuries", hurt.map(hurtHtml).join("")) : ""}${ineligibleCard()}
+      ${showCard()}${inboxCard()}${formCard()}${hurt.length ? card("Injuries", hurt.map(hurtHtml).join("")) : ""}${ineligibleCard()}
       <div class="grid2">${card("News", C.news.length ? `<ul class="news">${C.news.slice(0, 14).map(n => `<li><span class="num muted">${dateOf(C, n.day)}</span><span class="${n.good === true ? "good" : n.good === false ? "bad" : ""}">${n.game !== undefined ? `<button class="lnk" data-a="box" data-v="${n.game}">${esc(n.text)}</button>` : esc(n.text)}</span></li>`).join("")}</ul>` : `<p>Welcome, Coach ${esc(C.coach)}. Set your lineup and tactics, then play your first game.</p>`)}
       <div>${last.length ? card("Last games", tbl(GAME_COLS, last.map(g => gameRow(g)))) : ""}${card(esc(confOf(t).name), standingsTable(confOf(t), 6), '<button class="lnk small" data-a="go" data-v="standings">All standings</button>')}${card("Rivals", `${rivalsTable(C.teamId)}<p class="small muted">Close games, tournament meetings and fights over recruits heat a rivalry up. Time cools it. Rival games draw bigger crowds, and fans and boosters care more who wins.</p>`)}</div></div>
 `;
@@ -383,6 +383,7 @@ const MESSAGES = {
     return `<p>${t.says(m.facts)}</p>${m.reply ? `<p class="${m.better ? "good" : "bad"}"><b>${esc(m.name)}:</b> ${m.reply}</p>` : m.answer === "ignored" ? '<p class="bad">You didn’t answer, and he noticed.</p>' : here ? `<div class="row">${t.options.map(([id, l]) => `<button class="btn sm" data-a="answer" data-v="${m.id}:${id}" ${id === "raise" && !canRaise(m.player) ? "disabled" : ""}>${l(m.facts)}</button>`).join("")}</div>` : "<p>He has left the program.</p>"}`; },
   promise: m => { const show = v => (m.about === "minutes" ? `${Math.round(v)} minutes a game` : `${Math.round(100 * v)}% of the offense`);
     return `<p>You promised ${esc(m.name)} ${show(m.target)}. He got ${show(m.now)}.</p><p class="${m.kept ? "good" : "bad"}">${m.kept ? "“Thanks for keeping your word, Coach.”" : "“You gave me your word.” He won’t forget it quickly."}</p>`; },
+  show: m => { const w = C.season.show?.game === m.show.game && m.year === C.startYear ? C.season.show : m.show; return `${showBody(w)}<p class="small muted">More fans come, they care more about the result, and every recruit on your board is watching. A good week to have one on campus.</p>`; },
   awards: m => `${m.you?.length ? `<p class="good"><b>You:</b> ${m.you.join(", ")}</p>` : ""}${m.mine.length ? m.mine.map(x => `<p><b>${esc(x.name)}:</b> ${x.won.join(", ")}</p>`).join("") : "<p>None of your players won anything this year.</p>"}${awardsHtml(m.award)}`,
   classes: m => `<p>Fall grades come out on ${dateOf(C, ACADEMICS.grades)}. Anyone who fails can’t play until he has put it right. You have ${ACADEMICS.tutors} tutors, and ${C.tutors.length} ${C.tutors.length === 1 ? "is" : "are"} taken.</p>${m.list.map(x => { const p = careerTeam(C).players.find(y => y.id === x.id); return `<div class="row"><span>${nameOr(x)} <span class="small ${x.danger ? "bad" : "muted"}">${x.danger ? "at risk of failing" : "shaky"}</span></span>${p && C.season.day <= ACADEMICS.grades && m.year === C.startYear ? tutorBtn(p) : ""}</div>`; }).join("")}`,
   grades: m => `${m.list.map(x => `<p>${nameOr(x)} can’t play ${x.until > 900 ? "for the rest of the season" : `until ${dateOf(C, x.until)}`}.</p>`).join("")}${m.back.length ? `<p class="good">${m.back.map(nameOr).join(", ")} passed and can play again.</p>` : ""}`,
@@ -584,10 +585,20 @@ function matchupText(us, mineP, them, theirs) {
   const line = (a, o, b, d) => { const [cls, word] = [["bad", "a bad matchup"], ["muted", "an even matchup"], ["good", "a good matchup"]][matchup(o, d) + 1]; return `<p class="small">${a} ${OFFENSES[o].name} against ${b} ${DEFENSES[d].name}: <b class="${cls}">${word}</b> for the offense</p>`; };
   return `<div class="match">${line("Your", mineP.offense, `${esc(them.school)}’s`, theirs.defense)}${line(`${esc(them.school)}’s`, theirs.offense, "your", mineP.defense)}</div>`;
 }
+/* The pregame show: where it is this week, who they pick, and how they did. */
+function showBody(w) {
+  const d = w.done, home = team(w.home), away = team(w.away); return `<p class="big">${ranked(w.away)}${teamBtn(away)} at ${ranked(w.home)}${teamBtn(home)}</p><p class="muted">${dateOf(C, w.day)}, live from ${esc(home.school)}${d ? `. ${esc(team(d.won).school)} won ${Math.max(d.home, d.away)}–${Math.min(d.home, d.away)}` : ""}</p>
+    <ul class="plain">${w.why.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p class="eyebrow">The picks</p><p>${w.picks.map(p => `<span class="nw"><b>${p.name}</b> <span class="small muted">${p.was}</span>: ${esc(team(p.pick).school)}${d ? (p.pick === d.won ? ' <span class="good">✓</span>' : ' <span class="bad">✗</span>') : ""}</span>`).join("<br>")}</p>`;
+}
+function showCard() {
+  const w = C.season.show; if (!w || C.season.standings) return ""; const n = C.season.panel, ours = w.home === C.teamId || w.away === C.teamId;
+  const body = `${showBody(w)}${n ? `<p class="small muted">The panel is ${n.right}–${n.wrong} this season.</p>` : ""}`; return ours ? card(SHOW.name, body, '<span class="chip">Your game</span>') : `<section class="card">${fold("showcard", `${SHOW.name}: ${esc(team(w.away).school)} at ${esc(team(w.home).school)}`, body)}</section>`;
+}
+const guestsLine = g => { const l = Object.entries(C.recruiting.board).filter(([, b]) => b.visit?.game === g.id).map(([id]) => findRecruit(C, id)).filter(Boolean); return l.length ? `<p><b>On campus:</b> ${l.map(r => `${recruitBtn(r)} ${starsHtml(r.stars)}`).join(", ")}</p>` : ""; };
 function nextCard(g) {
   const t = careerTeam(C), home = g.home === t.id, opp = team(home ? g.away : g.home), x = teamSeason(C.season, opp.id), best = [...opp.players].sort((a, b) => b.overall - a.overall).slice(0, 3);
   return card("Next game", `<div class="grid2"><div><p class="big">${g.neutral ? "vs" : home ? "vs" : "at"} ${ranked(opp.id)}${teamBtn(opp)}</p><p class="muted">${dateOf(C, g.day)}, ${g.neutral ? "neutral floor" : home ? "at home" : "away"}${g.round ? `, ${esc(cupName(C, g.cup))} ${g.round}` : ""}</p>
-    ${venueLine(g)}<dl class="facts"><div><dt>Record</dt><dd>${rec(opp.id)}</dd></div><div><dt>National rank</dt><dd>${rankMap().at.get(opp.id)}</dd></div><div><dt>Momentum</dt><dd>${momentumHtml(opp.id)}</dd></div>${x ? `<div><dt>Scoring</dt><dd>${fx(x.pts, 0)}–${fx(x.opp, 0)}</dd></div>` : ""}</dl></div>
+    ${C.season.show?.game === g.id ? `<p><span class="chip">${SHOW.name}</span> The whole country is watching.</p>` : ""}${guestsLine(g)}${venueLine(g)}<dl class="facts"><div><dt>Record</dt><dd>${rec(opp.id)}</dd></div><div><dt>National rank</dt><dd>${rankMap().at.get(opp.id)}</dd></div><div><dt>Momentum</dt><dd>${momentumHtml(opp.id)}</dd></div>${x ? `<div><dt>Scoring</dt><dd>${fx(x.pts, 0)}–${fx(x.opp, 0)}</dd></div>` : ""}</dl></div>
     <div><p class="eyebrow">Watch out for</p>${best.map(p => `<p>${playerBtn(p)} <span class="small muted">${POSITION_NAMES[p.position]}</span> ${rate(p.overall)}</p>`).join("")}</div></div>${matchupText(t, C.packages, opp, opp.packages)}`, '<button class="lnk small" data-a="go" data-v="tactics">Change tactics</button>');
 }
 function hurtHtml({ player: p, status: s, advice: a, plays, choice }) {

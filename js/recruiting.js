@@ -99,7 +99,7 @@ const MOVES = {
   coach: { name: 'Talk to his travel ball coach', what: 'You learn what else he cares about, who he listens to, and how good he could be.', needs: 0, cost: () => 500, bond: () => 5, learn: 1 },
   home: { name: 'Visit him at home', what: 'You meet his family. It means most to players who care about home or trust.', needs: 15, cost: (miles) => 800 + 4 * miles, bond: (c, r) => 11 + ([r.cares, r.second].some((k) => k === 'home' || k === 'loyal') ? 5 : 0), learn: 0.3 },
   teammate: { name: 'Have one of your players call him', what: 'Your best leader makes the call, or someone from his state.', needs: 10, cost: () => 0, bond: (c, r) => { const p = caller(c, r); return 4 + clamp(Math.round(dev(p?.ratings.leadership ?? 50) * 3), -2, 5) + (p?.home === r.home ? 4 : 0); }, learn: 0 },
-  official: { name: 'Official visit', what: 'He sees the campus and a game. A loud arena helps.', needs: 20, cost: (miles) => 1500 + 3 * miles, bond: (c) => 15 + clamp((c.season.interest[c.teamId] - 50) / 5, -3, 5), learn: 0.5 },
+  official: { name: 'Official visit', what: 'Pick a home game for him to see. The bigger the game, the more a win does, and the more a loss costs. A weekend without a game is the safe choice.', needs: 20, cost: (miles) => 1500 + 3 * miles, bond: (c) => quietVisit(c), learn: 0.5 },
 };
 /** Who'd call him: somebody from his state if you have one, or your best leader. */
 const caller = (c, r) => [...roster(c)].sort((a, b) => (b.home === r.home) * 20 + b.ratings.leadership - (a.home === r.home) * 20 - a.ratings.leadership)[0] ?? null;
@@ -108,6 +108,7 @@ const moveCost = (c, r, kind) => roundMoney(MOVES[kind].cost(milesHome(r, career
 function moveProblem(c, id, kind) {
   const b = onBoard(c, id), r = findRecruit(c, id), M = MOVES[kind]; if (!b || !r || r.commit) return 'He isn’t on your board.';
   if (b.done?.[kind]) return 'You’ve done that.';
+  if (kind === 'official' && b.visit) return 'His visit is booked.';
   if (seasonPart(c) === 'summer') return 'Wait until the season starts.';
   if (b.moved !== undefined && weekOf(c) === b.moved) return 'One big move a week with each player.';
   if (b.bond < M.needs) return `His bond has to reach ${M.needs} first.`;
@@ -115,9 +116,11 @@ function moveProblem(c, id, kind) {
 }
 /** The week of the year, counting the weeks of the portal too. */
 const weekOf = (c) => Math.floor(c.season.day / 7) + 100 * (c.spring?.week ?? 0);
-function makeMove(c, id, kind) {
-  const no = moveProblem(c, id, kind); if (no) return no;
-  const b = onBoard(c, id), r = findRecruit(c, id); payRecruiting(c, moveCost(c, r, kind));
+/** `game` is the home game for an official visit, or nothing for a weekend without one. */
+function makeMove(c, id, kind, game = null) {
+  const no = moveProblem(c, id, kind) || (game !== null ? bookVisit(c, id, game) : ''); if (no) return no;
+  const b = onBoard(c, id), r = findRecruit(c, id); if (game !== null) { payRecruiting(c, moveCost(c, r, kind)); b.moved = weekOf(c); return ''; }
+  payRecruiting(c, moveCost(c, r, kind));
   b.done = { ...b.done, [kind]: true }; b.moved = weekOf(c); b.bond = Math.round(clamp(b.bond + MOVES[kind].bond(c, r), 0, 100)); learn(c, id, MOVES[kind].learn);
   if (r.ear && EARS[r.ear].by === kind) { b.ear = true; b.bond = Math.min(100, b.bond + EAR.bond); }
   return '';
@@ -241,7 +244,7 @@ function afterCommits(c, done) {
       if (buzz >= 3) { addNews(c, `Fans are excited about ${r.name}`, { good: true }); for (const x of c.money.boosters) changeBooster(x, 2); }
       if (r.mr === team.place.state) homeHero(c, r);
       send(c, { kind: 'signed', title: `${r.name} is coming`, recruit: r.id, name: r.name, stars: r.stars, position: r.position, home: r.home, deal: b?.deal ?? null, promise: b?.promise ?? null, buzz: buzz >= 3, ...day });
-    } else if (b) { addNews(c, `${r.name} picks ${school(r.commit)}`, { good: b.offer ? false : undefined }); b.hours = 0; if (b.offer) { rivalFight(c, r.commit, RIVALRY.recruit); send(c, { kind: 'decision', title: `${r.name} has picked a school`, recruit: r.id, name: r.name, stars: r.stars, position: r.position, to: r.commit, ...day }); } }
+    } else if (b) { addNews(c, `${r.name} picks ${school(r.commit)}`, { good: b.offer ? false : undefined }); b.hours = 0; if (b.offer) { rivalFight(c, r.commit, RIVALRY.recruit); send(c, { kind: 'decision', title: r.popped === r.commit ? `${r.name} committed on his visit to ${school(r.commit)}` : `${r.name} has picked a school`, recruit: r.id, name: r.name, stars: r.stars, position: r.position, to: r.commit, popped: r.popped === r.commit, ...day }); } }
   }
 }
 /** Gives a recruit a development plan. Returns why not, or "". */

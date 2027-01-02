@@ -34,6 +34,8 @@ Every seven to ten years the conferences reshuffle. Win enough and a bigger one 
 
 Play people out of position, and teach them new ones.
 
+A national pregame show picks a big game every week, and recruits visit for a home game you choose. Wait too long and someone else may host him first.
+
 The History tab keeps every pro draft, the season awards, your record and your players’ career totals.
 
 Every school has an academic rating. Demanding ones draw players who care about their education, and find it harder to keep them eligible.
@@ -83,6 +85,7 @@ GitHub Pages serves the main branch as it is, so pushing to main publishes.
 | `js/recruits.js`, `js/recruiting.js` | The map, recruiting classes and how recruits decide; your board, scouting, offers and the portal |
 | `js/hiring.js` | Staff contracts, candidates, hiring and firing |
 | `js/history.js` | The record book: drafts, awards, your players’ totals |
+| `js/gameday.js` | The pregame show, and recruits’ visits |
 | `js/realign.js` | Conference moves |
 | `js/rivals.js` | Rivalries |
 | `js/character.js` | Recruits’ stories, who they listen to, clubs, rival coaches, changes of heart, and your name as a coach |
