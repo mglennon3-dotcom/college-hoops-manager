@@ -96,7 +96,7 @@ const PITCHES = {
 };
 /** The season is over: everyone with eligibility left tells you what he's thinking. */
 function openSpring(c) {
-  settleSeason(c); staffSpring(c); movesSpring(c);
+  settleSeason(c); fileSeason(c); staffSpring(c); movesSpring(c);
   const team = careerTeam(c), s = c.season, board = draftBoard(c.league, s.seed), missed = missedGames(s, c.teamId);
   c.spring = { stage: 'talks', list: roster(c).filter((p) => p.year < 4 || c.redshirts.includes(p.id) || (p.sits && !p.redshirted)).map((p) => ({ id: p.id, ...springChoice(s.seed, team, s, p, board, moodOf(c, p, missed)), ask: nilAsk(c, p), pitch: null, worked: null, price: nilPrice(p, board.get(p.id) ?? null) })) };
   const going = c.spring.list.filter((x) => x.choice !== 'stay').length;
@@ -129,6 +129,7 @@ function openPortal(c) {
   const info = new Map(c.league.teams.flatMap((t) => t.players.map((p) => [p.id, { name: p.name, position: p.position, overall: p.overall, year: p.year, stars: p.stars, school: t.school, teamId: t.id }]))), who = (id) => { const { teamId: _t, ...x } = info.get(id); return { id, ...x }; }, ours = (x) => x.teamId === c.teamId;
   const out = springLeave(c.league, c.season, { teamId: c.teamId, choices: new Map(c.spring.list.map((x) => [x.id, x.choice])), redshirts: c.redshirts }, c.recruiting.class), picks = new Map(out.picks.map((x) => [x.id, x.pick]));
   const report = { graduated: out.graduated.filter(ours).map((x) => ({ ...who(x.id), pick: picks.get(x.id) ?? null })), drafted: out.early.filter(ours).map((x) => ({ ...who(x.id), pick: picks.get(x.id) ?? null })), transferred: out.portal.filter(ours).map((x) => ({ ...who(x.id), to: null })), joined: [], draft: out.picks.slice(0, 30).map((x) => ({ pick: x.pick, ...who(x.id) })), portal: out.portal.length, lost: 0 };
+  fileDraft(c, out.picks, info);
   rememberAlums(c, out.graduated.filter(ours).map((x) => c.season.gone[x.id]).filter(Boolean));
   Object.assign(c.spring, { stage: 'portal', week: 0, out, offers: {}, deals: {}, report });
 }

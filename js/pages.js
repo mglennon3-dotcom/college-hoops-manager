@@ -1,7 +1,7 @@
 "use strict";
 /* The career screens: your careers, choosing a program, and every page inside a career. C is the career being played. */
 let C = null;
-const PAGES = [["home", "Home"], ["inbox", "Inbox"], ["roster", "Roster"], ["lineup", "Lineup"], ["tactics", "Tactics"], ["staff", "Staff"], ["facilities", "Facilities"], ["finances", "Finances"], ["recruiting", "Recruiting"], ["schedule", "Schedule"], ["standings", "Standings"], ["rankings", "Rankings"], ["tournaments", "Tournaments"], ["stats", "Stats"]];
+const PAGES = [["home", "Home"], ["inbox", "Inbox"], ["roster", "Roster"], ["lineup", "Lineup"], ["tactics", "Tactics"], ["staff", "Staff"], ["facilities", "Facilities"], ["finances", "Finances"], ["recruiting", "Recruiting"], ["schedule", "Schedule"], ["standings", "Standings"], ["rankings", "Rankings"], ["tournaments", "Tournaments"], ["stats", "Stats"], ["history", "History"]];
 const YEARS = ["", "Fr", "So", "Jr", "Sr"];
 const seasonLabel = y => `${y}–${String(y + 1).slice(2)}`;
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -40,7 +40,7 @@ function viewCareers() {
     ${DB.db ? "" : '<p class="notice">This browser isn’t letting the game store anything, so careers will be lost when you close the page.</p>'}</main>`;
 }
 /** Shown on the opening screens, to tell which version this is. Goes up by one with every push to main. */
-const BUILD = 41;
+const BUILD = 42;
 const shellHead = (title, side) => `<header class="mast"><div class="wrap gut mast-in"><div class="ident"><img src="icon.svg" alt="" width="40" height="40"><div><h1>The Program</h1><p class="eyebrow">${title} · Build ${BUILD}</p></div></div>${side}</div></header>`;
 
 /* ---------- choosing a program ---------- */
@@ -181,7 +181,7 @@ const VIEWS = {
       ${inboxCard()}${formCard()}${hurt.length ? card("Injuries", hurt.map(hurtHtml).join("")) : ""}
       <div class="grid2">${card("News", C.news.length ? `<ul class="news">${C.news.slice(0, 14).map(n => `<li><span class="num muted">${dateOf(C, n.day)}</span><span class="${n.good === true ? "good" : n.good === false ? "bad" : ""}">${n.game !== undefined ? `<button class="lnk" data-a="box" data-v="${n.game}">${esc(n.text)}</button>` : esc(n.text)}</span></li>`).join("")}</ul>` : `<p>Welcome, Coach ${esc(C.coach)}. Set your lineup and tactics, then play your first game.</p>`)}
       <div>${last.length ? card("Last games", tbl(GAME_COLS, last.map(g => gameRow(g)))) : ""}${card(esc(confOf(t).name), standingsTable(confOf(t), 6), '<button class="lnk small" data-a="go" data-v="standings">All standings</button>')}${card("Rivals", `${rivalsTable(C.teamId)}<p class="small muted">Close games, tournament meetings and fights over recruits heat a rivalry up. Time cools it. Rival games draw bigger crowds, and fans and boosters care more who wins.</p>`)}</div></div>
-      ${C.history.length ? historyCard() : ""}`;
+`;
   },
   inbox() {
     return card("Inbox", C.inbox.length ? C.inbox.map(m => { const open = UI.message === m.id;
@@ -303,6 +303,9 @@ const VIEWS = {
         : `<p class="small muted">One project at a time, and the work is done over the summer. Crowd and home edge are for an ordinary conference game at today’s fan interest. The school pays most of an arena project and half of a room, and your program finds the rest.</p><p>Your program can spend <b>${money(spendable(C))}</b>${C.money.building ? `, plus <b>${money(C.money.building)}</b> in gifts for building work` : ""}.</p>${kinds.map(offer).join("")}`)}
       ${home.length ? card("Last home games", tbl([["Date"], ["Opponent", "", "l"], ["Crowd"], ["Full"], ["", "", ""]], home.map(g => [`<span class="nw">${dateOf(C, g.day)}</span>`, teamBtn(team(g.away)), g.crowd.toLocaleString("en-US"), `${Math.min(100, Math.round(100 * g.crowd / openSeats(a)))}%`, crowdWord(g.edge)]))) : ""}`;
   },
+  history() {
+    return `${seg("bookview", [["program", "Your program"], ["draft", "Pro draft"], ["records", "Records"], ["awards", "Awards"]], UI.book.view, "Part of the history")}${BOOK_VIEWS[UI.book.view]()}`;
+  },
   saves() {
     return `${card("This career", `<p>Saved on this device after every sim and every change. Export a file to back it up or move it to another device.</p><div class="row"><button class="btn" data-a="export">Export save</button><button class="btn" data-a="careers">All careers</button><button class="btn" data-a="exhibition">Exhibition game</button></div>`)}${C.history.length ? historyCard() : ""}`;
   },
@@ -379,11 +382,12 @@ const MESSAGES = {
     return `<p>${t.says(m.facts)}</p>${m.reply ? `<p class="${m.better ? "good" : "bad"}"><b>${esc(m.name)}:</b> ${m.reply}</p>` : m.answer === "ignored" ? '<p class="bad">You didn’t answer, and he noticed.</p>' : here ? `<div class="row">${t.options.map(([id, l]) => `<button class="btn sm" data-a="answer" data-v="${m.id}:${id}" ${id === "raise" && !canRaise(m.player) ? "disabled" : ""}>${l(m.facts)}</button>`).join("")}</div>` : "<p>He has left the program.</p>"}`; },
   promise: m => { const show = v => (m.about === "minutes" ? `${Math.round(v)} minutes a game` : `${Math.round(100 * v)}% of the offense`);
     return `<p>You promised ${esc(m.name)} ${show(m.target)}. He got ${show(m.now)}.</p><p class="${m.kept ? "good" : "bad"}">${m.kept ? "“Thanks for keeping your word, Coach.”" : "“You gave me your word.” He won’t forget it quickly."}</p>`; },
+  awards: m => `${m.mine.length ? m.mine.map(x => `<p><b>${esc(x.name)}:</b> ${x.won.join(", ")}</p>`).join("") : "<p>None of your players won anything this year.</p>"}${awardsHtml(m.award)}`,
   spring: m => { const line = (x, more) => `<p>${nameOr(x)} <span class="small muted">${POSITION_NAMES[x.position]}, ${YEARS[x.year]}</span> ${rate(x.overall)}${more ? ` <span class="small">${more}</span>` : ""}</p>`, none = "<p>Nobody.</p>", picked = x => (x.pick ? `Drafted, pick ${x.pick}` : "Not drafted");
     return `<div class="grid2"><div>${m.signed ? `<h3>Recruits signed</h3>${m.signed.map(x => `<p>${nameOr(x)} <span class="small muted">${POSITION_NAMES[x.position]}, ${STATES[x.home][0]}</span> ${starsHtml(x.stars)}</p>`).join("") || none}` : ""}<h3>Joined as transfers</h3>${m.joined.map(x => line(x, `from ${esc(x.school)}${x.sits ? ", sits out this season" : ""}`)).join("") || none}<h3>Transferred out</h3>${m.transferred.map(x => line(x, x.to ? `to ${esc(x.to)}` : "no school found")).join("") || none}</div>
       <div><h3>Left for the draft</h3>${m.drafted.map(x => line(x, picked(x))).join("") || none}<h3>Graduated</h3>${m.graduated.map(x => line(x, x.pick ? picked(x) : "")).join("") || none}</div></div>
       <p class="small muted">${m.portal.toLocaleString("en-US")} players entered the portal across the country, and ${m.lost.toLocaleString("en-US")} of them didn’t find a new school.</p>
-      ${fold(`draft${m.id ?? ""}`, "First 30 draft places", tbl([["Pick"], ["Player", "", "l"], ["School", "", "l small"], ["POS", "", ""], ["YR", "", ""], ["OVR", "", ""]], m.draft.filter(x => x.pick <= 30).map(x => [x.pick, esc(x.name), esc(x.school), POSITION_NAMES[x.position], YEARS[x.year], rate(x.overall)])))}`; },
+      ${fold(`draft${m.id ?? ""}`, "First round of the draft", `<p><button class="btn sm" data-a="opendraft">See the whole draft</button></p>` + tbl([["Pick"], ["Player", "", "l"], ["School", "", "l small"], ["POS", "", ""], ["YR", "", ""], ["OVR", "", ""]], m.draft.filter(x => x.pick <= 30).map(x => [x.pick, esc(x.name), esc(x.school), POSITION_NAMES[x.position], YEARS[x.year], rate(x.overall)])))}`; },
   budget: m => `<p>The school wants <b>${m.goal} regular-season wins</b> this year. Reach that and its support grows. Fall well short and it shrinks.</p>
     <dl class="facts"><div><dt>In the fund</dt><dd>${signed(m.fund)}</dd></div><div><dt>${m.support >= 0 ? "School support" : "Share for other sports"}</dt><dd>${money(Math.abs(m.support))}</dd></div><div><dt>NIL deals</dt><dd>${money(m.nil)}</dd></div></dl>
     ${m.short ? `<p class="bad">${m.short === "back" ? "The NIL budget didn’t cover what your players asked for, so everyone took a cut and the new players got nothing." : "The NIL budget ran short, so your new players got less than they’re worth."}</p>` : ""}
@@ -598,4 +602,43 @@ function seasonOver() {
   return card("Season over", `<p class="big">${rec(C.teamId)}</p><p>${ordinal(s.standings[conf].indexOf(C.teamId) + 1)} in the ${esc(confOf(careerTeam(C)).name)}${s.cups[conf].champion === C.teamId ? ", and conference tournament champions" : ""}. ${cup ? `${esc(cup.name)}: ${cupResult(cup, C.teamId).toLowerCase()}.` : "No postseason tournament."}</p>
     <p>${teamBtn(champ)} won the national title.</p><p class="small muted">Spring comes first: players decide whether to stay, enter the draft or transfer. Then an offseason to improve, and a new class.</p>${springButton(true)}`);
 }
+/* ---------- history ---------- */
+const bookTeam = id => (team(id) ? teamBtn(team(id)) : "–");
+const bookWho = x => (team(x.teamId)?.players.some(p => p.id === x.id) ? playerBtn(x) : esc(x.name));
+const LEADERS = { pts: ["Points", "PTS"], reb: ["Rebounds", "REB"], ast: ["Assists", "AST"], stl: ["Steals", "STL"], blk: ["Blocks", "BLK"], tpm: ["Threes made", "3PM"], gp: ["Games", "GP"] };
+const awardRows = a => [...Object.keys(AWARD_NAMES).filter(k => a[k]).map(k => [AWARD_NAMES[k], a[k]]), ...(a.conf.player ? [[`${confName(a.conf.id)} Player of the Year`, a.conf.player]] : [])];
+const awardLine = x => `${fx(x.pts)} points, ${fx(x.reb)} rebounds, ${fx(x.ast)} assists`;
+const markMine = (rows, list) => rows.map((r, i) => { if (list[i].teamId === C.teamId) r.cls = "me"; return r; });
+const awardsHtml = a => { const five = (name, l) => `<div><h3>${name}</h3>${tbl([["Player"], ["School", "", "l small"], ["PTS", "Points a game"], ["REB", "Rebounds a game"], ["AST", "Assists a game"]], markMine(l.map(x => [bookWho(x), bookTeam(x.teamId), fx(x.pts), fx(x.reb), fx(x.ast)]), l))}</div>`, top = awardRows(a);
+  return `${tbl([["Award"], ["Player", "", "l"], ["School", "", "l small"], ["A game", "", "l small"]], markMine(top.map(([name, x]) => [name, bookWho(x), bookTeam(x.teamId), awardLine(x)]), top.map(x => x[1])))}<div class="grid2">${five("All-America team", a.team)}${five(`All-${esc(confName(a.conf.id))} team`, a.conf.team)}</div>`; };
+const yearSelect = (list, name = seasonLabel) => `<label class="f"><span class="vh">Year</span><select id="bookyear" data-c="bookpick" data-v="year">${opts(list.map(x => [String(x.year), name(x.year)]), UI.book.year ?? String(list[0].year))}</select></label>`;
+const pickYear = list => list.find(x => String(x.year) === UI.book.year) ?? list[0];
+const BOOK_VIEWS = {
+  program() {
+    const t = coachTotals(C), f = (name, v, more = "") => `<div><dt>${name}</dt><dd>${v}${more}</dd></div>`;
+    return `${card(`Coach ${esc(C.coach)} at ${esc(careerTeam(C).school)}`, `<dl class="facts">${f("Seasons", t.seasons)}${f("Record", `${t.wins}-${t.losses}`, t.wins + t.losses ? ` <small class="muted">${Math.round(100 * t.wins / (t.wins + t.losses))}% won</small>` : "")}${f("National titles", t.titles)}${f("National tournaments", t.trips)}${f("Conference tournaments won", t.conf)}${f("Players drafted", t.picks, t.picks ? ` <small class="muted">(first round: ${t.first})</small>` : "")}</dl>`)}
+      ${C.history.length ? historyCard() : card("Past seasons", "<p>Your first season goes here when it’s over.</p>")}`;
+  },
+  draft() {
+    const list = C.book.drafts; if (!list.length) return card("Pro draft", "<p>The pro draft is held each spring, when players have decided whether to leave. Every pick will be listed here, with the schools that produce the most pros.</p>");
+    const d = pickYear(list), by = new Map(d.picks.map(x => [x.pick, x])), table = draftTable(C), at = table.findIndex(x => x.id === C.teamId), own = list.flatMap(y => y.picks.filter(x => x.teamId === C.teamId).map(x => ({ ...x, drafted: y.year })));
+    const rows = Array.from({ length: d.first ? Math.max(...by.keys()) : SPRING.picks }, (_, i) => i + 1).filter(n => !d.first || by.has(n)).map(n => { const x = by.get(n), r = x ? [n, bookWho(x), bookTeam(x.teamId), POSITION_NAMES[x.position], YEARS[x.year], rate(x.overall), x.stars ? starsHtml(x.stars) : "–"] : [n, '<span class="muted">Player from abroad</span>', "", "", "", "", ""]; if (x?.teamId === C.teamId) r.cls = "me"; return r; });
+    const schools = table.slice(0, 15).map((x, i) => [i + 1, x]); if (at >= 15) schools.push([at + 1, table[at]]);
+    return `<div class="grid2 wide">${card("Pro draft", `${d.first ? '<p class="small muted">Only the first round and your own players were kept for this draft.</p>' : `<p class="small muted">Two rounds of ${ROUND} picks. Your players are highlighted.</p>`}${tbl([["Pick"], ["Player", "", "l"], ["School", "", "l small"], ["POS", "", ""], ["YR", "Year in school", ""], ["OVR", "Overall when he left"], ["Recruit", "Stars out of high school", "nw"]], rows)}`, yearSelect(list, y => `${y + 1} draft`))}
+      <div>${card("Your pros", `<p>Recruits see you at <b>${Math.round(C.standing.pros)}</b> of 99 for sending players to the draft. Every pick raises it, and it matters most to players with their eye on the pros.</p>${own.length ? tbl([["Player"], ["Draft", "", ""], ["Pick", "", "num"], ["POS", "", ""], ["Recruit", "Stars out of high school", "nw"]], own.map(x => [esc(x.name), x.drafted + 1, x.pick, POSITION_NAMES[x.position], x.stars ? starsHtml(x.stars) : "–"])) : "<p>Nobody from your program has been drafted yet.</p>"}`)}
+      ${card("Where pros come from", tbl([["#"], ["School", "", "l"], ["Picks", "Players drafted"], ["1st round", "First-round picks", "num nw"], ["Best", "Highest pick"]], schools.map(([i, x]) => { const r = [i, bookTeam(x.id), x.picks, x.first, x.best]; if (x.id === C.teamId) r.cls = "me"; return r; })) + `<p class="small muted">${list.length === 1 ? "From one draft." : `From the last ${list.length} drafts.`}</p>`)}</div></div>`;
+  },
+  records() {
+    const all = bookPlayers(C), k = UI.book.stat, [name, short] = LEADERS[k], i = BOOK_STATS.indexOf(k) + 1, span = x => (x.from === x.to ? seasonLabel(x.from) : `${x.from}–${String(x.to + 1).slice(2)}`); if (!all.length) return card("Records", "<p>Your players’ totals start with your first game.</p>");
+    const who = x => (x.here ? playerBtn(x) : esc(x.name)), best = all.flatMap(x => x.seasons.filter(s => s[1] >= 10).map(s => ({ x, s, v: k === "gp" ? s[1] : s[i] / s[1] }))).sort((a, b) => b.v - a.v).slice(0, 15);
+    const pick = `<label class="f"><span class="vh">Number</span><select id="bookstat" data-c="bookpick" data-v="stat">${opts(Object.entries(LEADERS).map(([id, x]) => [id, x[0]]), k)}</select></label>`;
+    return `<div class="grid2">${card("Career leaders", tbl([["#"], ["Player", "", "l"], ["Seasons", "", "nw"], ["GP", "Games"], [short, name]], all.sort((a, b) => b.totals[k] - a.totals[k]).slice(0, 15).map((x, n) => [n + 1, who(x), span(x), x.totals.gp, x.totals[k].toLocaleString("en-US")])) + '<p class="small muted">Games for your school, since you took over.</p>', pick)}
+      ${card("Best seasons", best.length ? tbl([["#"], ["Player", "", "l"], ["Season", "", "nw"], [k === "gp" ? "GP" : `${short}/G`, k === "gp" ? name : `${name} a game`]], best.map((b, n) => [n + 1, who(b.x), seasonLabel(b.s[0]), k === "gp" ? b.v : fx(b.v)])) + '<p class="small muted">Ten games or more.</p>' : "<p>These start once somebody has played ten games.</p>")}</div>`;
+  },
+  awards() {
+    const list = C.book.awards; if (!list.length) return card("Awards", "<p>Awards are handed out when the season ends.</p>");
+    const mine = list.flatMap(a => [...new Map([...awardRows(a).map(x => x[1]), ...a.team, ...a.conf.team].filter(x => x.teamId === C.teamId).map(x => [x.id, x])).values()].map(x => [seasonLabel(a.year), esc(x.name), awardsWon(a, x.id).join(", ")]));
+    return `${card("Season awards", awardsHtml(pickYear(list)), yearSelect(list))}${card("Won by your players", mine.length ? tbl([["Season"], ["Player", "", "l"], ["Award", "", "l small"]], mine) : "<p>Nobody yet.</p>")}`;
+  },
+};
 const historyCard = () => card("Past seasons", tbl([["Season"], ["Record"], ["Conference", "", "l small"], ["Conf."], ["Finish"], ["REP", "Program reputation that season"], ["Fund", "Money left at the end of the season"], ["Postseason", "", "l small"], ["National champion", "", "l small"]], C.history.map(h => [seasonLabel(h.year), `${h.wins}-${h.losses}`, esc(confName(h.conf ?? careerTeam(C).conferenceId)), `${h.confWins}-${h.confLosses}`, `${ordinal(h.place)}${h.confChampion ? ", won tournament" : ""}`, h.reputation ?? "–", h.books ? signed(h.books.fund) : "–", h.tournament ? `${h.tournament.name}, No. ${h.tournament.seed} seed: ${h.tournament.result.toLowerCase()}` : "None", esc(team(h.champion).school)])));

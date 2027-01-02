@@ -10,10 +10,11 @@
    money (js/money.js and js/boosters.js),
    recruiting (js/recruiting.js), standing (js/character.js),
    market and alums (js/hiring.js), moves (js/realign.js),
-   captain (a player id, or null for the staff's pick), decisions (player id -> {since, play}), stopForInjuries, news, history}. While you coach a game it also has
+   captain (a player id, or null for the staff's pick), decisions (player id -> {since, play}), stopForInjuries, news, history,
+   book (js/history.js)}. While you coach a game it also has
    live: {game, calls}, the game's id and every call made so far. The league is stored rather than
    rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
-const SAVE_VERSION = 13;
+const SAVE_VERSION = 14;
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
 const MIGRATIONS = {
   // Arenas and fan interest.
@@ -77,6 +78,8 @@ const MIGRATIONS = {
     for (const p of [...c.league.teams.flatMap(t => t.players), ...Object.values(c.season.gone ?? {}), ...(c.recruiting.class ?? []), ...(c.recruiting.next ?? [])]) addFrame(c.league.seed, p);
     return { ...c, v: 13, learning: {} };
   },
+  // The record book.
+  13: c => { startBook(c); return { ...c, v: 14 }; },
 };
 const NEWS_KEPT = 60;
 
@@ -96,7 +99,7 @@ function newCareer({ id, coach, teamId, league, startYear = 2026 }) {
     v: SAVE_VERSION, id, engine: ENGINE_VERSION, coach, teamId, startYear, league, season: Season.start(league, `${id}|${startYear}`),
     orders: { starters: [], time: {}, style: { pace: step(team.style.pace), threes: step(team.style.threes), crashBoards: step(team.style.crashBoards), pressure: step(team.style.pressure) },
       stars: 0, depth: 0, foulCaution: 0, foulUpThree: null },
-    packages: { ...team.packages }, captain: null, training: {}, learning: {}, redshirts: [], inbox: [], moods: {}, promises: [], plan: "best", spring: null, decisions: {}, stopForInjuries: true, news: [], history: [],
+    packages: { ...team.packages }, captain: null, training: {}, learning: {}, redshirts: [], inbox: [], moods: {}, promises: [], plan: "best", spring: null, decisions: {}, stopForInjuries: true, news: [], history: [], book: freshBook(),
   };
   startMoney(c); c.standing = freshStanding();
   startContracts(c);

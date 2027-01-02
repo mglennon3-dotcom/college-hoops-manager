@@ -407,6 +407,17 @@ How it works. The sizes are my estimates; I found no source that measures this.
 - **Recruits.** Wingspan is public. Which other positions he could play shows once you've scouted him.
 - Games from before this was built still play back as they were.
 
+## History (built, `js/history.js`)
+
+Asked for by the project owner: a History tab, with the pro draft's results, to show which programs produce pros.
+
+- **Your program:** record, titles, tournament trips, players drafted, and a line for every season.
+- **Pro draft:** all 60 places each year, your players, and the schools with the most picks. Places that go to players from abroad say so.
+- **Records:** career totals and best seasons by your players, since you took over.
+- **Awards:** national player, freshman and defender of the year, an All-America five, and your conference's player of the year and five.
+  They come from what players did in their minutes and how strong their team was. The balance is my estimate.
+- Seasons finished before this was built have their records, and the first round of any draft still in the inbox. Player totals and awards start with the season under way.
+
 ## New player ratings (built, except those marked later)
 
 **Built:** strength (shots at the rim and rebounds), speed (fast breaks and beating a man to the rim), athleticism
