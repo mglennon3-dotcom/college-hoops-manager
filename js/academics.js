@@ -9,13 +9,13 @@ const ACADEMICS = {
   /** Day of the warnings, and of the grades. Days count from the first Monday of November. */
   warn: 21, grades: 46,
   /** Log odds of failing a term for an ordinary student at an ordinary school, then per ten points of the school's and his own, and with a tutor. */
-  fail: -3.9, school: 0.35, own: 0.75, tutor: -1.6, tutors: 4,
+  fail: -5.4, school: 0.35, own: 0.75, tutor: -1.6, tutors: 4,
   /** Share of failures that cost the rest of the season, and days until a make-up course counts for the others. Springs fail fewer: there's summer school. */
   serious: 0.3, makeUp: 28, spring: 0.5,
   /** Most players one school loses at once, and how many it needs left. */
   most: 2, left: 9,
-  /** Chances that put a player on the list of those to watch, and in danger. */
-  shaky: 0.05, danger: 0.14,
+  /** Chances that put a player on the list of those to watch, and at risk. */
+  shaky: 0.02, danger: 0.06,
   /** How strongly those who care look at it: points of rating for the whole range a recruit sees, and happiness points at most. */
   range: 60, happy: 6, transfer: 4,
 };

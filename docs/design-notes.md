@@ -543,10 +543,10 @@ How it works. The sizes are my estimates; I have no figures for how often colleg
 - **Players** have a schoolwork rating. Good students are a bit more common at demanding schools and among players who care about education.
 - **Recruits.** "A good education" is the thing about 8% of players care about most, and some others care about it second. They lean to better schools as
   recruits, as transfers, and in how happy they are. Nobody else minds.
-- **Grades** come out in the week before Christmas and in the spring. About 2.5% of players fail in the fall, which is about one player every three years at an ordinary school,
-  and more than one every other year at a demanding one (70 or better). No school loses more than two at once.
+- **Grades** come out in the week before Christmas and in the spring. Failing is rare, as the project owner asked: about 0.6% of players in a fall. An ordinary school
+  loses somebody about once in 13 years, and a demanding one (70 or better) about once in 8. No school loses more than two at once.
 - **Failing** costs about four weeks, or the rest of the season three times in ten. A player who fails in the spring sits until the next fall grades.
-- **Tutors.** Warnings come a month before the fall grades. The coach has four tutors, who cut the chance of failing by about three quarters. They cost nothing but the choice.
+- **Tutors.** Warnings come a month before the fall grades. The coach has four tutors, who cut the chance of failing by about four fifths. They cost nothing but the choice.
 - It works the same at every school, though other schools have no tutors.
 
 ## Finances (built)

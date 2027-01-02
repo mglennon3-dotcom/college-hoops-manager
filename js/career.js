@@ -395,7 +395,7 @@ function schoolDay(c, day) {
   if (day === A.warn) {
     const list = classroom(c).filter(x => x.chance >= A.shaky && !x.tutor); if (!list.length) return "";
     send(c, { kind: "classes", title: "Grades are coming", list: list.map(x => ({ id: x.player.id, name: x.player.name, danger: x.chance >= A.danger })) });
-    return list.some(x => x.chance >= A.danger) ? `${list[0].player.name} is in danger of failing. A tutor would help` : "";
+    return list.some(x => x.chance >= A.danger) ? `${list[0].player.name} is at risk of failing. A tutor would help` : "";
   }
   if (day !== A.grades) return "";
   const failed = termGrades(c.league, c.season.seed, "fall", c.tutors, c.season.failed), ours = team.players.filter(p => p.id in failed), back = team.players.filter(p => c.season.failed?.[p.id] === A.grades);

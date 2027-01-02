@@ -40,7 +40,7 @@ function viewCareers() {
     ${DB.db ? "" : '<p class="notice">This browser isn’t letting the game store anything, so careers will be lost when you close the page.</p>'}</main>`;
 }
 /** Shown on the opening screens, to tell which version this is. Goes up by one with every push to main. */
-const BUILD = 44;
+const BUILD = 45;
 const shellHead = (title, side) => `<header class="mast"><div class="wrap gut mast-in"><div class="ident"><img src="icon.svg" alt="" width="40" height="40"><div><h1>The Program</h1><p class="eyebrow">${title} · Build ${BUILD}</p></div></div>${side}</div></header>`;
 
 /* ---------- choosing a program ---------- */
@@ -384,7 +384,7 @@ const MESSAGES = {
   promise: m => { const show = v => (m.about === "minutes" ? `${Math.round(v)} minutes a game` : `${Math.round(100 * v)}% of the offense`);
     return `<p>You promised ${esc(m.name)} ${show(m.target)}. He got ${show(m.now)}.</p><p class="${m.kept ? "good" : "bad"}">${m.kept ? "“Thanks for keeping your word, Coach.”" : "“You gave me your word.” He won’t forget it quickly."}</p>`; },
   awards: m => `${m.you?.length ? `<p class="good"><b>You:</b> ${m.you.join(", ")}</p>` : ""}${m.mine.length ? m.mine.map(x => `<p><b>${esc(x.name)}:</b> ${x.won.join(", ")}</p>`).join("") : "<p>None of your players won anything this year.</p>"}${awardsHtml(m.award)}`,
-  classes: m => `<p>Fall grades come out on ${dateOf(C, ACADEMICS.grades)}. Anyone who fails can’t play until he has put it right. You have ${ACADEMICS.tutors} tutors, and ${C.tutors.length} ${C.tutors.length === 1 ? "is" : "are"} taken.</p>${m.list.map(x => { const p = careerTeam(C).players.find(y => y.id === x.id); return `<div class="row"><span>${nameOr(x)} <span class="small ${x.danger ? "bad" : "muted"}">${x.danger ? "in danger of failing" : "shaky"}</span></span>${p && C.season.day <= ACADEMICS.grades && m.year === C.startYear ? tutorBtn(p) : ""}</div>`; }).join("")}`,
+  classes: m => `<p>Fall grades come out on ${dateOf(C, ACADEMICS.grades)}. Anyone who fails can’t play until he has put it right. You have ${ACADEMICS.tutors} tutors, and ${C.tutors.length} ${C.tutors.length === 1 ? "is" : "are"} taken.</p>${m.list.map(x => { const p = careerTeam(C).players.find(y => y.id === x.id); return `<div class="row"><span>${nameOr(x)} <span class="small ${x.danger ? "bad" : "muted"}">${x.danger ? "at risk of failing" : "shaky"}</span></span>${p && C.season.day <= ACADEMICS.grades && m.year === C.startYear ? tutorBtn(p) : ""}</div>`; }).join("")}`,
   grades: m => `${m.list.map(x => `<p>${nameOr(x)} can’t play ${x.until > 900 ? "for the rest of the season" : `until ${dateOf(C, x.until)}`}.</p>`).join("")}${m.back.length ? `<p class="good">${m.back.map(nameOr).join(", ")} passed and can play again.</p>` : ""}`,
   spring: m => { const line = (x, more) => `<p>${nameOr(x)} <span class="small muted">${POSITION_NAMES[x.position]}, ${YEARS[x.year]}</span> ${rate(x.overall)}${more ? ` <span class="small">${more}</span>` : ""}</p>`, none = "<p>Nobody.</p>", picked = x => (x.pick ? `Drafted, pick ${x.pick}` : "Not drafted");
     return `<div class="grid2"><div>${m.signed ? `<h3>Recruits signed</h3>${m.signed.map(x => `<p>${nameOr(x)} <span class="small muted">${POSITION_NAMES[x.position]}, ${STATES[x.home][0]}</span> ${starsHtml(x.stars)}</p>`).join("") || none}` : ""}<h3>Joined as transfers</h3>${m.joined.map(x => line(x, `from ${esc(x.school)}${x.sits ? ", sits out this season" : ""}`)).join("") || none}<h3>Transferred out</h3>${m.transferred.map(x => line(x, x.to ? `to ${esc(x.to)}` : "no school found")).join("") || none}</div>
@@ -427,7 +427,7 @@ function happyTable(t) {
 }
 const promiseText = pr => (pr.kind === "minutes" ? `${pr.target} minutes a game` : `${Math.round(100 * pr.target)}% of the offense`) + (pr.next ? ", from next season" : `, by ${dateOf(C, pr.due)}`);
 /* ---------- school ---------- */
-const studentWord = v => (v >= ACADEMICS.danger ? "in danger of failing" : v >= ACADEMICS.shaky ? "shaky" : "fine");
+const studentWord = v => (v >= ACADEMICS.danger ? "at risk of failing" : v >= ACADEMICS.shaky ? "shaky" : "fine");
 const tutorBtn = (p, short = false) => { const on = C.tutors.includes(p.id); return `<button class="btn sm" data-a="tutor" data-v="${p.id}:${on ? 0 : 1}" aria-label="${on ? "Stop tutoring" : "Tutor"} ${esc(p.name)}">${short ? (on ? "Stop" : "Tutor") : on ? "Stop tutoring" : "Give him a tutor"}</button>`; };
 const untilText = day => (day > 900 ? "for the rest of the season" : `until ${dateOf(C, day)}`);
 function studentHtml(p) {
