@@ -259,5 +259,6 @@ body{line-height:1.38}
 .facts{gap:6px 20px;margin:8px 0}.setup{gap:8px}
 .btn{min-height:38px;padding:6px 11px}.btn.sm{min-height:32px}.seg button{min-height:36px;padding:6px 12px}.playbtn button{min-height:38px;padding:6px 12px}
 .tabs button{padding:8px 7px 7px}.count{font-size:11px;min-width:16px;line-height:16px;margin-left:4px}
-select,input[type=text]{min-height:36px;padding:4px 6px}
+select,input[type=text]{height:36px;min-height:36px;padding:4px 6px}
 .mix{display:flex;gap:2px;margin:6px 0;border-radius:6px;overflow:hidden;font-size:11.5px}.mix span{background:var(--surface-2);padding:4px 6px;white-space:nowrap}.mix span:first-child{background:color-mix(in srgb,var(--accent) 45%,var(--surface))}.mix span:last-child{background:color-mix(in srgb,var(--win) 35%,var(--surface))}
+@media (max-width:640px){.sites{flex-wrap:nowrap}.sites .btn{padding-inline:6px}.sites small{display:block;line-height:1}}

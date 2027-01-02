@@ -85,7 +85,7 @@ const ACTIONS = {
   menu: () => { UI.menu = !UI.menu; },
   sim: target => { simulate(target); return false; },
   nextseason: () => { nextSeason(C); UI.notice = `Welcome to ${seasonLabel(C.startYear)}.`; Object.assign(UI, { page: "home", stack: [], cup: null }); scrollTo(0, 0); keepSaved(); },
-  group: v => { UI.group = v; }, rview: v => { UI.rosterView = v; }, region: v => { UI.region = v; }, more: k => { UI.more[k] = !UI.more[k]; },
+  group: v => { UI.group = v; }, rview: v => { UI.rosterView = v; }, region: v => { UI.region = v; }, more: k => { UI.more[k] = !UI.more[k]; }, showmore: k => { UI.more[k] = (+UI.more[k] || 0) + 1; }, showfewer: k => { UI.more[k] = 0; },
   tutor: v => { const i = v.lastIndexOf(":"), on = v.slice(i + 1) === "1", no = setTutor(C, v.slice(0, i), on); toast(no || (on ? "He has a tutor now" : "No more tutor")); keepSaved(); },
   callhurt: v => { const [id, play] = v.split(":"); decideHurt(C, id, play === "1"); keepSaved(); },
   preset: id => { const five = pickFive(availablePlayers(C), LINEUP_PRESETS.find(p => p[0] === id)[3], lineupContext(C)); C.orders.starters = five.map(p => p.id); C.orders.spots = id === "anywhere" ? Object.fromEntries(five.map((p, k) => [p.id, k + 1])) : {}; keepSaved(); toast("Starters set"); },
