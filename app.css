@@ -247,3 +247,5 @@ select.slim.wide{width:100%;min-width:135px;max-width:320px}
 /* iPhones zoom in on a tapped box with text under 16px and stay zoomed, so the page no longer fits. */
 @media (pointer:coarse){select,input[type=text],select.slim{font-size:16px!important}}
 .lnk.auto{font:inherit;letter-spacing:inherit;text-transform:inherit}
+.sort{border:0;background:none;padding:6px 0;margin:-6px 0;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;text-align:inherit;cursor:pointer}
+.sort:hover{color:var(--ink)}.sort .dir{font-size:9px;margin-left:3px;color:var(--accent)}[aria-sort] .sort{color:var(--ink)}

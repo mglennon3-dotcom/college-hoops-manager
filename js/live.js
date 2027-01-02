@@ -57,7 +57,7 @@ function drawLive() {
   const body = document.getElementById("live-body"), at = document.activeElement, sel = body.contains(at) && at.dataset.a ? `[data-a="${at.dataset.a}"][data-v="${CSS.escape(at.dataset.v ?? "")}"]` : null;
   const wraps = () => [...body.querySelectorAll(".tbl-wrap")], x = wraps().map(w => w.scrollLeft);
   body.innerHTML = LIVE_VIEWS[LIVE.tab](); wraps().forEach((w, i) => { w.scrollLeft = x[i] ?? 0; });
-  if (sel) body.querySelector(sel)?.focus({ preventScroll: true });
+  if (sel && !(matchMedia("(pointer:coarse)").matches && /select|input/i.test(body.querySelector(sel)?.tagName ?? ""))) body.querySelector(sel)?.focus({ preventScroll: true });
 }
 /* The game is over: the season plays the day, making the same calls, and the box score opens. */
 async function finishLive() {

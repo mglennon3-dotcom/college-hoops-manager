@@ -19,7 +19,7 @@
 const MONEY = {
   /** Income per fan at a program that draws `fans`, and how it grows with the crowd. Students and free tickets are in it. */
   ticket: { fans: 1034, each: 4, grows: 0.75, least: 3, most: 36 },
-  /** A dearer ticket sells fewer seats, and fans resent it a little: points of support per 100% dearer. */
+  /** A dearer ticket sells fewer seats, and fans resent it a little: points of support per 100% more. */
   resist: 0.85, resent: 12, prices: [0.7, 0.85, 1, 1.15, 1.3],
   merch: 3,
   /** Yearly conference and TV money: at an average conference, and its growth per deviation of conference level. */

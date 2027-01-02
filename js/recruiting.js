@@ -73,7 +73,7 @@ function placeProblem(c, position) {
   const list = nextYearPlayers(c), left = GROWTH.mostPlayers - list.length; if (left <= 0) return 'Your roster is full for next season.';
   if (list.filter((p) => p.position === position).length >= RECRUIT.atPosition) return `You already have ${RECRUIT.atPosition} players there.`;
   const empty = Object.keys(GROWTH.positions).filter((k) => +k !== position && !list.some((p) => p.position === +k)).length;
-  return left - 1 < empty ? `Keep your last places for a ${Object.keys(GROWTH.positions).filter((k) => !list.some((p) => p.position === +k)).map((k) => POSITION_NAMES[k]).join(' and a ')}.` : '';
+  return left - 1 < empty ? `Keep your last spots for a ${Object.keys(GROWTH.positions).filter((k) => !list.some((p) => p.position === +k)).map((k) => POSITION_NAMES[k]).join(' and a ')}.` : '';
 }
 
 /* ---------- the board ---------- */
@@ -170,6 +170,26 @@ function recruitingWeek(c) {
   }
 }
 
+/* ---------- next season ---------- */
+/** Projected draft places that make a player likely to leave early, or a maybe, and the happiness below which he might transfer. */
+const LEAVING = { likely: 30, maybe: 60, unhappy: 44 };
+/**
+ * What each position looks like next season: [{pos, usual, back: [player], out: [{p, why, sure}], signed: [recruit], need: [least, most]}].
+ * `why` is graduates, plan (one season, then the draft), pro or transfer. Once the portal opens, whoever was leaving has left.
+ */
+function nextSeasonByPosition(c) {
+  const t = careerTeam(c), talks = c.spring?.stage === 'talks' ? new Map(c.spring.list.map((x) => [x.id, x])) : null, gone = c.spring && !talks, board = gone ? null : draftBoard(c.league, c.season.seed), missed = missedGames(c.season, c.teamId), played = myGames(c).length >= 5;
+  const leaving = (p) => {
+    if (gone) return null; if (lastYear(p) && !c.redshirts.includes(p.id)) return { p, why: 'graduates', sure: true };
+    if (talks) { const x = talks.get(p.id); return !x || x.choice === 'stay' ? null : { p, why: x.choice === 'draft' ? 'pro' : 'transfer', sure: !!x.pitch }; }
+    if (p.oneAndDone && p.year === 1) return { p, why: 'plan', sure: false }; const pick = board.get(p.id); if (pick && pick <= LEAVING.maybe) return { p, why: 'pro', sure: false, likely: pick <= LEAVING.likely };
+    return played && happyOf(c, p, missed).score < LEAVING.unhappy ? { p, why: 'transfer', sure: false } : null;
+  };
+  return Object.entries(GROWTH.positions).map(([k, usual]) => {
+    const pos = +k, mine = t.players.filter((p) => p.position === pos).sort((a, b) => b.overall - a.overall), out = mine.map(leaving).filter(Boolean), back = mine.filter((p) => !out.some((x) => x.p === p)), signed = c.recruiting.class.filter((r) => r.commit === c.teamId && r.position === pos);
+    const maybe = out.filter((x) => !x.sure).length, least = Math.max(0, usual - back.length - maybe - signed.length), most = Math.max(0, usual - back.length - signed.length); return { pos, usual, back, out, signed, need: [least, most] };
+  });
+}
 /* ---------- where you stand ---------- */
 /** What your offer really comes to: no more than what's left for next season. */
 const offerNil = (c, r, b) => Math.min(b.nil, Math.max(0, nilLeft(c)) / recruitWorth(r));
@@ -360,5 +380,5 @@ function openRecruiting(c) {
 /** Tells you about the new class and how many places you have. */
 function welcomeClass(c) {
   const t = careerTeam(c), n = openSpots(c), by = Object.keys(GROWTH.positions).map((k) => [+k, GROWTH.positions[k] - nextYearPlayers(c).filter((p) => p.position === +k).length]).filter((x) => x[1] > 0);
-  send(c, { kind: 'class', title: `Recruiting: ${n} ${n === 1 ? 'place' : 'places'} to fill`, places: n, by, class: c.startYear + 1, local: c.recruiting.class.filter((r) => r.home === t.place.state && r.watch).map((r) => ({ id: r.id, name: r.name, stars: r.stars, position: r.position })), state: t.place.state });
+  send(c, { kind: 'class', title: `Recruiting: ${n} ${n === 1 ? 'spot' : 'spots'} to fill`, places: n, by, class: c.startYear + 1, local: c.recruiting.class.filter((r) => r.home === t.place.state && r.watch).map((r) => ({ id: r.id, name: r.name, stars: r.stars, position: r.position })), state: t.place.state });
 }

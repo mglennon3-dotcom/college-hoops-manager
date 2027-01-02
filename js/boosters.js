@@ -15,7 +15,7 @@ const BOOSTERS = {
 };
 const BOOSTER_WORK = ['made a fortune in car dealerships', 'owns a trucking company', 'sold a software company', 'owns half of downtown', 'runs a chain of restaurants', 'made it big in oil and gas', 'owns a construction firm', 'farms more land than anyone in the state', 'runs an investment fund', 'started a medical device company', 'owns three hotels', 'played here a long time ago, then built a bank', 'made money in grocery stores', 'runs a law firm'];
 const GIVES = { anything: 'Anything you need', building: 'Building work', nil: 'NIL', staff: 'Staff salaries' };
-const WANTS = { wins: 'Winning', crowd: 'Full houses', building: 'New facilities', prices: 'Cheap tickets', player: 'A say in who plays', rival: 'Beating a rival', time: 'Your time', stars: 'Big-name recruits' };
+const WANTS = { wins: 'Winning', crowd: 'Sellouts', building: 'New facilities', prices: 'Cheap tickets', player: 'A say in who plays', rival: 'Beating a rival', time: 'Your time', stars: 'Big-name recruits' };
 function makeBooster(rng, id, budget, year, mood) {
   const B = BOOSTERS, rich = rng.chance(B.rich), gives = rng.pick(['anything', 'anything', 'building', 'building', 'nil', 'nil', 'staff']), wants = [];
   while (wants.length < 2) { const k = rng.pick(Object.keys(WANTS)); if (!wants.includes(k)) wants.push(k); }

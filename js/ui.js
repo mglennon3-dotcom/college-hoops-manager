@@ -2,9 +2,9 @@
 /* Rendering. Every page is a function returning HTML; actions are wired by data-a attributes in main.js. */
 const UI = {
   away: "", home: "", neutral: false, seed: "", offense: { away: "", home: "" }, defense: { away: "", home: "" },
-  report: "", decisions: {}, open: {}, notice: "",
+  report: "", decisions: {}, open: { nextseason: true }, notice: "",
   screen: "careers", page: "home", who: null, stack: [], menu: false, confirm: null, conf: "all", find: "", choose: { state: "all", job: "all", offense: "all", sort: "strength" }, pick: null, coach: "",
-  group: "offense", rosterView: "stats", moneyView: "books", hireJob: "offense", hire: {}, fire: null, recruitTab: "hs", recruitView: "board", portalView: "portal", scout: { pos: "all", level: "mine" }, recfind: "", homeView: "today", schedView: "games", planList: "rivals", planFind: "", book: { view: "program", year: null, stat: "pts" }, rec: { sort: "stars", stars: "all", pos: "all", state: "all", cares: "all", open: "open" }, port: { pos: "all", show: "real" }, standConf: null, cup: null, region: "0", more: {},
+  group: "offense", rosterView: "stats", moneyView: "books", hireJob: "offense", hire: {}, fire: null, recruitTab: "hs", recruitView: "board", portalView: "portal", scout: { pos: "all", level: "mine" }, recfind: "", sorts: {}, homeView: "today", schedView: "games", planList: "rivals", planFind: "", book: { view: "program", year: null, stat: "pts" }, rec: { sort: "stars", stars: "all", pos: "all", state: "all", cares: "all", arch: "all", open: "open" }, port: { pos: "all", show: "real" }, standConf: null, cup: null, region: "0", more: {},
 };
 const LEAGUE = generateLeague("1");  // one fixed league for now, so links only need team names and a game seed
 const TEAMS = new Map(LEAGUE.teams.map(t => [t.id, t]));
@@ -152,10 +152,12 @@ const gameHtml = () => scoreHtml() + gameInjuriesHtml() + boxHtml("away") + boxH
 const viewExhibition = () => `${shellHead("Exhibition game", `<button class="btn dark" data-a="careers">Careers</button>`)}<main class="wrap gut page">${setupHtml()}${
   UI.notice ? `<p class="notice" role="status">${esc(UI.notice)}</p>` : ""}${G && !G.career ? gameHtml() : ""}</main>`;
 function render() {
-  const at = document.activeElement, keep = at?.id, sel = at?.dataset?.a ? `[data-a="${CSS.escape(at.dataset.a)}"][data-v="${CSS.escape(at.dataset.v ?? "")}"]` : null;
-  const old = document.querySelector("nav.tabs")?.scrollLeft, list = document.querySelector(".pick-list")?.scrollTop;
+  // A phone opens a dropdown or the keyboard again when the page gives it back the cursor, so there it's left alone.
+  const touch = matchMedia("(pointer:coarse)").matches && /^(SELECT|INPUT)$/.test(document.activeElement?.tagName), at = touch ? null : document.activeElement, keep = at?.id, sel = at?.dataset?.a ? `[data-a="${CSS.escape(at.dataset.a)}"][data-v="${CSS.escape(at.dataset.v ?? "")}"]` : null;
+  const old = document.querySelector("nav.tabs")?.scrollLeft, list = document.querySelector(".pick-list")?.scrollTop, place = `${UI.screen}|${UI.page}|${UI.who}`, sides = render.place === place ? [...document.querySelectorAll(".tbl-wrap")].map(w => w.scrollLeft) : []; render.place = place;
   document.getElementById("app").innerHTML = { careers: viewCareers, choose: viewChoose, exhibition: viewExhibition, career: viewCareer }[UI.screen]();
   if (UI.screen === "career" && !LIVE) { linkNames(document.querySelector("main")); linkNames(document.querySelector(".mast h1")); }
+  if (!LIVE) sortTables(document.getElementById("app")); document.querySelectorAll(".tbl-wrap").forEach((w, i) => { if (sides[i]) w.scrollLeft = sides[i]; });
   (keep ? document.getElementById(keep) : sel && document.querySelector(sel))?.focus({ preventScroll: true });
   const nav = document.querySelector("nav.tabs");
   if (nav) { nav.scrollLeft = old ?? 0; const cur = nav.querySelector("[aria-current]"); if (cur && (cur.offsetLeft < nav.scrollLeft || cur.offsetLeft + cur.offsetWidth > nav.scrollLeft + nav.clientWidth)) nav.scrollLeft = cur.offsetLeft - 16; }

@@ -102,6 +102,7 @@ GitHub Pages serves the main branch as it is, so pushing to main publishes.
 | `js/ui.js` | Exhibition page, box scores, and drawing the page |
 | `js/pages.js` | The career screens |
 | `js/recruitpages.js` | The recruiting pages |
+| `js/sorting.js` | Sorting tables by tapping a column |
 | `js/links.js` | Makes team and player names into links, and the page for players who have left |
 | `js/live.js` | Coaching a game from the bench |
 | `js/main.js` | What the buttons do |

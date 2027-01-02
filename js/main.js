@@ -75,6 +75,7 @@ const ACTIONS = {
   schedview: v => { UI.schedView = v; }, openplan: () => { ACTIONS.go("schedule"); UI.schedView = "plan"; },
   wish: v => { const [id, site] = v.split(":"), no = wishGame(C, id, site); G = null; toast(no || `${team(id).school} said yes`); keepSaved(); }, unwish: id => { toast(dropGame(C, id) || "Game called off"); keepSaved(); },
   shotsay: v => { const [id, o] = v.split(":"); answerShot(C, +id, o); keepSaved(); }, seniorsay: v => { const [id, o] = v.split(":"); answerSeniors(C, +id, o); keepSaved(); }, feudsay: v => { const [id, o] = v.split(":"); answerFeud(C, +id, o); keepSaved(); },
+  sort: v => sortBy(v),
   homeview: v => { UI.homeView = v; },
   bookview: v => { UI.book.view = v; },
   opendraft: () => { UI.book.view = "draft"; UI.book.year = null; ACTIONS.go("history"); },
@@ -103,7 +104,7 @@ const ACTIONS = {
   rectab: v => { UI.recruitTab = v; }, recview: v => { if (UI.recruitTab === "hs") UI.recruitView = v; else UI.portalView = v; }, openrec: v => { ACTIONS.go("recruiting"); if (v === "portal") Object.assign(UI, { recruitTab: "portal", portalView: "portal" }); else Object.assign(UI, { recruitTab: "hs", recruitView: v }); },
   watch: v => { const i = v.lastIndexOf(":"), no = watchPlayer(C, v.slice(0, i), v.slice(i + 1) === "1"); if (no) toast(no); keepSaved(); }, recruit: id => visit("recruit", id),
   addrec: id => { const no = addToBoard(C, id); toast(no || "On your board"); keepSaved(); }, droprec: id => { dropFromBoard(C, id); toast("Off your board"); keepSaved(); },
-  replacerec: id => { const r = findRecruit(C, id); dropFromBoard(C, id); Object.assign(UI, { page: "recruiting", stack: [], recruitTab: "hs", recruitView: "find", recfind: "", rec: { sort: seasonPart(C) === "summer" ? "later" : "chance", stars: "all", pos: String(r.position), state: "all", cares: "all", open: "open" } }); toast(`${r.name} is off your board. Pick another ${POSITION_NAMES[r.position]}`); scrollTo(0, 0); keepSaved(); },
+  replacerec: id => { const r = findRecruit(C, id); dropFromBoard(C, id); Object.assign(UI, { page: "recruiting", stack: [], recruitTab: "hs", recruitView: "find", recfind: "", rec: { sort: seasonPart(C) === "summer" ? "later" : "chance", stars: "all", pos: String(r.position), state: "all", cares: "all", arch: "all", open: "open" } }); toast(`${r.name} is off your board. Pick another ${POSITION_NAMES[r.position]}`); scrollTo(0, 0); keepSaved(); },
   hirefor: k => { ACTIONS.go("staff"); UI.hireJob = k; setTimeout(() => document.getElementById("hiring")?.scrollIntoView({ block: "start" }), 0); },
   askfire: k => { UI.fire = k || null; }, fire: k => { const no = letGo(C, k); UI.fire = null; toast(no || "An interim has the job for now"); keepSaved(); },
   extend: k => { const no = extendStaff(C, k); toast(no || "New contract signed"); keepSaved(); },
@@ -206,7 +207,7 @@ const CHANGES = {
     const s = C.orders.starters; C.orders.spots = {};
     if (!el.checked) C.orders.starters = s.filter(x => x !== id);
     else if (s.length < 5) s.push(id);
-    else toast("You already have five starters. Untick one first.");
+    else toast("You already have five starters. Uncheck one first.");
     keepSaved();
   },
   import: async (_, el) => {

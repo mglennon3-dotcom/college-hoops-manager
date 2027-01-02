@@ -98,7 +98,7 @@ function runDay(c) {
   const cup = c.season.cups.national; if (!cup?.games.length) return; const told = (c.season.runs ??= {}), R = STORY.run;
   for (const g of cup.games) {
     const w = g.a.teamId === g.winner ? g.a : g.b; if (w.seed < R.seed || g.round === 'Play-In' || told[w.teamId]?.includes(g.round)) continue; const n = (told[w.teamId] ??= []).push(g.round), t = schoolOf(c, w.teamId); if (n < 2) continue;
-    c.season.interest[t.id] = clamp(c.season.interest[t.id] + R.fans, 1, 99); t.honors = Math.round(100 * Math.min(HONORS.most, (t.honors ?? 0) + R.honors)) / 100; const where = { 2: 'the last sixteen', 3: 'the last eight', 4: 'the national semifinals', 5: 'the title game', 6: 'the title' }[n];
+    c.season.interest[t.id] = clamp(c.season.interest[t.id] + R.fans, 1, 99); t.honors = Math.round(100 * Math.min(HONORS.most, (t.honors ?? 0) + R.honors)) / 100; const where = { 2: 'the round of 16', 3: 'the quarterfinals', 4: 'the national semifinals', 5: 'the title game', 6: 'the title' }[n];
     if (t.id === c.teamId) { c.job.name = Math.round(clamp(c.job.name + R.name, 1, 99)); for (const b of c.money.boosters) changeBooster(b, 3); send(c, { kind: 'run', title: 'The whole country is pulling for you', seed: w.seed, where }); } else addNews(c, `No. ${w.seed} seed ${t.school} has reached ${where}, and everyone loves them`);
   }
 }
