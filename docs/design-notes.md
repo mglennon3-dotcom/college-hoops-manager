@@ -41,9 +41,9 @@ and periods of time.
 
 **Build order, set by the project owner:** the first list is done (packages, staff, injuries, season mode, live
 coaching, facilities, momentum, new ratings and archetypes, player growth). Player happiness, the draft and transfers out are
-done as well. Finances are done too. Next: recruiting, including choosing transfers.
+done as well. Finances, recruiting, choosing transfers and rivalries are done too. Next, in no set order: academics, conference moves, hiring staff and playing out of position.
 
-## Recruiting (not built)
+## Recruiting (built)
 
 **Decided by the project owner.** Every recruiting class has:
 
@@ -83,11 +83,42 @@ see that it already runs through somebody else. So each recruit weighs playing t
 staying at his position, and the page should say what worries him. It's the same wish that later makes players
 transfer for a bigger role.
 
-Suggested, awaiting the owner's edits: a recruiting board that sorts and filters by stars,
-position and archetype, with a page per recruit showing the staff's estimated ratings and
-potential. Show estimates as estimates (a range that narrows with scouting), not as exact values.
+**Decided by the project owner:** scouting at travel ball tournaments around the country, for different skill levels; a Mr. Basketball in
+each state, with extra buzz for the in-state school that signs him; separate high school and transfer tabs, each with scouting; and at most
+15 players on a team.
 
-## What players want (partly built)
+**How it works now** (`js/recruits.js` for everyone, `js/recruiting.js` for the coach).
+
+- One national class of 1,170 a year, as good as what programs usually sign. Each recruit has a home state, one thing he cares about most and a
+  second, and a day he decides: about 70% between mid-November and early March, the rest in the spring. Real recruits mostly commit before or during
+  November, so ours are spread out later on purpose, to give the coach a season of recruiting.
+- Up to six schools chase each recruit. He weighs playing time, role, titles, growth, money, distance and how well he knows the coach, plus the
+  program's standing, which counts up to 2.5 times as much for the best. The chance shown is honest: in tests, recruits given a 35% chance came about 35% of the time.
+- The coach has staff hours each week for a board of up to 15 (texts, phone calls, watching his games), one-time moves (a home visit, his travel ball coach, a film session, an official visit), scholarship and NIL offers, and promises that count once he arrives.
+- Scouts' ranges start wide and narrow with staff hours and trips. Tournaments are elite, national, regional or open. Most are in July, for next
+  year's class, with a few showcases during the season.
+- Signing a star, or the state's Mr. Basketball (named in early March), lifts fan interest and boosters. Interest then drifts back unless results follow.
+- The portal runs for three weeks in the spring, best players first. Coaches can watch up to ten college players during the season to see
+  what they could become and how settled they are.
+- Schools usually carry 13 players and go up to 15 to make room for a star. The coach can carry up to 15.
+- The staff can do all of it, and fills what's left at the end if the coach wants.
+
+Checked over 19 simulated years in four leagues: about 90% of five-stars go to one of the 80 best-known programs and 40% to the top ten, but 20
+different schools get one each year, a third of them two years running, and more than 110 over the whole time. About 73% of recruits stay within
+1,000 miles of home, close to the real figure of nearly three in four [1]. Teams no longer drift apart over the years, as they did before.
+
+Not built: recruits changing their minds after committing, and academics.
+
+## Rivalries (built)
+
+**Decided by the project owner:** rivalries, and they can change over time.
+
+Every school starts with a rival or a few in its conference, chosen by distance and standing. Heat rises with close games, tournament meetings, upsets
+and fights over recruits or transfers, falls a little after routs, and cools each summer. Above 40 two schools are rivals. Over 16 simulated years schools keep about two rivals
+each, and about half of the first ones last. Rival games draw up to 30% more fans, matter more to fan interest, and please or annoy boosters
+(`js/rivals.js`). Not built: a yearly game against a rival in another conference.
+
+## What players want (built, except academics)
 
 **Decided by the project owner:** each player has his own motivations, which drive both the school he
 picks and whether he transfers. Some are motivated by money and go wherever it is, some want to stay
@@ -95,7 +126,7 @@ close to home, and some are very loyal and will not want to transfer. Some chase
 contenders, and some transfer for a bigger role in the offense. Academics (below) is another.
 Staying close to home needs a place on the map for schools and players.
 
-## Spring: the draft and transfers (built, except choosing who to sign)
+## Spring: the draft and transfers (built)
 
 **Decided by the project owner:** players can go to the draft or transfer. They decide at the end of the season, before the
 offseason, so the coach can plan for it. NIL money can persuade them to stay. Some recruits plan on one season and then the draft.
@@ -111,7 +142,6 @@ page shows the spots he'll have to fill. Then every school's moves happen at onc
   very happy players want to transfer, 20% of happy ones, two thirds of the merely content and almost everyone unhappy.
 - Happiness doesn't hold a likely top-14 pick, but it does sway players projected later.
 - NIL money comes from the budget described under Finances.
-- The staff signs transfers and freshmen until recruiting exists; the coach can ask for transfers first or freshmen only.
 - About 3 in 10 open spots that transfers don't fill go to older players from smaller colleges.
 
 **Decided by the project owner:** a player gets one free transfer in his career and can play right
@@ -495,8 +525,7 @@ back, like a tournament trip or a new arena.
   project, ticket prices, minutes for a player, beating a rival, or your time. You can host one every two weeks and ask each for
   extra once a season. About 6% are very rich, at any size of school.
 
-Not built yet: recruiting's effect on fan interest and boosters, a choice of recruiting budget, hiring staff with the money,
-and consequences for the coach beyond the school's support.
+Not built yet: hiring staff with the money, and consequences for the coach beyond the school's support.
 
 **What the numbers rest on.** Most sizes are my estimates, fitted to a few public figures found in January 2027:
 

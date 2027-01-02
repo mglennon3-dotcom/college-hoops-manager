@@ -3,8 +3,9 @@
    p.cares is the one thing that matters most to a player (see CARES). Happiness is worked out from the season so
    far, plus a mood that only your own players have: talks, promises and your decisions (see js/career.js). */
 const CARES = {
-  minutes: { name: 'Playing time', chance: 0.25 }, role: { name: 'A big role in the offense', chance: 0.17 }, title: { name: 'Winning a title', chance: 0.18 },
-  growth: { name: 'Getting better', chance: 0.14 }, loyal: { name: 'Loyalty to his school', chance: 0.14 }, money: { name: 'Money', chance: 0.12 },
+  minutes: { name: 'Playing time', chance: 0.22 }, role: { name: 'A big role in the offense', chance: 0.15 }, title: { name: 'Winning a title', chance: 0.16 },
+  growth: { name: 'Getting better', chance: 0.13 }, loyal: { name: 'Loyalty to his school', chance: 0.12 }, money: { name: 'Money', chance: 0.12 },
+  home: { name: 'Being close to home', chance: 0.1 },
 };
 const PEOPLE = {
   /** Minutes a game a player expects, by where he ranks on his own team. Stars and seniors expect more. */
@@ -63,7 +64,7 @@ function happiness(team, state, p, { missed = missedGames(state, team.id), mood 
   // Your own players know what they're worth. `fair` is a deal as a share of that.
   if (fair !== null) parts.money = clamp(ln(Math.max(0.01, fair) / 0.85) / 0.35, -2.5, 1);
   const key = { title: 'winning' }[p.cares] ?? p.cares;
-  let score = P.base + mood + (captain ? P.captain : 0) + (p.cares === 'loyal' ? 5 : 0);
+  let score = P.base + mood + (captain ? P.captain : 0) + (p.cares === 'loyal' ? 5 : 0) + (p.cares === 'home' ? clamp(6 - milesHome(p, team) / 120, -6, 6) : 0);
   for (const k in parts) { parts[k] *= P.weights[k] * (k === key ? P.caresMore : 1); score += P.scale * parts[k]; }
   return { score: Math.round(clamp(score, 1, 99)), parts, minutes, expects };
 }

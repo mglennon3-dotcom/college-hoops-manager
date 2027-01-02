@@ -50,6 +50,8 @@ const GROWTH = {
   /** A redshirt year: how much of a normal summer's growth a player gets, and how often other schools redshirt someone who never played. */
   redshirt: 0.75, rivalsRedshirt: 0.35, mostRedshirts: 3, medicalGames: 9,
   positions: { 1: 3, 2: 3, 3: 2, 4: 3, 5: 2 },
+  /** Most players on a team. Schools usually carry the 13 above and go past that only for somebody special. Set by the project owner. */
+  mostPlayers: 15,
   /** Ratings that change with age, per year: body and mind. Strength and athleticism also follow the strength coach. */
   yearly: { strength: 3, athleticism: 0.6, speed: 0, stamina: 1, iq: 1.5, versatility: 0.5, leadership: 4 },
   strengthCoach: 0.8, weightRoom: 0.5,
@@ -84,10 +86,11 @@ function addPotential(rng, p, scale = 1) {
   const end = p.overall + ahead, line = GROWTH.topLine;
   p.hidden = { ...p.hidden, pace, potential: clamp(Math.round(end > line ? Math.max(p.overall, line + (end - line) * GROWTH.aboveLine) : end), 1, 99) };
 }
-/** Hands out stars to one class: by what scouts think of them, which is only loosely the truth. */
-function rateClass(rng, players, arrived = (p) => p.overall) {
+/** Hands out stars to one class: by what scouts think of them, which is only loosely the truth. `keep` remembers it in hidden.look. */
+function rateClass(rng, players, arrived = (p) => p.overall, keep = false) {
   const look = new Map(players.map((p) => [p, 0.5 * arrived(p) + 0.5 * p.hidden.potential + rng.normal(0, GROWTH.starNoise)]));
   const order = [...players].sort((a, b) => look.get(b) - look.get(a));
+  if (keep) for (const p of players) p.hidden.look = Math.round(10 * look.get(p)) / 10;
   let i = 0;
   for (const [stars, n] of GROWTH.stars) for (const end = i + n; i < end && i < order.length; i++) order[i].stars = stars;
   for (; i < order.length; i++) order[i].stars = 1;
@@ -212,7 +215,14 @@ function makeFreshman(league, team, year, n, position, used, grade = 1) {
   let name;
   do name = `${rng.pick(FIRST_NAMES)} ${rng.pick(LAST_NAMES)}`; while (used.has(name));
   used.add(name);
-  const p = makePlayer(rng, id, name, position, team.level + GROWTH.freshman + (GROWTH.movingUp[grade] ?? 0) + rng.normal(0, GROWTH.freshmanSpread), grade);
+  const p = newPlayer(league, id, name, position, team.level + GROWTH.freshman + (GROWTH.movingUp[grade] ?? 0) + rng.normal(0, GROWTH.freshmanSpread), grade, rng);
+  addHome(league.seed, p, team);
+  if (grade > 1) Object.assign(p, { stars: 1, movedUp: true });
+  return p;
+}
+/** A player of a given quality, in deviations, with everything he needs but a team and a home. */
+function newPlayer(league, id, name, position, quality, grade, rng = new Rng(`recruit|${league.seed}|${id}`)) {
+  const p = makePlayer(rng, id, name, position, quality, grade);
   shapePlayer(new Rng(`archetype|${league.seed}|${id}`), p);
   p.ratings.durability = toRating(rng.normal());
   addSkillsTo(league.seed, p);
@@ -221,7 +231,6 @@ function makeFreshman(league, team, year, n, position, used, grade = 1) {
   addCaresTo(league.seed, p);
   addPotential(new Rng(`growth|${league.seed}|${id}`), p);
   p.past = [];
-  if (grade > 1) Object.assign(p, { stars: 1, movedUp: true });
   return p;
 }
 /** How much better a scorer each player is than his team's rotation, in deviations of usage. */
@@ -232,12 +241,13 @@ function usageOf(players) {
 }
 /**
  * Turns one season's rosters into the next one's. `year` is the season about to start. `focus(team, player)` is what
- * he worked on. `portal` says the spring has been played (see js/portal.js), so some spots go to older players. `redshirts` is {team, ids}: who sat out at one school; the others decide for themselves.
+ * he worked on. `portal` says the spring has been played (see js/portal.js), so some spots go to older players. `recruits` is the recruiting class (js/recruits.js); places it leaves open are filled by players nobody was chasing. `redshirts` is {team, ids}: who sat out at one school; the others decide for themselves.
  * Returns {reputation, left, grew, arrived} by team id: reputation before and after, seniors gone, [id, before, after, key changes], and new players' ids.
  */
-function summerRosters(league, season, year, focus = () => 'balanced', results = null, redshirts = null, portal = false) {
+function summerRosters(league, season, year, focus = () => 'balanced', results = null, redshirts = null, portal = false, recruits = null) {
   const report = {}, freshmen = [], known = new Map(league.teams.map((t) => [t.id, reputation(t)]));
   if (results) moveLevels(league, results, season.cups?.national);
+  const signed = new Map(); for (const r of recruits ?? []) if (r.commit) signed.set(r.commit, [...(signed.get(r.commit) ?? []), r]);
   for (const team of league.teams) {
     const rng = new Rng(`summer|${season.seed}|${team.id}`), r = season.records[team.id], games = Math.max(1, r.wins + r.losses);
     const quirk = usageOf(team.players);
@@ -251,18 +261,19 @@ function summerRosters(league, season, year, focus = () => 'balanced', results =
       const redshirt = sat.has(p.id), changes = growPlayer(rng, p, { redshirt, rate: growthRate(team, p, share) * (redshirt ? GROWTH.redshirt / GROWTH.benchRate : 1), focus: focus(team, p), strengthCoach: team.staff.strength.ratings, weight: team.facilities.weight });
       grew.push([p.id, before, p.overall, changes, redshirt]);
     }
-    const used = new Set(stay.map((p) => p.name)), arrived = [];
-    for (const [pos, want] of Object.entries(GROWTH.positions))
-      for (let have = stay.filter((p) => p.position === +pos).length; have < want; have++)
-        arrived.push(makeFreshman(league, team, year, arrived.length + 1, +pos, used, portal && rng.chance(1 - SPRING.freshmen) ? rng.int(2, 3) : 1));
+    const used = new Set(stay.map((p) => p.name)), arrived = (signed.get(team.id) ?? []).map(enroll), size = Object.values(GROWTH.positions).reduce((a, b) => a + b, 0), older = recruits ? SPRING.movers : 1 - SPRING.freshmen;
+    for (const p of arrived) used.add(p.name);
+    const have = (pos) => [...stay, ...arrived].filter((p) => p.position === +pos).length, add = (pos) => arrived.push(makeFreshman(league, team, year, arrived.length + 1, +pos, used, portal && rng.chance(older) ? rng.int(2, 3) : 1));
+    for (const pos in GROWTH.positions) if (!have(pos)) add(pos);
+    for (const [pos, want] of Object.entries(GROWTH.positions)) while (have(pos) < want && stay.length + arrived.length < size) add(pos);
     for (const p of arrived) quirk.set(p, 50 + 6 * rng.normal() + 10 * (ARCHETYPE_SHIFTS[p.position][p.archetype].usage ?? 0));
     team.players = [...stay, ...arrived];
     for (const [p, u] of usageOf(team.players)) p.ratings.usage = clamp(Math.round(u + quirk.get(p)), 1, 99);
     freshmen.push(...arrived);
     report[team.id] = { reputation: [known.get(team.id), reputation(team)], left: left.map((p) => ({ name: p.name, position: p.position, overall: p.overall, stars: p.stars })), grew, arrived: arrived.map((p) => p.id) };
   }
-  rateClass(new Rng(`stars|${season.seed}`), freshmen.filter((p) => !p.movedUp));
-  planAhead(league.seed, freshmen);
+  if (recruits) for (const p of freshmen) p.stars ??= 1;
+  else { rateClass(new Rng(`stars|${season.seed}`), freshmen.filter((p) => !p.movedUp)); planAhead(league.seed, freshmen); }
   return report;
 }
 /** Other schools change offense and defense when their new roster clearly suits another better. */

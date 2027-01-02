@@ -117,27 +117,34 @@ function pitch(c, id, option) {
   if (x.worked) { x.choice = 'stay'; if (option === 'minutes' || option === 'role') makePromise(c, p, option, true); }
   return x.worked;
 }
-/** Players you'd have back next season if the spring ended now, and the places to fill by position. */
+/** Players you'd have next season if the spring ended now, recruits included, and the places to fill by position. */
 function springOutlook(c) {
   const t = careerTeam(c), leaving = new Set((c.spring?.stage === 'talks' ? c.spring.list : []).filter((x) => x.choice !== 'stay').map((x) => x.id)), back = new Set((c.spring?.list ?? []).map((x) => x.id));
-  const players = c.spring?.stage === 'talks' ? t.players.filter((p) => back.has(p.id) && !leaving.has(p.id)) : t.players;
+  const players = [...(c.spring?.stage === 'talks' ? t.players.filter((p) => back.has(p.id) && !leaving.has(p.id)) : t.players), ...c.recruiting.class.filter((r) => r.commit === c.teamId)];
   return { players, open: Object.fromEntries(Object.entries(GROWTH.positions).map(([pos, n]) => [pos, Math.max(0, n - players.filter((p) => p.position === +pos).length)])) };
 }
-/** The portal closes: every school's moves happen, and you see who left, who was drafted and who's coming. */
+/** The talks are over: everyone in the country who's leaving leaves, the draft is held, and the portal opens. */
+function openPortal(c) {
+  if (c.spring?.stage !== 'talks') return;
+  const info = new Map(c.league.teams.flatMap((t) => t.players.map((p) => [p.id, { name: p.name, position: p.position, overall: p.overall, year: p.year, stars: p.stars, school: t.school, teamId: t.id }]))), who = (id) => { const { teamId: _t, ...x } = info.get(id); return { id, ...x }; }, ours = (x) => x.teamId === c.teamId;
+  const out = springLeave(c.league, c.season, { teamId: c.teamId, choices: new Map(c.spring.list.map((x) => [x.id, x.choice])), redshirts: c.redshirts }, c.recruiting.class), picks = new Map(out.picks.map((x) => [x.id, x.pick]));
+  const report = { graduated: out.graduated.filter(ours).map((x) => ({ ...who(x.id), pick: picks.get(x.id) ?? null })), drafted: out.early.filter(ours).map((x) => ({ ...who(x.id), pick: picks.get(x.id) ?? null })), transferred: out.portal.filter(ours).map((x) => ({ ...who(x.id), to: null })), joined: [], draft: out.picks.slice(0, 30).map((x) => ({ pick: x.pick, ...who(x.id) })), portal: out.portal.length, lost: 0 };
+  Object.assign(c.spring, { stage: 'portal', week: 0, out, offers: {}, deals: {}, report });
+}
+/** The last week is over: the report, and next year's class. */
+function finishSpring(c) {
+  const S = c.spring, r = S.report, school = (id) => c.league.teams.find((t) => t.id === id).school, to = new Map(S.out.joined.map((x) => [x.id, x.to])), mineNow = new Map(roster(c).map((p) => [p.id, p]));
+  for (const x of r.transferred) x.to = to.has(x.id) ? school(to.get(x.id)) : null;
+  r.joined = S.out.joined.filter((x) => x.to === c.teamId).map((x) => { const p = mineNow.get(x.id); return { id: p.id, name: p.name, position: p.position, overall: p.overall, year: p.year, stars: p.stars, school: school(x.from), sits: !!p.sits }; });
+  r.lost = S.out.lost.length; r.signed = c.recruiting.class.filter((x) => x.commit === c.teamId).map((x) => ({ id: x.id, name: x.name, position: x.position, stars: x.stars, home: x.home }));
+  c.spring = { stage: 'done', list: S.list, report: r, signed: newDeals(c) };
+  send(c, { kind: 'spring', title: 'Spring moves', ...r });
+  c.moods = Object.fromEntries(Object.entries(c.moods).filter(([id]) => mineNow.has(id))); c.promises = c.promises.filter((x) => mineNow.has(x.id));
+  openSummer(c);
+}
+/** Plays out whatever is left of the spring. */
 function closeSpring(c) {
-  const all = new Map(c.league.teams.flatMap((t) => t.players.map((p) => [p.id, { name: p.name, position: p.position, overall: p.overall, year: p.year, stars: p.stars, school: t.school, teamId: t.id }])));
-  const choices = new Map(c.spring.list.map((x) => [x.id, x.choice])), m = springMoves(c.league, c.season, { teamId: c.teamId, choices, redshirts: c.redshirts, plan: c.plan });
-  const who = (id) => { const { teamId: _t, ...x } = all.get(id); return { id, ...x }; }, school = (id) => c.league.teams.find((t) => t.id === id).school, ours = (x) => x.teamId === c.teamId;
-  const picks = new Map(m.picks.map((x) => [x.id, x.pick])), to = new Map(m.joined.map((x) => [x.id, x.to]));
-  const report = {
-    graduated: m.graduated.filter(ours).map((x) => ({ ...who(x.id), pick: picks.get(x.id) ?? null })), drafted: m.early.filter(ours).map((x) => ({ ...who(x.id), pick: picks.get(x.id) ?? null })),
-    transferred: m.portal.filter(ours).map((x) => ({ ...who(x.id), to: to.has(x.id) ? school(to.get(x.id)) : null })),
-    joined: m.joined.filter((x) => x.to === c.teamId).map((x) => ({ ...who(x.id), sits: !!roster(c).find((p) => p.id === x.id).sits })),
-    draft: m.picks.slice(0, 30).map((x) => ({ pick: x.pick, ...who(x.id) })), portal: m.portal.length, lost: m.lost.length,
-  };
-  c.spring = { stage: 'done', list: c.spring.list, report };
-  send(c, { kind: 'spring', title: 'Spring moves', ...report });
-  const here = new Set(roster(c).map((p) => p.id));
-  c.moods = Object.fromEntries(Object.entries(c.moods).filter(([id]) => here.has(id))); c.promises = c.promises.filter((x) => here.has(x.id));
-  return report;
+  openPortal(c);
+  while (c.spring.stage === 'portal') portalWeek(c);
+  return c.spring.report;
 }

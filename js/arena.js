@@ -88,17 +88,17 @@ function crowdEdge(a, crowd) {
   return 1 - T.crowdShare + T.crowdShare * Math.min(T.noiseMost, noise);
 }
 /** The crowd for a home game: {crowd, edge}. */
-function gameCrowd(home, away, fixture, interest, seed) {
+function gameCrowd(home, away, fixture, interest, seed, rivalry = 1) {
   const T = ARENA_TUNING, a = home.arena, rng = new Rng(`crowd|${seed}`);
   const kind = fixture.cup ? T.tournamentGame : fixture.kind === 'conference' ? T.conferenceGame : T.otherGame;
   const draw = clamp(exp(T.bigOpponent * ln(away.arena.base / a.base)), 0.8, 1.35);
-  const crowd = Math.min(openSeats(a), Math.round(demand(a, interest) * kind * draw * exp(rng.normal(0, T.nightly))));
+  const crowd = Math.min(openSeats(a), Math.round(demand(a, interest) * kind * draw * rivalry * exp(rng.normal(0, T.nightly))));
   return { crowd, edge: Math.round(1000 * crowdEdge(a, crowd)) / 1000 };
 }
 /** Fan interest after a game. `expected` is the chance this team had; fans half expect what the rosters say. */
-function moveInterest(now, support, won, expected, big) {
+function moveInterest(now, support, won, expected, big, rivalry = 1) {
   const T = ARENA_TUNING;
-  return clamp(now + T.result * (big ? 1.6 : 1) * ((won ? 1 : 0) - 0.25 - 0.5 * expected) - T.settle * (now - support), 1, 99);
+  return clamp(now + T.result * (big ? 1.6 : 1) * rivalry * ((won ? 1 : 0) - 0.25 - 0.5 * expected) - T.settle * (now - support), 1, 99);
 }
 
 /** An ordinary conference night: {crowd, fill, edge}. */

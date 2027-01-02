@@ -237,3 +237,6 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .hurt{padding-bottom:10px}
 .card p+.offer{margin-top:10px}
 @media (max-width:600px){.offer:has(>.row){display:block}.offer>.row{margin-top:8px}}
+.filters{display:flex;flex-wrap:wrap;gap:10px 14px;margin:10px 0}.filters .f{flex:1 1 170px;max-width:320px}
+ul.plain{list-style:none;margin:0;padding:0}ul.plain li{padding:4px 0}
+.steps{margin:8px 0;padding-left:22px;max-width:70ch}.steps li{padding:3px 0}

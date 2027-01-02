@@ -22,9 +22,10 @@ function play({ seed, years }) {
     for (const p of players) if (p.year === 4 && classes.has(p.id)) ended.push([p.stars, classes.get(p.id), p.overall, p.hidden.pace]);
     gains.push(...players.filter((p) => p.year < 4).map((p) => p.gain ?? 0));
     const was = new Map(players.map((p) => [p.id, [p.year, p.hidden.pace]])), net = powerRatings(league.teams.map((t) => t.id), s.games).net;
-    const spring = sim.springMoves(league, s);
+    const recruits = sim.makeClass(league, `years-${seed}`, 2027 + y); for (let d = 14; d <= 140; d++) sim.decideRecruits(league, recruits, d);
+    const spring = sim.springMoves(league, s, null, recruits);
     springs.push({ all: players.length, portal: spring.portal.length, lost: spring.lost.length, early: spring.early.length, sits: league.teams.flatMap((t) => t.players).filter((p) => p.sits).length });
-    const report = summerRosters(league, s, 2027 + y, undefined, net, null, true);
+    const report = summerRosters(league, s, 2027 + y, undefined, net, null, true, recruits);
     springs.at(-1).freshmen = Object.values(report).reduce((n, r) => n + r.arrived.length, 0) - league.teams.flatMap((t) => t.players).filter((p) => p.movedUp && p.id.includes(`-${2027 + y}-`)).length;
     for (const r of Object.values(report)) for (const [id, a, b] of r.grew) { const [year, pace] = was.get(id); if (classes.has(id)) grown.push([pace, year, b - a]); }
     summerPackages(league, `years-${seed}|${y}`, null);

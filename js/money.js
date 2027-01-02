@@ -11,7 +11,7 @@
      units      the conference's national tournament games in each of the last six years, newest first
      sponsor    {name, amount, years, style, bonus: {cup, title}}; offers = three deals to choose from, or null
      goal       {wins} the school expects in the regular season
-     year       amounts booked as they happen: tickets, merch, gameday, travel, feesIn, feesOut, boosters, building, hosting, bonus
+     year       amounts booked as they happen: tickets, merch, gameday, travel, feesIn, feesOut, boosters, building, hosting, bonus, scouting
      boosters   see js/boosters.js
      settled    true once the season's gifts and bonuses are paid }
    Sources and what's estimated: docs/design-notes.md, "Finances". */
@@ -93,7 +93,7 @@ function startMoney(c) {
   };
   for (const g of myGames(c)) bookGame(c, g);
 }
-const emptyYear = () => ({ tickets: 0, merch: 0, gameday: 0, travel: 0, feesIn: 0, feesOut: 0, boosters: 0, building: 0, hosting: 0, bonus: 0 });
+const emptyYear = () => ({ tickets: 0, merch: 0, gameday: 0, travel: 0, feesIn: 0, feesOut: 0, boosters: 0, building: 0, hosting: 0, bonus: 0, scouting: 0 });
 /** Once the schedule is out the school sets its goal, and boosters say what they want. */
 function openBooks(c) {
   if (c.money.goal) return;
@@ -139,7 +139,7 @@ function ledger(c) {
   const lines = {
     in: { tickets: booked('tickets'), tv: over(tvMoney(level)), ncaa: over(unitMoney(M.units.slice(M.settled ? 1 : 0, MONEY.unitYears + (M.settled ? 1 : 0)), c.league.teams.filter((t) => t.conferenceId === team.conferenceId).length)),
       sponsor: add(over(M.sponsor.amount), booked('bonus')), merch: booked('merch'), donors: over(donorMoney(team, interest)), boosters: booked('boosters'), fees: booked('feesIn'), support: over(Math.max(0, M.support)) },
-    out: { nil: over(Math.max(0, sumOf(M.deals) - M.giftUsed)), coach: over(steady.coach), staff: over(steady.staff), running: over(steady.running), travel: booked('travel'), recruiting: over(steady.recruiting), arena: add(over(steady.upkeep), booked('gameday')), fees: booked('feesOut'), building: booked('building'), hosting: booked('hosting'), share: over(Math.max(0, -M.support)) },
+    out: { nil: over(Math.max(0, sumOf(M.deals) - M.giftUsed)), coach: over(steady.coach), staff: over(steady.staff), running: over(steady.running), travel: booked('travel'), recruiting: add(over(steady.recruiting * (c.recruiting?.budget ?? 1)), [y.scouting ?? 0, y.scouting ?? 0]), arena: add(over(steady.upkeep), booked('gameday')), fees: booked('feesOut'), building: booked('building'), hosting: booked('hosting'), share: over(Math.max(0, -M.support)) },
   };
   const out = {}, total = (k, i) => Object.values(lines[k]).reduce((a, v) => a + v[i], 0);
   for (const k of ['in', 'out']) { out[k] = Object.entries(lines[k]).filter(([, v]) => Math.abs(v[1]) >= 1).map(([id, v]) => [LINES[k][id], ...v]); out[`${k}Total`] = [total(k, 0), total(k, 1)]; }
@@ -148,7 +148,7 @@ function ledger(c) {
 /** What can be spent today: no more than you have, and never what the rest of the season needs. */
 const spendable = (c, books = ledger(c)) => Math.max(0, Math.min(books.now, books.end));
 /** What an ordinary next season leaves over before NIL: this season without gifts, bonuses and building work. */
-function beforeNil(c, books = ledger(c)) { const y = c.money.year; return books.inTotal[1] - books.outTotal[1] - y.boosters - y.bonus + y.building + y.hosting + Math.max(0, sumOf(c.money.deals) - c.money.giftUsed); }
+function beforeNil(c, books = ledger(c)) { const y = c.money.year; return books.inTotal[1] - books.outTotal[1] - y.boosters - y.bonus + y.building + y.hosting + (y.scouting ?? 0) + Math.max(0, sumOf(c.money.deals) - c.money.giftUsed); }
 /** The most the school lets you set aside for NIL next season: the fund may not end next season in debt. */
 const nilMost = (c, books = ledger(c)) => Math.max(0, Math.min(books.end, carryMost(c)) + beforeNil(c, books));
 /** Budgets to choose from, in steps of 10% of this season's, each one the school can sign off on. */
@@ -189,7 +189,7 @@ const nilPrice = (p, projection) => Math.max(1000, roundMoney(Math.min(NIL.most,
 function nilAsk(c, p) { const had = c.money.deals[p.id] ?? 0, worth = nilPrice(p); return roundMoney(worth <= had ? Math.max(worth, 0.9 * had) : had + (p.cares === 'money' ? 1 : p.cares === 'loyal' ? 0.4 : 0.65) * (worth - had)); }
 const nilTotal = (c) => nilPlanned(c) + c.money.nilGift;
 /** What players coming back will cost next season. Before the spring, that's everyone with time left. */
-const nilCommitted = (c) => (c.spring ? c.spring.list.filter((x) => x.choice === 'stay').reduce((a, x) => a + (x.deal ?? x.ask), 0) : careerTeam(c).players.filter((p) => p.year < 4).reduce((a, p) => a + nilAsk(c, p), 0));
+const nilCommitted = (c) => (c.spring ? c.spring.list.filter((x) => x.choice === 'stay').reduce((a, x) => a + (x.deal ?? x.ask), 0) : careerTeam(c).players.filter((p) => p.year < 4).reduce((a, p) => a + nilAsk(c, p), 0)) + newDeals(c).reduce((a, x) => a + (x.deal ?? 0), 0);
 const nilLeft = (c) => nilTotal(c) - nilCommitted(c);
 /** Room for raises this season. */
 const nilSpare = (c) => Math.max(0, c.money.nil - sumOf(c.money.deals));

@@ -8,10 +8,11 @@
    moods and promises (js/talks.js), plan (how to fill open spots: staff, freshmen or transfers), spring (the weeks after
    the season: {stage, list, report}),
    money (js/money.js and js/boosters.js),
+   recruiting (js/recruiting.js),
    captain (a player id, or null for the staff's pick), decisions (player id -> {since, play}), stopForInjuries, news, history}. While you coach a game it also has
    live: {game, calls}, the game's id and every call made so far. The league is stored rather than
    rebuilt, so a later version of the game can change how leagues are made without touching old careers. */
-const SAVE_VERSION = 8;
+const SAVE_VERSION = 9;
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever the shape of a career changes. */
 const MIGRATIONS = {
   // Arenas and fan interest.
@@ -49,6 +50,16 @@ const MIGRATIONS = {
     }
     return { ...c, v: 8 };
   },
+  // The map, rivalries and recruiting. A class is found from today on; after the season, whoever is left decides in the spring.
+  8: c => {
+    addRivalries(addPlaces(c.league)); c.money.year.scouting = 0;
+    const over = c.season.done, moved = c.spring?.stage === "done", list = moved ? [] : makeClass(c.league, c.id, c.startYear + 1, c.season.day);
+    if (over) for (const r of list) r.day = SPRING_DAY;
+    c.recruiting = freshRecruiting(list);
+    if (c.plan === "staff") c.plan = "best";
+    if (moved) openSummer(c); else if (!over) welcomeClass(c);
+    return { ...c, v: 9 };
+  },
 };
 const NEWS_KEPT = 60;
 
@@ -63,13 +74,16 @@ function programList(league) {
 }
 function newCareer({ id, coach, teamId, league, startYear = 2026 }) {
   const team = league.teams.find(t => t.id === teamId), step = v => clamp(Math.round(v), -2, 2);
+  addRivalries(league);
   const c = {
     v: SAVE_VERSION, id, engine: ENGINE_VERSION, coach, teamId, startYear, league, season: Season.start(league, `${id}|${startYear}`),
     orders: { starters: [], time: {}, style: { pace: step(team.style.pace), threes: step(team.style.threes), crashBoards: step(team.style.crashBoards), pressure: step(team.style.pressure) },
       stars: 0, depth: 0, foulCaution: 0, foulUpThree: null },
-    packages: { ...team.packages }, captain: null, training: {}, redshirts: [], inbox: [], moods: {}, promises: [], plan: "staff", spring: null, decisions: {}, stopForInjuries: true, news: [], history: [],
+    packages: { ...team.packages }, captain: null, training: {}, redshirts: [], inbox: [], moods: {}, promises: [], plan: "best", spring: null, decisions: {}, stopForInjuries: true, news: [], history: [],
   };
   startMoney(c);
+  c.recruiting = freshRecruiting(makeClass(league, id, startYear + 1)); startChase(league, c.recruiting.class, teamId);
+  welcomeClass(c);
   return c;
 }
 /** Checks a save from disk or a file and brings it up to date. Throws with a reason a player can read. */
@@ -94,6 +108,7 @@ function careerSeason(c, state = c.season) {
       if (c.live?.game === f.id) orders.calls = structuredClone(c.live.calls);
       return { packages: { [s]: { ...c.packages } }, orders: { [s]: foulUpThree === null ? orders : { ...orders, foulUpThree } } };
     },
+    heat: (a, b) => heatOf(c.league, a, b),
     spirit: t => (t.id === c.teamId ? teamSpirit(c) : 0),
     redshirts: t => (t.id === c.teamId ? c.redshirts : null),
     captain: t => (t.id === c.teamId ? captainOf(c) : usualCaptain(t)),
@@ -192,6 +207,8 @@ function playCareerDay(c, season) {
     const home = g.home === c.teamId, us = home ? g.homeScore : g.awayScore, them = home ? g.awayScore : g.homeScore, opp = name(home ? g.away : g.home);
     note(`${us > them ? "Beat" : "Lost to"} ${opp} ${us}–${them}${g.overtimes ? " in overtime" : ""}${g.round ? ` (${cupName(c, g.cup)}, ${g.round})` : ""}`, { game: g.id, good: us > them });
   }
+  recruitingDay(c, today.day);
+  for (const g of today.games) careerRivalry(c, g);
   const hurt = today.injuries.filter(i => i.teamId === c.teamId);
   for (const i of hurt) note(`${i.name} is hurt: ${i.kind}, ${i.severity === "season" ? "out for the season" : `about ${i.days} ${i.days === 1 ? "day" : "days"}`}${i.practice ? " (in practice)" : ""}`, { good: false });
   for (const cup of Object.values(c.season.cups)) {
@@ -248,7 +265,7 @@ const isRegular = (c, id) => [...careerTeam(c).players].sort((a, b) => b.overall
 function nextSeason(c) {
   if (c.spring?.stage !== "done") { if (!c.spring) openSpring(c); closeSpring(c); }
   settleSeason(c);
-  const books = closeBooks(c);
+  const books = closeBooks(c), signed = newDeals(c);
   const r = c.season.records[c.teamId], conf = careerTeam(c).conferenceId, cup = myCup(c);
   c.history.unshift({
     year: c.startYear, teamId: c.teamId, wins: r.wins, losses: r.losses, confWins: r.confWins, confLosses: r.confLosses,
@@ -256,6 +273,7 @@ function nextSeason(c) {
     tournament: cup ? { name: cup.name, seed: cup.field.find(e => e.teamId === c.teamId).seed, result: cupResult(cup, c.teamId) } : null,
     champion: c.season.cups.national.champion, reputation: reputation(careerTeam(c)), crowd: averageCrowd(c.season, c.teamId), books,
   });
+  coolRivalries(c.league, c.startYear);
   c.startYear++;
   // Summer: fan interest drifts most of the way back, buildings wear, and building work gets done.
   const last = c.season, keep = ARENA_TUNING.overSummer, team = careerTeam(c);
@@ -264,14 +282,14 @@ function nextSeason(c) {
   otherArenas(c.league, last, team.id, new Rng(`summer|${c.id}|${c.startYear}`));
   c.lastCrowds = last.crowds[team.id] ?? null;
   const net = powerRatings(c.league.teams.map(t => t.id), last.games).net;
-  const report = summerRosters(c.league, last, c.startYear, (t, p) => (t.id === c.teamId ? c.training[p.id] : null) ?? "balanced", net, { team: c.teamId, ids: c.redshirts }, true)[team.id];
+  const report = summerRosters(c.league, last, c.startYear, (t, p) => (t.id === c.teamId ? c.training[p.id] : null) ?? "balanced", net, { team: c.teamId, ids: c.redshirts }, true, c.recruiting.class.length ? c.recruiting.class : null)[team.id];
   summerPackages(c.league, `${c.id}|${c.startYear}`, c.teamId);
   // Forget anyone who has left.
   const here = new Set(team.players.map(p => p.id)), keepHere = o => Object.fromEntries(Object.entries(o).filter(([id]) => here.has(id)));
   const by = id => team.players.find(p => p.id === id);
   const summer = { reputation: report.reputation, left: report.left, arrived: report.arrived.map(by).map(p => ({ id: p.id, name: p.name, position: p.position, overall: p.overall, stars: p.stars, movedUp: !!p.movedUp, oneAndDone: !!p.oneAndDone })),
     grew: report.grew.map(([id, before, after, changes, redshirt]) => ({ id, name: by(id).name, position: by(id).position, before, after, changes, redshirt })) };
-  const back = c.spring.list.filter(x => x.choice === "stay" && here.has(x.id));
+  const back = [...c.spring.list.filter(x => x.choice === "stay" && here.has(x.id)), ...signed.filter(x => x.deal !== null && here.has(x.id))];
   c.training = keepHere(c.training); c.redshirts = []; c.spring = null;
   c.moods = Object.fromEntries(Object.entries(keepHere(c.moods)).map(([id, m]) => [id, { v: m.v / 2, patience: 0 }]));
   // Promises made in the spring start now.
@@ -281,7 +299,10 @@ function nextSeason(c) {
   Object.assign(c, { season: Season.start(c.league, `${c.id}|${c.startYear}`, interest), decisions: {}, news: [], engine: ENGINE_VERSION });
   // The schedule comes first: the school's goal depends on it.
   careerSeason(c).add(buildSchedule(c.league, c.season.seed)); c.season.ready = true;
+  openRecruiting(c);
   openYear(c, back);
+  for (const x of signed) { const p = x.promise && by(x.id); if (p && !p.sits) { makePromise(c, p, x.promise, true); c.promises.at(-1).next = false; } }
+  welcomeClass(c);
   send(c, { kind: "summer", title: "Summer report", ...summer });
   if (built) c.news.unshift({ day: 0, text: ARENA_PROJECTS[built].room ? `The new ${FACILITY_NAMES[ARENA_PROJECTS[built].room].toLowerCase()} is open` : built === "fresh" ? `${team.arena.name} opens: ${team.arena.seats.toLocaleString("en-US")} seats` : `Work on ${team.arena.name} is finished: ${ARENA_PROJECTS[built].name.toLowerCase()}`, good: true });
 }
@@ -419,6 +440,18 @@ function playerStats(season, player, teamId) {
     orbp: div(x.orb, (t.us.orb + t.them.drb) * floor), drbp: div(x.drb, (t.us.drb + t.them.orb) * floor), astp: div(x.ast, t.us.fgm * floor - x.fgm),
     stlp: div(x.stl, t.poss * floor), blkp: div(x.blk, (t.them.fga - t.them.tpa) * floor), tovp: div(x.tov, used(x)), share,
   };
+}
+/** What a player does in his minutes, in one number per 40 minutes: scoring, boards, passing and defense, less misses and turnovers. */
+const workRate = (x, sec) => (sec ? 2400 / sec * (x.pts + 0.7 * (x.orb + x.drb) + 0.9 * x.ast + 1.2 * x.stl + x.blk - x.tov - 0.7 * (x.fga - x.fgm) - 0.4 * (x.fta - x.ftm)) : 0);
+/**
+ * Who's hot and cold: player id -> {last, usual, change}, his work rate over your last five games against his season, for
+ * anyone with 40 minutes in them. Plays those games again, so keep the answer.
+ */
+function recentForm(c, n = 5) {
+  const games = myGames(c), last = games.slice(-n), sum = new Map(), out = new Map(); if (games.length < n + 2) return out;
+  for (const g of last) { const r = simulateGame(...teamsIn(c, g), replayOptions(g)), side = g.home === c.teamId ? r.home : r.away; for (const p of side.players) { const x = sum.get(p.playerId) ?? { seconds: 0, ...Object.fromEntries(STAT_KEYS.map(k => [k, 0])) }; x.seconds += p.seconds; for (const k of STAT_KEYS) x[k] += p[k]; sum.set(p.playerId, x); } }
+  for (const [id, x] of sum) { const s = c.season.stats[id]; if (!s || x.seconds < 2400) continue; const a = workRate(x, x.seconds), b = workRate(s, s.sec); out.set(id, { last: a, usual: b, change: a - b }); }
+  return out;
 }
 /** A team's season in the numbers that decide games. */
 function teamSeason(season, teamId) {

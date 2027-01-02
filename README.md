@@ -25,8 +25,11 @@ and you can try to talk them out of it.
 You run the program's money too: ticket prices, a NIL budget, building work, a sponsor, the school's goal for the season, and
 boosters who each want something different.
 
-**Not in yet:** recruiting, and choosing which transfers to sign.
-Your staff signs each new class until recruiting exists. Decisions already made about all of these are in
+Recruit high school players from around the country, scout travel ball tournaments, chase your state's Mr. Basketball, and sign transfers when
+the portal opens. Each one cares about different things. Rivalries heat up and cool off with what happens between schools.
+
+**Not in yet:** academics, conference moves, and hiring staff.
+Decisions already made about all of these are in
 [docs/design-notes.md](docs/design-notes.md).
 
 ## Play it
@@ -66,9 +69,12 @@ GitHub Pages serves the main branch as it is, so pushing to main publishes.
 | `js/career.js` | Careers: choosing a program, orders, simming, lineups, stats, save versions |
 | `js/talks.js` | Talks with your players, promises and spring decisions |
 | `js/money.js`, `js/boosters.js` | Your program's books, NIL deals, sponsors, and boosters |
+| `js/recruits.js`, `js/recruiting.js` | The map, recruiting classes and how recruits decide; your board, scouting, offers and the portal |
+| `js/rivals.js` | Rivalries |
 | `js/save.js` | Saving careers in the browser |
 | `js/ui.js` | Exhibition page, box scores, and drawing the page |
 | `js/pages.js` | The career screens |
+| `js/recruitpages.js` | The recruiting pages |
 | `js/live.js` | Coaching a game from the bench |
 | `js/main.js` | What the buttons do |
 

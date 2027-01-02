@@ -15,7 +15,7 @@ const BOOSTERS = {
 };
 const BOOSTER_WORK = ['made a fortune in car dealerships', 'owns a trucking company', 'sold a software company', 'owns half of downtown', 'runs a chain of restaurants', 'made it big in oil and gas', 'owns a construction firm', 'farms more land than anyone in the state', 'runs an investment fund', 'started a medical device company', 'owns three hotels', 'played here a long time ago, then built a bank', 'made money in grocery stores', 'runs a law firm'];
 const GIVES = { anything: 'Anything you need', building: 'Building work', nil: 'NIL', staff: 'Staff salaries' };
-const WANTS = { wins: 'Winning', crowd: 'Full houses', building: 'New facilities', prices: 'Cheap tickets', player: 'A say in who plays', rival: 'Beating a rival', time: 'Your time' };
+const WANTS = { wins: 'Winning', crowd: 'Full houses', building: 'New facilities', prices: 'Cheap tickets', player: 'A say in who plays', rival: 'Beating a rival', time: 'Your time', stars: 'Big-name recruits' };
 function makeBooster(rng, id, budget, year, mood) {
   const B = BOOSTERS, rich = rng.chance(B.rich), gives = rng.pick(['anything', 'anything', 'building', 'building', 'nil', 'nil', 'staff']), wants = [];
   while (wants.length < 2) { const k = rng.pick(Object.keys(WANTS)); if (!wants.includes(k)) wants.push(k); }
@@ -40,8 +40,10 @@ const NEEDS = {
   prices: { make: () => ({ broken: false }), says: () => 'Never charge more than the normal ticket price', now: (c, n) => { const dear = n.broken || (careerTeam(c).arena.price ?? 1) > 1; return { met: !dear, text: dear ? 'you raised prices' : 'so far so good' }; } },
   player: { make: (c, rng) => { const list = roster(c).filter((p) => !p.sits && !c.redshirts.includes(p.id)).sort((a, b) => b.overall - a.overall).slice(6, 10); if (!list.length) return null; const p = rng.pick(list); return { player: p.id, name: p.name, target: 14 }; },
     says: (n) => `Play ${n.name} at least ${n.target} minutes a game`, now: (c, n) => { const x = c.season.stats[n.player], t = teamGames(c) - (missedGames(c.season, c.teamId).get(n.player) ?? 0), v = x && t ? x.sec / 60 / t : 0; return { met: v >= n.target, text: `${v.toFixed(1)} so far` }; } },
-  rival: { make: (c, rng) => { const s = c.season.strength, seen = new Set([...c.season.games, ...c.season.fixtures].filter((g) => mine(c, g) && g.kind === 'conference').map((g) => (g.home === c.teamId ? g.away : g.home))), list = [...seen].filter((id) => s[id] > s[c.teamId] - 3).sort((a, b) => s[a] - s[b]).slice(0, 5); return list.length ? { team: rng.pick(list) } : null; },
+  rival: { make: (c, rng) => { const s = c.season.strength, seen = new Set([...c.season.games, ...c.season.fixtures].filter((g) => mine(c, g) && g.kind === 'conference').map((g) => (g.home === c.teamId ? g.away : g.home))), list = [...seen].filter((id) => s[id] > s[c.teamId] - 3).sort((a, b) => s[a] - s[b]).slice(0, 5); const real = rivalsOf(c.league, c.teamId).map((x) => x.id).filter((id) => seen.has(id)); return real.length ? { team: real[0] } : list.length ? { team: rng.pick(list) } : null; },
     says: (n, c) => `Beat ${c.league.teams.find((t) => t.id === n.team).school}`, now: (c, n) => { const met = myGames(c).some((g) => (g.home === n.team || g.away === n.team) && (g.home === c.teamId) === (g.homeScore > g.awayScore)); return { met, text: met ? 'done' : c.season.fixtures.some((f) => mine(c, f) && (f.home === n.team || f.away === n.team)) ? 'still to play' : 'not yet' }; } },
+  stars: { make: (c) => { const u = usualFreshman(careerTeam(c)); return { target: u >= 50 ? 5 : u >= 45 ? 4 : u >= 38 ? 3 : 2 }; }, says: (n) => `Sign a ${starWords(n.target)} recruit${n.target < 5 ? ' or better' : ''}`,
+    now: (c, n) => { const best = Math.max(0, ...(c.recruiting?.class ?? []).filter((r) => r.commit === c.teamId).map((r) => r.stars)); return { met: best >= n.target, text: best ? `best so far: ${starWords(best)}` : 'nobody signed yet' }; } },
   time: { make: () => ({ target: 3 }), says: (n) => `Spend time with you ${n.target} times this season`, now: (_, n, b) => ({ met: b.hosted >= n.target, text: `${b.hosted} so far` }) },
 };
 function askBoosters(c) {

@@ -424,7 +424,7 @@ class Season {
       ...(!this.opts.without?.includes('form') && { clutch: true }),
       ...(!this.opts.without?.includes('skills') && { skills: true }),
       out: [...now.out], conditions: [...now.conditions],
-      ...(!f.neutral && gameCrowd(home, away, f, s.interest[f.home], seed)),
+      ...(!f.neutral && gameCrowd(home, away, f, s.interest[f.home], seed, rivalPull(this.opts.heat?.(f.home, f.away) ?? 0, RIVALRY.crowd))),
       ...(f.cup && { cup: f.cup, round: f.round }), ...(plan.packages && { packages: plan.packages }), ...(plan.orders && { orders: plan.orders }),
     };
   }
@@ -477,8 +477,9 @@ class Season {
     const captain = this.opts.captain ?? usualCaptain;
     for (const [t, box, won, p] of [[home, result.home, homeWon, expected], [away, result.away, !homeWon, 1 - expected]])
       s.momentum[t.id] = moveMomentum(s.momentum[t.id] ?? 50, won, p, captainPull(t, captain(t), box));
-    s.interest[f.home] = moveInterest(s.interest[f.home], settlesAt(home.arena), homeWon, expected, !!f.cup);
-    s.interest[f.away] = moveInterest(s.interest[f.away], settlesAt(away.arena), !homeWon, 1 - expected, !!f.cup);
+    const pull = rivalPull(this.opts.heat?.(f.home, f.away) ?? 0, RIVALRY.cares);
+    s.interest[f.home] = moveInterest(s.interest[f.home], settlesAt(home.arena), homeWon, expected, !!f.cup, pull);
+    s.interest[f.away] = moveInterest(s.interest[f.away], settlesAt(away.arena), !homeWon, 1 - expected, !!f.cup, pull);
   }
   keepStats(result) {
     const s = this.state, zero = () => Object.fromEntries(STAT_KEYS.map((k) => [k, 0]));
